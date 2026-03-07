@@ -1,7 +1,7 @@
 import { Button, Group, useMantineColorScheme, Textarea, Title, Card, Container, Box, Flex, Text, Space } from '@mantine/core';
 import axios, { AxiosResponse, AxiosRequestConfig, RawAxiosRequestHeaders } from 'axios';
 import { wrap } from 'module';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
 
 export function UschiConfigurator() {
@@ -18,6 +18,12 @@ export function UschiConfigurator() {
         }
 
     }
+
+    useEffect(()=>{
+        client.post('/message', { type:"message", data: value })
+
+
+    }, [value])
 
     return (
         <>
@@ -51,12 +57,11 @@ export function UschiConfigurator() {
                             value={value}
                             onChange={(event) => {
                                 setValue(event.currentTarget.value)
-                                client.post('/message', { message: event.currentTarget.value })
-
                             }}
                         />
                         </Group>
-                        <Button mb={5} w={"100%"}>clear</Button>
+                        <Button mb={5} w={"100%"}
+                            onClick={(e)=>setValue("")}>clear</Button>
                         <DrawComponent />
                     </Box>
                     

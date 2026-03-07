@@ -10,6 +10,8 @@ export class VideoService extends Service {
 
   public run(): boolean {
     console.log("running VideoService");
+    this.videoUrl = process.env.VIDEO_FILE || "test.mp4"
+    console.log(this.videoUrl)
 
     this.execProcess = spawn("../Video/video-viewer", [
       "--led-rows=64",
@@ -18,12 +20,13 @@ export class VideoService extends Service {
       "--led-parallel=2",
       "--led-panel-type=FM6126A",
       "--led-no-hardware-pulse",
-      "../Video/test.mp4",
+      "--led-no-drop-privs",
+      `${this.videoUrl}`,
       "-f",
     ]);
 
     this.execProcess.on("spawn", () => {
-      console.log("Spawned HUD Process");
+      console.log("Spawned Video Viewer Process");
     });
     this.execProcess.stdout.on("data", (data: any) => {
       console.log(`HUD Process on stdout: ${data}`);

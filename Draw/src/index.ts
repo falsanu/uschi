@@ -16,7 +16,7 @@ const titleFont = new Font(
 );
 
 
-
+// this needs to become a global util
 const drawHeader = (matrix: any) => {
 
   matrix.fgColor(0x075078);
@@ -29,16 +29,22 @@ const drawHeader = (matrix: any) => {
 (async () => {
   try {
     let text = { x: 0, y: 0 };
-    process.on('message', (data = { type: "text", data: "" }) => {
+    process.on('message', (data = { type: "message", data: "" }) => {
+      
       console.log('Node-TS Draw Service got Data: ', data)
-
-      if (data.type && data.type == "text") {
+      
+      if (data.type && data.type == "message") {
+        matrix.clear()
+        drawHeader(matrix)
         const text = data.data;
         matrix.font(font);
         matrix.fgColor(0xFFFFFF);
-        matrix.drawText(text, 10, 50);
+        drawTextLineHelper(text, 10, 50, matrix, font, true)
+        //matrix.drawText(text, 10, 50);
       } else {
+        
         const pos = data.data;
+
         matrix.bgColor(0x000000);
         matrix.fgColor(0x000000);
         matrix.drawRect(10, 118, 182, 10)
@@ -46,7 +52,7 @@ const drawHeader = (matrix: any) => {
         matrix.fgColor(0xFFFFFF);
         matrix.drawText(`x: ${pos.x}`, 10, 118);
         matrix.drawText(`y: ${pos.y}`, 40, 118);
-
+        matrix.fgColor(0xFF0000);
         matrix.drawCircle(pos.x, pos.y, 1);
         // matrix.setPixel(data.data.x, data.data.y);
       }

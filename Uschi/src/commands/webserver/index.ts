@@ -83,13 +83,18 @@ export default class Webserver extends Command {
 
     });
 
-    app.post("/message", (req: Request, res: Response) => {
-      console.log("Got Message:", req.body)
-      if (this.serviceManager.activeService) {
-        console.log("trying to send message to service:", req.body.message)
-        this.serviceManager.activeService.send({type:"text", data:req.body.message})
+    app.post("/message", (req: Request, res: Response):any => {
+      const data = req.body;
+      console.log("Got Message:", data)
+
+      if (this.serviceManager.activeService && this.serviceManager.activeService !== undefined) {
+        console.log("trying to send message to service:", data)
+        this.serviceManager.activeService.send(data)
+        return res.json(data)
       }
-      res.json(req.body)
+      return res.json({error:"something went wrong. it seems there was no active service"})
+
+      
     })
 
 

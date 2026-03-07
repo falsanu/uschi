@@ -37,28 +37,25 @@ export function drawTextLineHelper(
   font: FontInstance,
   multiLine: Boolean = false
 ) {
-  const lines = LayoutUtils.textToLines(font, matrix.width() - 50, text);
-  let line = [];
-  // console.log(text);
-  // console.log(lines);
-  if (lines.length > 1) {
-    line.push(lines[0]);
-  } else {
-    line = lines;
-  }
-  // console.log(line);
-  const glyphs = LayoutUtils.linesToMappedGlyphs(
-    line,
+  const lines = LayoutUtils.textToLines(
+    font,
+    matrix.width(),
+    text
+  );
+  // Maintain the alignment state
+  let alignmentH: HorizontalAlignment = HorizontalAlignment.Center;
+  let alignmentV: VerticalAlignment = VerticalAlignment.Middle;
+
+  LayoutUtils.linesToMappedGlyphs(
+    lines,
     font.height(),
     matrix.width(),
     matrix.height(),
-    HorizontalAlignment.Left,
-    VerticalAlignment.Middle
-  );
-  for (const glyph of glyphs) {
-    // console.log(glyph.char);
-    matrix.drawText(glyph.char, glyph.x + x, y);
-  }
+    alignmentH,
+    alignmentV
+  ).map(glyph => {
+    matrix.drawText(glyph.char, glyph.x, glyph.y);
+  });
 }
 
 export function getMinutes(now: Date, planned: Date) {

@@ -1,0 +1,29 @@
+# One display process at a time, isolated from the host process
+
+The LED matrix flickers when the drawing process shares a process with other work
+(such as the webserver). The empirically stable setup — chosen in the original
+architecture and kept through the 2026 modernization — is a host process
+(`uschi-cli webserver`) that spawns exactly one display child process at a time
+and signals it (SIGHUP) on switch.
+
+## Considered options
+
+- One process for everything (webserver + display): rejected — the panel
+  visibly flickered.
+- One process per module with in-process switching: deferred until after the
+  2026 migration; would need to prove flicker-freeness first.
+
+## Constraints and unknowns
+
+The exact mechanism was never identified; the fix is empirical, not proven
+theory. Two observations to keep in mind before changing anything:
+
+- The known-good configuration ran on a 32-bit Raspberry Pi OS (armv7l) on a
+  Raspberry Pi 3 Model B+. The modernization moves to a 64-bit OS on a Pi 5 —
+  64-bit is *not yet proven* flicker-free: a separate Python experiment on a
+  64-bit Raspberry Pi flickered. First light on the new platform must pass a
+  human flicker check before anything is built on top of it.
+- Flicker cannot be detected by automated tests. Any change to process model,
+  refresh loop, or platform requires a manual visual check on the real panel;
+  a change that passes correctness checks can still be rejected because it
+  flickers.

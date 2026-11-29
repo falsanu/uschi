@@ -1,12 +1,12 @@
 import { Button, Group, useMantineColorScheme, Textarea, Title, Card, Container, Box, Flex, Text, Space } from '@mantine/core';
 import axios, { AxiosResponse, AxiosRequestConfig, RawAxiosRequestHeaders } from 'axios';
-import { wrap } from 'module';
 import { useEffect, useState } from 'react';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
 
 export function UschiConfigurator() {
     const [value, setValue] = useState('');
-    const client = axios.create({baseURL:'http://192.168.1.11:3000'});
+    // Same-origin: the frontend is served by the uschi webserver itself
+    const client = axios.create();
     const activateService = async (service: string) => {
         console.log(service);
 
@@ -20,9 +20,9 @@ export function UschiConfigurator() {
     }
 
     useEffect(()=>{
-        client.post('/message', { type:"message", data: value })
-
-
+        if (value !== '') {
+            client.post('/message', { type:"message", data: value })
+        }
     }, [value])
 
     return (

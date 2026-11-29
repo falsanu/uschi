@@ -19,10 +19,13 @@ The exact mechanism was never identified; the fix is empirical, not proven
 theory. Two observations to keep in mind before changing anything:
 
 - The known-good configuration ran on a 32-bit Raspberry Pi OS (armv7l) on a
-  Raspberry Pi 3 Model B+. The modernization moves to a 64-bit OS on a Pi 5 —
-  64-bit is *not yet proven* flicker-free: a separate Python experiment on a
-  64-bit Raspberry Pi flickered. First light on the new platform must pass a
-  human flicker check before anything is built on top of it.
+  Raspberry Pi 3 Model B+.
+- **Update 2026-11-29: first light on 64-bit passed the human flicker gate.**
+  klaus (Raspberry Pi 4 Model B, 64-bit Debian 12, Node 26, the node binary
+  granted `cap_sys_nice` via setcap) ran hud, hudschool, schimpfolino,
+  screensaver, draw and off for at least one minute each — stable, no flicker
+  (human verdict). Caveat: a single panel was attached; the full rig
+  (chain 3, parallel 2) must be re-checked the same way once connected.
 - Flicker cannot be detected by automated tests. Any change to process model,
   refresh loop, or platform requires a manual visual check on the real panel;
   a change that passes correctness checks can still be rejected because it

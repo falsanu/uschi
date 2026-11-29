@@ -29,10 +29,12 @@ const drawHeader = (matrix: any) => {
 (async () => {
   try {
     let text = { x: 0, y: 0 };
-    process.on('message', (data = { type: "message", data: "" }) => {
-      
+    type DrawMessage = { type?: string; data?: any };
+    process.on('message', (raw: DrawMessage | null) => {
+      const data: DrawMessage = raw ?? { type: "message", data: "" };
+
       console.log('Node-TS Draw Service got Data: ', data)
-      
+
       if (data.type && data.type == "message") {
         matrix.clear()
         drawHeader(matrix)

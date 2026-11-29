@@ -2,12 +2,11 @@
   "name": "image-slider",
   "version": "1.0.0",
   "description": "Displays images on the rpi-LED-Display",
-  "main": "dist/ndex.js",
+  "main": "dist/index.js",
   "author": "Jan Fanslau",
   "license": "MIT",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build-changes": "echo 'Source will rebuild on changes' && nodemon --config nodemon.build.json",
     "clean": "rm -rf dist",
     "build": "tsc"
   },
@@ -21,16 +20,9 @@
     "rpi-led-matrix": "^1.15.0"
   },
   "devDependencies": {
-    "@types/node": "^14.18.48",
-    "@types/prompts": "^2.0.8",
-    "@typescript-eslint/eslint-plugin": "^5.17.0",
-    "@typescript-eslint/parser": "^5.17.0",
-    "eslint": "^8.12.0",
-    "eslint-config-prettier": "^8.5.0",
-    "eslint-plugin-prettier": "^4.0.0",
-    "prettier": "^2.6.2",
-    "rimraf": "^3.0.2",
-    "ts-node": "^8.10.2",
-    "typescript": "^4.6.3"
+    "typescript": "^5",
+    "@types/node": "^26.6.0",
+    "tsx": "^4.23.0",
+    "tslib": "^2"
   }
 }

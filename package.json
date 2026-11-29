@@ -9,7 +9,6 @@
   "workspaces": [
     "packages/*",
     "display",
-    "Draw",
     "Uschi",
     "frontend"
   ],

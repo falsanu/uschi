@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "dayjs": "^1.11.8",
+    "rpi-led-matrix": "^1.15.0",
     "jimp": "^0.22.8",
     "tslib": "^2"
   },

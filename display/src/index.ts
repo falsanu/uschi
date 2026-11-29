@@ -13,6 +13,15 @@ import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
 import { SchimpfolinoModule } from "./modules/schimpfolino";
+import { DrawModule } from "./modules/draw";
+
+/**
+ * A Module that receives messages from the parent over the IPC channel
+ * (only the display child spawned with an ipc stdio gets them).
+ */
+export interface InteractiveModule extends Module {
+  onMessage(message: any): void;
+}
 
 /**
  * The Display: the single child process that hosts all Modules.
@@ -29,6 +38,7 @@ const PADDING = 3;
 /** Per-module frame interval; the screensaver keeps its original 20ms loop. */
 const FRAME_MS: Record<string, number> = {
   screensaver: 20,
+  draw: 100, // responsive drawing without flooding the panel
 };
 
 function dataDir(...parts: string[]): string {
@@ -90,6 +100,7 @@ function buildRegistry(): Record<string, () => Module> {
     );
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.swearFont);
+  registry["draw"] = () => new DrawModule(fonts.textFont);
 
 
   // the rotation = the old GUI content: everything available, 5 s each
@@ -147,6 +158,20 @@ async function main(): Promise<void> {
   const module = factory();
   await module.start();
   await weather.start();
+
+  // when the parent spawned us with an IPC channel, forward its messages
+  // to the module (only interactive modules implement onMessage)
+  if (process.connected && typeof (module as InteractiveModule).onMessage === "function") {
+    const interactive = module as InteractiveModule;
+    process.on("message", (message: any) => {
+      try {
+        interactive.onMessage(message);
+      } catch (error) {
+        console.error("[display] message handler failed:", error);
+      }
+    });
+    console.log("[display] listening for IPC messages from the parent");
+  }
 
   let frame = 0;
   clock.start(() => {

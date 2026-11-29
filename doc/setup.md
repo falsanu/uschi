@@ -41,10 +41,10 @@ Big shoutout to Adobe for the personal use policy of [Fusion360](https://www.aut
 
 # Development Setup
 
-This repo is an npm workspace monorepo (see the root `package.json`); every
-program is a workspace: `uschi-gui`, `uschi-hud`, `uschi-hudschool`,
-`uschi-schimpfolino`, `uschi-draw`, `uschi-imageslider`, `uschi-screensaver`,
-`uschi-cli` and `uschi-frontend`.
+This repo is an npm workspace monorepo (see the root `package.json`). The
+workspaces: `@uschi/renderer` and `@uschi/shared` (shared building blocks),
+`uschi-display` (the one display child), `uschi-cli` (the host) and
+`uschi-frontend`.
 
 ## Local machine
 
@@ -62,7 +62,7 @@ All deploy tooling lives in `deploy/` (connection details in `deploy/config.sh`)
 
 ```
 ./deploy/push.sh                # sync all sources, build all backend workspaces, restart host
-./deploy/push.sh uschi-hudschool  # sync, build just that workspace (no host restart)
+./deploy/push.sh display        # sync, build just that workspace (no host restart)
 ```
 
 - `push.sh` syncs via rsync (never syncs `.env`, `node_modules`, `dist` - except
@@ -119,32 +119,41 @@ To find corresponding BVG_Stations check: https://v6.bvg.transport.rest/getting-
 
 ## Programs
 
-These programms get spawned by the host, one at a time. They are workspaces;
-`./deploy/push.sh` handles sync + build on the Pi. (GUI - `uschi-gui` - is the
-consolidated display program with rotating content; it comes into play in
-Step 4 of the migration, see the GitHub issues.)
+The host spawns exactly one display program at a time. Since the Step 4
+consolidation (issue #10) that program is the single **display child**
+([display](../display)), which hosts all content as modules. The frontend
+route picks the module; switching modules means the host respawns the child
+with another `--module=<name>` argument.
 
-### [Draw](../Draw)
-- adds the possibility to draw on screen via websocket (socket.io) or API
+### [display](../display) — the one display child
 
-### [HUD](../Hud) 
-- shows calendar, public transport, weather, time, octoprint
-
-### [HUDSchool](../HudSchool) 
-- shows lesson plans for n kids
-
-### [ImageSlider](../ImageSlider) 
-- loads images from folder given by env variable in Uschis Management Software
-
-### [Schimpfolino](../Schimpfolino) 
-- throws bad words to you
-  
-### [ScreenSaver](../ScreenSaver) 
-- An animation test based on my p5js sketch using `matrix.afterSync()`
+Modules and their frontend routes:
+- `hud` — rotation of everything: BVG, OctoPrint, calendar, soccer bl1/bl2,
+  per-kid lesson plans, weather in the header
+- `hudschool` — lesson plans for the kids; the data lives in
+  `display/data/lesson-plans.json` (edit + push + re-switch, no rebuild)
+- `soccer` — league results, bl1 and bl2 alternating
+- `bvg` — public transport departures (needs `BVG_STATIONS`)
+- `imageslider` — images from `IMAGE_FOLDER`, each fading in from black;
+  the current high-contrast set lives in `display/data/images/` (local-only,
+  shipped by rsync)
+- `screensaver` — drifting bubbles; the one module with a fast (20 ms) frame
+  loop, like the original standalone ScreenSaver
+- `schimpfolino` — the swear generator; dictionary in
+  `display/data/dictionary/`
+- `draw` — interactive drawing via websocket (socket.io) or API; the host
+  spawns this module with an IPC channel and forwards the frontend messages
 
 ### [Video](../Video)
-- starts an C++ - Application and passes an path to a file
+- standalone C++ application (`video-viewer`); the host passes a path to a
+  file. The only display program that is not a module, by design.
 - The video should be prepared (scaled to LED screen size) in order to reduce flickering through heavy computing. See https://github.com/hzeller/rpi-rgb-led-matrix for further information.
+
+### Building blocks
+- [packages/renderer](../packages/renderer) — the Renderer abstraction every
+  module draws against, plus the frame clock (RealClock/MemoryRenderer)
+- [packages/shared](../packages/shared) — the single matrix config, fonts,
+  weather icons, text helpers and the image loader used by all modules
 
 
 ## Uschi as service on Raspberry Pi

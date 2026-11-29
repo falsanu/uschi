@@ -1,7 +1,7 @@
 
 import { LedMatrixInstance } from 'rpi-led-matrix';
 import { GuiApplicationInterface } from '../Application.interface';
-import { FontInstance } from 'rpi-led-matrix/dist/types';
+import { FontInstance } from 'rpi-led-matrix';
 
 
 export class School implements GuiApplicationInterface { // add Class extend for HUD-Service later

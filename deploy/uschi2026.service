@@ -1,0 +1,16 @@
+[Unit]
+Description=Uschi 2026 webserver host (display service manager)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=janfanslau
+WorkingDirectory=/opt/uschi2026/Uschi
+ExecStart=/usr/local/bin/node /opt/uschi2026/Uschi/bin/run webserver
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

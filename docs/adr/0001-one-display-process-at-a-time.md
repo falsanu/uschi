@@ -26,6 +26,13 @@ theory. Two observations to keep in mind before changing anything:
   screensaver, draw and off for at least one minute each — stable, no flicker
   (human verdict). Caveat: a single panel was attached; the full rig
   (chain 3, parallel 2) must be re-checked the same way once connected.
+- **Update 2026-11-29 (later that day): Gate C passed — the consolidated display child holds.**
+  After the Step 4 consolidation (#10), the full route pass (hud, hudschool,
+  imageslider, screensaver, schimpfolino, draw, video, off) passed at the
+  panel. Notably the screensaver ran its 20 ms frame loop inside the display
+  child without flicker — the afterSync pattern tolerates different frame
+  delays, so per-module frame rates are safe within this architecture.
+  video remains a standalone child (out of scope for #10).
 - Flicker cannot be detected by automated tests. Any change to process model,
   refresh loop, or platform requires a manual visual check on the real panel;
   a change that passes correctness checks can still be rejected because it

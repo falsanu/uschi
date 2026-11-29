@@ -42,39 +42,69 @@ export class ServiceManager {
     this.services.push(drawService);
   }
 
-  private pickService(service: string): any {
+  private pickService(service: string): Service | undefined {
     return this.services.find((e) => e.name === service);
   }
 
-  public runService(service: string): boolean {
-    const nextService: Service = this.pickService(service);
+  /**
+   * Switch to a service. Kills the active one and waits for its exit before
+   * spawning the next, so two children never hold the matrix at once.
+   * Re-requesting the active service is a no-op.
+   */
+  public async runService(service: string): Promise<boolean> {
+    const nextService = this.pickService(service);
 
     if (!nextService) {
       console.log(`Service not found - ${service}`);
       return false;
     }
 
-    if (
-      this.activeService &&
-      nextService &&
-      nextService !== this.activeService
-    ) {
-      this.activeService.kill(); // do we need await here?
+    if (this.activeService === nextService) {
+      console.log(`Service ${service} is already active`);
+      return true;
     }
 
-    //console.log(nextService);
+    if (this.activeService) {
+      const previous = this.activeService;
+      previous.kill();
+      await this.waitForExit(previous);
+    }
+
+    // Clear activeService when the child dies, so a failed spawn can never
+    // leave a dead process registered as active.
+    nextService.onExit = () => {
+      if (this.activeService === nextService) {
+        this.activeService = null;
+      }
+    };
+
     nextService.run();
     this.activeService = nextService;
 
     return true;
   }
 
+  private waitForExit(service: Service, timeoutMs = 3000): Promise<void> {
+    return new Promise((resolve) => {
+      if (!service.running) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        console.log(`[${service.name}] did not exit within ${timeoutMs}ms, continuing`);
+        resolve();
+      }, timeoutMs);
+      service.onExit = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  }
+
   public stopAll(): void {
-    if (
-      this.activeService
-    ) {
-      console.log("Stop active Service")
-      this.activeService.kill(); // do we need await here?
+    if (this.activeService) {
+      console.log("Stop active Service");
+      this.activeService.kill();
       this.activeService = null;
     }
   }

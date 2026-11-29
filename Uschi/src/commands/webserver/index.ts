@@ -1,124 +1,98 @@
-import { Args, Command, Flags } from "@oclif/core";
-// import * as inquirer from "inquirer";
-import select, { Separator } from "@inquirer/select";
+import { Command } from "@oclif/core";
 import { ServiceManager } from "../../ServiceManager/ServiceManager";
 import dotenv from "dotenv";
 dotenv.config();
 
 import express, { Express, Request, Response } from "express";
 import cors from "cors";
-import path from "path";
-import http from "http";
 
 const { Server } = require("socket.io");
 
+// frontend route param -> internal service name
+const SERVICES: Record<string, string> = {
+  hud: "HudService",
+  hudschool: "HudSchool",
+  imageslider: "ImageSlider",
+  video: "VideoService",
+  screensaver: "ScreenSaverService",
+  schimpfolino: "SchimpfolinoService",
+  draw: "DrawService",
+};
 
 export default class Webserver extends Command {
   serviceManager = new ServiceManager();
 
   static description = "Starts a Webserver to control Uschi";
 
-  static examples = [`$ uschi spawn hud`];
-
-  static flags = {
-
-  };
-
-  static args = {
-    service: Args.string(),
-  };
-
   async run(): Promise<void> {
-    const { flags } = await this.parse(Webserver);
-    this.log(`Spawning a Service (./src/commands/spawn/index.ts)`);
-
-    console.log("Message")
-
-    this.serviceManager.runService("DrawService"); // start Service on startup
+    this.serviceManager.runService("DrawService"); // start a service on startup
 
     const app: Express = express();
     const port = process.env.PORT || 3000;
     app.use(cors());
-    app.use(express.json()) // for parsing application/json
-    app.use(express.urlencoded({ extended: true })) // for parsing application/x-www-form-urlencoded
-
+    app.use(express.json());
+    app.use(express.urlencoded({ extended: true }));
     app.use(express.static("/opt/uschi-frontend"));
 
+    app.get("/startservice/:service", async (req: Request, res: Response) => {
+      const requested = req.params.service;
+      console.log("Should start service", requested);
 
-
-
-    app.get("/startservice/:service", (req: Request, res: Response) => {
-      const service = req.params.service;
-      console.log("Should start service", req.params.service);
-
-
-      switch (service) {
-        case "hud":
-          this.serviceManager.runService("HudService");
-          break;
-        case "hudschool":
-          this.serviceManager.runService("HudSchool");
-          break;
-        case "imageslider":
-          this.serviceManager.runService("ImageSlider");
-          break;
-        case "video":
-          this.serviceManager.runService("VideoService");
-          break;
-        case "screensaver":
-          this.serviceManager.runService("ScreenSaverService");
-          break;
-        case "schimpfolino":
-          this.serviceManager.runService("SchimpfolinoService");
-          break;
-        case "draw":
-          this.serviceManager.runService("DrawService");
-          break;
-        case "off":
-          this.serviceManager.stopAll();
-          break;
+      if (requested === "off") {
+        this.serviceManager.stopAll();
+        res.json({ service: "off" });
+        return;
       }
 
-      res.json({ service: req.params.service });
+      const serviceName = SERVICES[requested];
+      if (!serviceName) {
+        res.status(404).json({ error: `unknown service: ${requested}` });
+        return;
+      }
 
+      const ok = await this.serviceManager.runService(serviceName);
+      if (!ok) {
+        res.status(500).json({ error: `failed to start service: ${requested}` });
+        return;
+      }
+      res.json({ service: requested });
     });
 
-    app.post("/message", (req: Request, res: Response):any => {
+    app.post("/message", (req: Request, res: Response): any => {
       const data = req.body;
-      console.log("Got Message:", data)
+      console.log("Got Message:", data);
 
-      if (this.serviceManager.activeService && this.serviceManager.activeService !== undefined) {
-        console.log("trying to send message to service:", data)
-        this.serviceManager.activeService.send(data)
-        return res.json(data)
+      if (!this.serviceManager.activeService) {
+        return res.status(409).json({ error: "no active service" });
       }
-      return res.json({error:"something went wrong. it seems there was no active service"})
+      const delivered = this.serviceManager.activeService.send(data);
+      res.json({ ...data, delivered });
+    });
 
-      
-    })
-
-
-    var server = app.listen(port, () => {
+    const server = app.listen(port, () => {
       console.log(`[server]: Server is running at http://localhost:${port}`);
     });
+    server.on("error", (err: Error) => {
+      console.error(`[server]: could not listen on port ${port}: ${err.message}`);
+      // exit non-zero: systemd reports the failure instead of an uncaught throw
+      process.exit(1);
+    });
 
-    var io = require('socket.io')(server, {
+    const io = new Server(server, {
       cors: {
-        origin: `http://localhost:5173`,
-        methods: ["GET", "POST"]
-      }
-    });  //pass a http.Server instance
+        origin: `http://localhost:5173`, // dev frontend; production is same-origin
+        methods: ["GET", "POST"],
+      },
+    });
 
-    io.on('connection', (socket: any) => {
-      console.log('a user connected');
-      socket.on('data', (data:any) => {
+    io.on("connection", (socket: any) => {
+      console.log("a user connected");
+      socket.on("data", (data: any) => {
         console.log("Uschi-Webserver received data", data);
         if (this.serviceManager.activeService) {
-          this.serviceManager.activeService.send(data)
+          this.serviceManager.activeService.send(data);
         }
       });
     });
-
-
   }
 }

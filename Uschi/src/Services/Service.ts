@@ -1,56 +1,90 @@
 import { spawn } from "child_process";
+import { Service as IService } from "./ServiceInterface";
 
-export class Service implements Service {
+export class Service implements IService {
   name: string;
   command: string;
   execArgs: string[];
   pid = 0;
+  running = false;
   execProcess: any;
+  // Called when the child exits or fails to spawn; the ServiceManager uses
+  // this to clear activeService instead of pointing at a dead process.
+  onExit?: (code: number | null, signal: string | null) => void;
 
-  constructor(name: string, command?:string, execArgs?:string[] ) {
+  constructor(name: string, command?: string, execArgs?: string[]) {
     this.name = name;
     this.command = command || "";
     this.execArgs = execArgs || [];
     console.log(`Service instantiated: ${this.name}`);
-    console.log(`Path to Exectable: ${this.command}`);
-    console.log(`Path to Exectable: ${this.execArgs}`);
+  }
+
+  /**
+   * Spawns the child and wires all lifecycle handlers. Every service must go
+   * through this so a missing binary or a crashing child can never take down
+   * the webserver host.
+   */
+  protected spawnProcess(command: string, args: string[], options: any = {}): any {
+    this.execProcess = spawn(command, args, { env: process.env, ...options });
+
+    this.execProcess.on("spawn", () => {
+      this.pid = this.execProcess.pid;
+      this.running = true;
+      console.log(`[${this.name}] spawned, pid ${this.pid}`);
+    });
+
+    if (this.execProcess.stdout) {
+      this.execProcess.stdout.on("data", (data: any) => {
+        console.log(`[${this.name}] ${data}`);
+      });
+    }
+    if (this.execProcess.stderr) {
+      this.execProcess.stderr.on("data", (data: any) => {
+        console.error(`[${this.name}] stderr: ${data}`);
+      });
+    }
+
+    this.execProcess.on("error", (err: Error) => {
+      this.running = false;
+      console.error(`[${this.name}] spawn error: ${err.message}`);
+      this.onExit?.(-1, String(err));
+    });
+
+    this.execProcess.on("exit", (code: number | null, signal: string | null) => {
+      this.running = false;
+      console.log(`[${this.name}] exit code=${code} signal=${signal}`);
+      this.onExit?.(code, signal);
+    });
+
+    return this.execProcess;
   }
 
   public run(): boolean {
-
-    this.execProcess = spawn(this.command, this.execArgs, {
-      env: process.env,
-    });
-    
-    this.execProcess.on("spawn", () => {
-      console.log("Spawned HUD Process");
-    });
-
-    this.execProcess.stdout.on("data", (data: any) => {
-      console.log(`HUD Process on stdout: ${data}`);
-    });
-    this.execProcess.stderr.on("data", (data: any) => {
-      console.log(`HUD Process on error ${data}`);
-    });
-    this.execProcess.on("exit", (code: any, signal: any) => {
-      console.log(`HUD Process on exit code: ${code} signal: ${signal}`);
-    });
-    this.execProcess.on("close", (code: number, args: any[]) => {
-      console.log(`HUD Process on close code: ${code} args: ${args}`);
-    });
+    if (!this.command) {
+      console.error(`[${this.name}] has no command to run`);
+      return false;
+    }
+    this.spawnProcess(this.command, this.execArgs);
     return true;
   }
-  
-  public send(msg:string) {
-    console.log("sendingMessages not implemented for service")
+
+  /** Returns true if the message was delivered; the base service cannot receive. */
+  public send(_msg: any): boolean {
+    console.log(`[${this.name}] cannot receive messages`);
+    return false;
   }
 
   public kill(): boolean {
+    if (!this.execProcess || !this.execProcess.pid) {
+      console.log(`[${this.name}] kill: no process to kill`);
+      return false;
+    }
     try {
       this.execProcess.kill("SIGHUP");
+      this.running = false;
       return true;
     } catch (e) {
-      console.log(e);
+      console.log(`[${this.name}] kill failed:`, e);
       return false;
     }
   }

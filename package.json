@@ -7,6 +7,8 @@
     "node": ">=18.0.0"
   },
   "workspaces": [
+    "packages/*",
+    "display",
     "GUI",
     "Hud",
     "HudSchool",
@@ -19,7 +21,7 @@
   ],
   "scripts": {
     "sync": "./deploy/sync.sh",
-    "check": "npm run build --workspaces --if-present",
+    "check": "npm run build --workspaces --if-present && npm test -w @uschi/renderer -w @uschi/shared -w uschi-display",
     "test": "echo no root tests yet - see frontend package"
   }
 }

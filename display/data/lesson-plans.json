@@ -1,0 +1,31 @@
+{
+  "kids": [
+    {
+      "name": "Helena",
+      "plan": [
+        ["De", "Mu", "Et", "Ma", "De"],
+        ["De", "Mu", "Et", "Ma", "De"],
+        ["Sp", "Ph", "Ma", "Fr", "Ge"],
+        ["Sp", "Ph", "Ma", "Fr", "PB"],
+        ["Ek", "Kr", "Ku", "Bio", "Ku"],
+        ["En", "Sp", "WPU", "Bio", "Fr"],
+        ["En", "En", "WPU", "-", "Fr"],
+        ["-", "-", "-", "-", "-"]
+      ],
+      "appointments": ["Do: Tanzen"]
+    },
+    {
+      "name": "Mathilda",
+      "plan": [
+        ["Sa", "De", "De", "Ma", "Ku"],
+        ["Sa", "De", "De", "Ma", "Ku"],
+        ["Sp", "Ma", "Mu", "Med", "Ma"],
+        ["De", "En", "Sa", "En", "De"],
+        ["De", "Sp", "En", "De", "Sa"],
+        ["Mu", "-", "Ma", "Sa", "LK"],
+        ["-", "-", "Sp", "-", "-"]
+      ],
+      "appointments": ["-"]
+    }
+  ]
+}

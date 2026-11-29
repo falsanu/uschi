@@ -19,7 +19,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/config.sh"
 
-BACKEND_WS="uschi-gui uschi-hud uschi-hudschool uschi-schimpfolino uschi-draw uschi-imageslider uschi-screensaver uschi-cli"
+BACKEND_WS="@uschi/renderer @uschi/shared display uschi-gui uschi-hud uschi-hudschool uschi-schimpfolino uschi-draw uschi-imageslider uschi-screensaver uschi-cli"
 
 if [ "$#" -gt 0 ]; then
   WS="$*"

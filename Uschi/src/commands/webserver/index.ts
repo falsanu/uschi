@@ -15,6 +15,7 @@ const { Server } = require("socket.io");
 const SERVICES: Record<string, string> = {
   hud: "HudService",
   gui: "GuiService",
+  display: "DisplayService",
   hudschool: "HudSchool",
   imageslider: "ImageSlider",
   video: "VideoService",

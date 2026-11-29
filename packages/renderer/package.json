@@ -1,0 +1,19 @@
+{
+  "name": "@uschi/renderer",
+  "version": "0.1.0",
+  "description": "Renderer abstraction over the LED matrix: one drawing interface for the real hardware and for tests",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "tslib": "^2"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/node": "^26.6.0",
+    "vitest": "^2.1.6"
+  }
+}

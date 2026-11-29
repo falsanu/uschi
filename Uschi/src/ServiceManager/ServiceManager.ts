@@ -7,6 +7,7 @@ import { SchimpfolinoService } from "../Services/SchimpfolinoService/Schimpfolin
 import { HudSchool } from "../Services/HudSchool/HudSchool";
 import { DrawService } from "../Services/DrawService/DrawService";
 import { GuiService } from "../Services/GuiService/GuiService";
+import { DisplayService } from "../Services/DisplayService/DisplayService";
 
 export class ServiceManager {
   activeService: Service | null;
@@ -44,6 +45,9 @@ export class ServiceManager {
 
     const guiService = new GuiService();
     this.services.push(guiService);
+
+    const displayService = new DisplayService();
+    this.services.push(displayService);
   }
 
   private pickService(service: string): Service | undefined {

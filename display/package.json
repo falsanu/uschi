@@ -1,0 +1,20 @@
+{
+  "name": "uschi-display",
+  "version": "0.1.0",
+  "description": "The Display: the single child process hosting all uschi Modules",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@uschi/renderer": "*",
+    "@uschi/shared": "*",
+    "tslib": "^2"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/node": "^26.6.0",
+    "vitest": "^2.1.6"
+  }
+}

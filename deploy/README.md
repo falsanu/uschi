@@ -29,6 +29,9 @@ device, and 64-bit flicker behavior is unproven.
 
 - `config.sh` — all settings. Source it for custom SSH/rsync commands.
 - `setup-remote.sh` — one-time: creates `/opt/uschi2026` on klaus (idempotent).
+- `sync.sh` — rsync the sources (never `.env`, `node_modules`, `dist`).
+- `push.sh` — the dev loop in one command: sync + build on the Pi + restart
+  the host when `uschi-cli` changed. Usage: `./deploy/push.sh [workspace ...]`.
 - `test-connection.sh` — the gate. Run before any deploy and after any
   network/config change. Exit code 0 = all green. Checks: SSH reachability,
   key auth, device facts (model/arch/RAM/node), install dir existence and

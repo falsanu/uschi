@@ -1,30 +1,25 @@
 {
   "name": "uschi",
   "version": "1.0.0",
-  "description": "Uschi is a Raspberry Pi powered personal helper. You talk she does.",
-  "main": "sync.js",
+  "private": true,
+  "description": "Uschi is a Raspberry Pi powered personal helper. You talk, she does.",
   "engines": {
     "node": ">=18.0.0"
   },
+  "workspaces": [
+    "GUI",
+    "Hud",
+    "HudSchool",
+    "Schimpfolino",
+    "Draw",
+    "ImageSlider",
+    "ScreenSaver",
+    "Uschi",
+    "frontend"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "sync-changes": "echo 'Changes will be pushed to Raspberry Pi' && nodemon --config nodemon.sync.json",
-    "sync": "echo 'Changes will be pushed to Raspberry Pi' && nodemon --config nodemon.sync.json",
-    "installuschi": "./install.sh"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/falsanu/uschi.git"
-  },
-  "author": "Jan Fanslau",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/falsanu/uschi/issues"
-  },
-  "homepage": "https://github.com/falsanu/uschi#readme",
-  "devDependencies": {
-    "chalk": "^4.1.0",
-    "nodemon": "^2.0.22",
-    "rsync": "^0.6.1"
+    "sync": "./deploy/sync.sh",
+    "check": "npm run build --workspaces --if-present",
+    "test": "echo no root tests yet - see frontend package"
   }
 }

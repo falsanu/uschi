@@ -1,7 +1,10 @@
 import { Command } from "@oclif/core";
 import { ServiceManager } from "../../ServiceManager/ServiceManager";
 import dotenv from "dotenv";
-dotenv.config();
+import path from "path";
+// Single .env at the repo root; the host loads it and passes the
+// environment to every spawned child.
+dotenv.config({ path: path.resolve(process.cwd(), "..", ".env") });
 
 import express, { Express, Request, Response } from "express";
 import cors from "cors";
@@ -35,7 +38,10 @@ export default class Webserver extends Command {
     app.use(express.static("/opt/uschi-frontend"));
 
     app.get("/startservice/:service", async (req: Request, res: Response) => {
-      const requested = req.params.service;
+      // express 5 types params as string | string[]
+      const requested = Array.isArray(req.params.service)
+        ? req.params.service[0]
+        : req.params.service;
       console.log("Should start service", requested);
 
       if (requested === "off") {

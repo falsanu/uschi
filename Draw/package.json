@@ -1,5 +1,5 @@
 {
-  "name": "draw-on-led",
+  "name": "uschi-draw",
   "version": "1.0.0",
   "description": "drawing on the rpi-LED-Display",
   "main": "dist/index.js",

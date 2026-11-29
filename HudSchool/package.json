@@ -1,5 +1,5 @@
 {
-  "name": "hud-school",
+  "name": "uschi-hudschool",
   "version": "1.0.0",
   "description": "Displays School plans on the rpi-LED-Display",
   "main": "dist/index.js",

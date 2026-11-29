@@ -1,5 +1,5 @@
 {
-  "name": "screensaver",
+  "name": "uschi-screensaver",
   "version": "1.0.0",
   "description": "Displays Screensaver on the rpi-LED-Display",
   "main": "dist/index.js",

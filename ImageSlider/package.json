@@ -1,5 +1,5 @@
 {
-  "name": "image-slider",
+  "name": "uschi-imageslider",
   "version": "1.0.0",
   "description": "Displays images on the rpi-LED-Display",
   "main": "dist/index.js",

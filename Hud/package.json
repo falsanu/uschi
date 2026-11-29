@@ -1,5 +1,5 @@
 {
-  "name": "hud",
+  "name": "uschi-hud",
   "version": "1.0.0",
   "description": "Displays data on the rpi-LED-Display",
   "main": "dist/index.js",

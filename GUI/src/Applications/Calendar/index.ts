@@ -26,15 +26,28 @@ export class Calendar implements GuiApplicationInterface {
 
         setInterval(()=>{
             console.log("Updating Calender");
-            this.createCalendar(calendar_url)
-            this.eventsToShow = this.pickNextEvents(4);
+            this.updateCalendar(calendar_url)
         }, 600000)
     }
 
     initEverything = async (calendarUrl:string)=>{
-        this.calendar = await this.createCalendar(calendarUrl);
+        // A failed initial fetch must never kill the child; the interval retries.
+        try {
+            this.calendar = await this.createCalendar(calendarUrl);
+        } catch (error: any) {
+            console.error('[Calendar] initial fetch failed, will retry on interval:', error?.message ?? error);
+            return;
+        }
         this.eventsToShow = this.pickNextEvents(4);
+    }
 
+    updateCalendar = async (calendarUrl:string)=>{
+        try {
+            this.calendar = await this.createCalendar(calendarUrl);
+            this.eventsToShow = this.pickNextEvents(4);
+        } catch (error: any) {
+            console.error('[Calendar] update failed, keeping last events:', error?.message ?? error);
+        }
     }
     createCalendar = async (calendarUrl:string):Promise<VCalendar> => {
         const calendarString = await axios.get(calendarUrl)
@@ -50,6 +63,9 @@ export class Calendar implements GuiApplicationInterface {
 
     pickNextEvents(amount:number):VEvent[] {
         let events:VEvent[] = []
+        if (!this.calendar?.events) {
+            return events;
+        }
         const now = new Date().getTime()
         let counter = 0;
         events = this.calendar.events.filter((event:VEvent)=>{

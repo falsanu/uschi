@@ -149,6 +149,9 @@ export class Weather {
   }
 
   async updateWeatherData() {
+    // A failed weather fetch must never kill the child: keep the last
+    // good data and retry on the next interval tick.
+    try {
     const response = await axios.get(
       `https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&hourly=temperature_2m&daily=weathercode,temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=Europe%2FBerlin`,
       {
@@ -166,6 +169,9 @@ export class Weather {
       }
     });
     this.weatherData.current = this.weatherData.hourly.temperature_2m[slot];
+    } catch (error: any) {
+      console.error('[Weather] update failed, keeping last data:', error?.message ?? error);
+    }
   }
 
   async loadIcon(icon: string) {

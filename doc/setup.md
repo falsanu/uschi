@@ -65,14 +65,17 @@ All deploy tooling lives in `deploy/` (connection details in `deploy/config.sh`)
 ./deploy/push.sh uschi-hudschool  # sync, build just that workspace (no host restart)
 ```
 
-- `push.sh` syncs via rsync (never syncs `.env`, `node_modules`, `dist`), runs
+- `push.sh` syncs via rsync (never syncs `.env`, `node_modules`, `dist` - except
+  `frontend/dist`, which ships from your local build), runs
   `npm run build -w <workspace>` ON the Pi (TypeScript compiles there), and
   restarts the `uschi2026` service only when the host (`uschi-cli`) changed.
 - If you changed only a display program: switch that service off and on
   from the frontend - the child respawns from the fresh dist.
 - Frontend changes: build locally (`npm run build -w uschi-frontend`) and
-  rsync `frontend/dist/` to `/opt/uschi-frontend` on the Pi (the webserver's
-  static root).
+  run `./deploy/push.sh` (or just `./deploy/sync.sh`) - the webserver serves
+  the frontend from `<install root>/frontend/dist`.
+- For a completely fresh Pi: `./deploy/bootstrap-pi.sh` does everything
+  (Node 26, apt deps, install root, sync, build, video-viewer, systemd).
 - After network/config changes, `./deploy/test-connection.sh` verifies the
   whole path (SSH, install dir, write test, rsync dry run).
 

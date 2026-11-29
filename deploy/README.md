@@ -29,6 +29,9 @@ device, and 64-bit flicker behavior is unproven.
 
 - `config.sh` — all settings. Source it for custom SSH/rsync commands.
 - `setup-remote.sh` — one-time: creates `/opt/uschi2026` on klaus (idempotent).
+- `bootstrap-pi.sh` — full fresh-Pi setup: Node 26, apt deps (incl. libavdevice-dev),
+  install root, sync + build, video-viewer from source, systemd unit. The
+  reproducible version of everything this README describes.
 - `sync.sh` — rsync the sources (never `.env`, `node_modules`, `dist`).
 - `push.sh` — the dev loop in one command: sync + build on the Pi + restart
   the host when `uschi-cli` changed. Usage: `./deploy/push.sh [workspace ...]`.
@@ -73,8 +76,8 @@ survives a reboot: the service is enabled via systemd.
 - Repo deployed to `/opt/uschi2026`; all 8 projects `npm install`ed
   (rpi-led-matrix 1.15 compiled natively per project) and built — every child
   the ServiceManager spawns has a dist for the first time in repo history
-- Frontend built locally, deployed to `/opt/uschi-frontend` (the webserver's
-  hard-coded static root)
+- Frontend served from `/opt/uschi2026/frontend/dist` (inside the one root;
+  the webserver's static path, overridable via FRONTEND_DIST)
 - `.env` pushed deliberately to `/opt/uschi2026/Uschi/.env` (host WorkingDirectory);
   `IMAGE_FOLDER` and `VIDEO_FILE` adapted to the klaus layout, everything else
   carried over from the Pi 3 values

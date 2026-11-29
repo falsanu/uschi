@@ -11,9 +11,9 @@
 # does not need a host restart: switch the service off and on from the
 # frontend and the child respawns from the fresh dist.
 #
-# Frontend changes are NOT covered: build locally
-# (npm run build -w uschi-frontend) and rsync frontend/dist/ to
-# /opt/uschi-frontend on the Pi.
+# Frontend: build it locally first (npm run build -w uschi-frontend); its
+# dist ships with every sync (see config.sh) and the webserver serves it
+# from <install root>/frontend/dist. No separate deploy target anymore.
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -42,16 +42,17 @@ let flipContent: Boolean = true;
       name: "Helena",
       plan: [
         //mo,   di,   mi, do, fr
-        ["-", "Mu", "N", "E", "P"],     // 1.Stunde
-        ["E", "Sp", "N", "D", "P"],     // 2.Stunde
-        ["E", "Sp", "Sp", "N", "Ma"],   // 3.Stunde
-        ["D", "G", "Ma", "N", "Ma"],    // 4.Stunde
-        ["D", "Ma", "D", "D", "-"],     // 5.Stunde
-        ["Ma", "E", "Ku", "Mu", "-"],   // 6.Stunde
-        ["G", "-", "Ku", "G", "-"],     // 7.Stunde
+        ["De", "Mu", "Et", "Ma", "De"],     // 1.Stunde
+        ["De", "Mu", "Et", "Ma", "De"],     // 2.Stunde
+        ["Sp", "Ph", "Ma", "Fr", "Ge"],   // 3.Stunde
+        ["Sp", "Ph", "Ma", "Fr", "PB"],    // 4.Stunde
+        ["Ek", "Kr", "Ku", "Bio", "Ku"],     // 5.Stunde
+        ["En", "Sp", "WPU", "Bio", "Fr"],   // 6.Stunde
+        ["En", "En", "WPU", "-", "Fr"],     // 7.Stunde
+        ["-", "-", "-", "-", "-"],     // 8.Stunde
       ],
       appointments:
-        ["Mo: Karate, Di: Drums, Mi: Karate"]
+        ["Do: Tanzen"]
 
     });
     let schoolMathilda = new School(

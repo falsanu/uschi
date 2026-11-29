@@ -35,7 +35,10 @@ export default class Webserver extends Command {
     app.use(cors());
     app.use(express.json());
     app.use(express.urlencoded({ extended: true }));
-    app.use(express.static("/opt/uschi-frontend"));
+    // The built frontend lives inside the deploy tree (one root on the Pi);
+    // FRONTEND_DIST can override it.
+    const frontendDist = process.env.FRONTEND_DIST || "../frontend/dist";
+    app.use(express.static(frontendDist));
 
     app.get("/startservice/:service", async (req: Request, res: Response) => {
       // express 5 types params as string | string[]

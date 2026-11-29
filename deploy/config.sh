@@ -23,9 +23,14 @@ SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p ${REMOTE_PO
 # NOTE: exclude patterns must NOT be quoted here — the variable is expanded
 # unquoted by the consuming scripts, and embedded quotes would become part
 # of the pattern. Patterns contain no spaces, so this is safe.
+# frontend/dist is explicitly re-included BEFORE the dist exclude: it is a
+# build product of the local machine and ships with every sync, so the
+# webserver can serve it from inside the deploy tree.
 # .env is deliberately NOT bulk-synced: it holds live secrets (OctoPrint key,
 # published calendar URL) and must be pushed as a deliberate manual step.
 RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
+--include=frontend/dist/ \
+--include=frontend/dist/*** \
 --exclude=.git/ \
 --exclude=node_modules/ \
 --exclude=dist/ \

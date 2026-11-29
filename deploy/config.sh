@@ -1,0 +1,41 @@
+#!/bin/bash
+# Uschi 2026 remote development configuration.
+# Connection and deploy settings for the target Raspberry Pi "klaus".
+# Used by setup-remote.sh and test-connection.sh; source it for custom commands.
+
+# Raspberry Pi connection details
+REMOTE_USER="janfanslau"
+REMOTE_HOST="klaus.local"
+REMOTE_PORT="22"
+
+# Uschi installation directory on the Raspberry Pi
+REMOTE_INSTALL_DIR="/opt/uschi2026"
+
+# Local project directory
+LOCAL_PROJECT_DIR="/Users/janfanslau/Documents/Code/Projekte/uschi"
+
+# SSH options: key auth only, fail fast, no prompts.
+# Host keys go into the regular known_hosts (accepted once on first connect),
+# unlike the old vibepuschi config which discarded them on every connect.
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p ${REMOTE_PORT}"
+
+# Rsync options (Node project; excludes secrets and machine-specific state).
+# NOTE: exclude patterns must NOT be quoted here — the variable is expanded
+# unquoted by the consuming scripts, and embedded quotes would become part
+# of the pattern. Patterns contain no spaces, so this is safe.
+# .env is deliberately NOT bulk-synced: it holds live secrets (OctoPrint key,
+# published calendar URL) and must be pushed as a deliberate manual step.
+RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
+--exclude=.git/ \
+--exclude=node_modules/ \
+--exclude=dist/ \
+--exclude=tmp/ \
+--exclude=.env \
+--exclude=*.log \
+--exclude=.DS_Store \
+--exclude=.yarn/ \
+--exclude=*.swp \
+--exclude=*.swo"
+
+# Service name (future systemd unit for the uschi host process, Step 1)
+SERVICE_NAME="uschi2026"

@@ -72,7 +72,15 @@ function buildRegistry(): Record<string, () => Module> {
     );
 
   const registry: Record<string, () => Module> = {
-    school: () => new SchoolModule(kids, fonts),
+    // the school display: lesson plans, alternating with the calendar
+    // when CALENDAR_URL is configured (same rotation pattern as soccer)
+    school: () => {
+      const children: Module[] = [new SchoolModule(kids, fonts)];
+      if (process.env.CALENDAR_URL) {
+        children.push(new CalendarModule(process.env.CALENDAR_URL as string, fonts.textFont));
+      }
+      return new RotationModule("school", children);
+    },
     weather: () => new WeatherModule(),
   };
 

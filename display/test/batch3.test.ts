@@ -67,22 +67,41 @@ describe("ImageSliderModule", () => {
     ]);
   });
 
-  it("draws the current image and cycles every 5 draws", () => {
+  it("fades the image in from black, then holds and cycles", () => {
     const red = [[{ r: 255, g: 0, b: 0, a: 255 }]];
     const blue = [[{ r: 0, g: 0, b: 255, a: 255 }]];
     const module = new ImageSliderModule("/unused", font, [red, blue]);
     const renderer = new MemoryRenderer();
 
+    // first fade frame: alpha 0 -> black; fast frame rate requested
     module.draw(renderer, area);
-    expect(renderer.pixel(area.x, area.y)).toBe(0xff0000);
+    expect(renderer.pixel(area.x, area.y)).toBe(0x000000);
+    expect(module.preferredFrameMs()).toBe(20);
 
-    for (let i = 0; i < 4; i++) {
-      module.draw(renderer, area); // draws 2-5 still red
+    // mid-fade: alpha 0.5 -> about half red
+    for (let i = 0; i < 12; i++) {
+      module.draw(renderer, area);
+    }
+    expect(module.preferredFrameMs()).toBe(20);
+    const half = renderer.pixel(area.x, area.y);
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(0xff0000);
+
+    // fade complete: full red, hold rate requested
+    for (let i = 0; i < 13; i++) {
+      module.draw(renderer, area);
     }
     expect(renderer.pixel(area.x, area.y)).toBe(0xff0000);
+    expect(module.preferredFrameMs()).toBe(1000);
 
-    module.draw(renderer, area); // draw 6 -> blue
-    expect(renderer.pixel(area.x, area.y)).toBe(0x0000ff);
+    // 4 more hold draws complete the 5-draw hold, then the next image
+    // starts fading in from black
+    for (let i = 0; i < 4; i++) {
+      module.draw(renderer, area);
+    }
+    expect(module.preferredFrameMs()).toBe(20);
+    module.draw(renderer, area);
+    expect(renderer.pixel(area.x, area.y)).toBe(0x000000);
   });
 
   it("skips transparent pixels", () => {
@@ -94,7 +113,9 @@ describe("ImageSliderModule", () => {
     ];
     const module = new ImageSliderModule("/unused", font, [image]);
     const renderer = new MemoryRenderer();
-    module.draw(renderer, area);
+    for (let i = 0; i < 26; i++) {
+      module.draw(renderer, area); // run through the fade
+    }
     expect(renderer.pixel(area.x, area.y)).toBe(0xff0000);
     expect(renderer.pixel(area.x, area.y + 1)).toBe(0);
   });

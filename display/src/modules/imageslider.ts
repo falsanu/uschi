@@ -7,9 +7,15 @@ import { ImageToIcon } from "@uschi/shared";
  * The image slider: cycles through every image in a folder, five seconds
  * each, ported from the original ImageSlider child. Images are loaded
  * with the shared ImageToIcon (fitted into the draw area, alpha honored).
+ *
+ * Each image fades in from black over FADE_FRAMES at the fast frame rate,
+ * then holds; the module asks the clock for 20ms only while fading and
+ * returns to the 1Hz hold rate afterwards (preferredFrameMs).
  */
 
-const DRAWS_PER_IMAGE = 5; // 5s at the 1Hz frame clock
+const DRAWS_PER_HOLD = 5; // 5s hold at the 1Hz frame clock
+const FADE_FRAMES = 25; // ~500ms fade at 20ms
+const FADE_FRAME_MS = 20;
 
 export type Pixel = { r: number; g: number; b: number; a: number };
 
@@ -26,7 +32,9 @@ export class ImageSliderModule implements Module {
   private folder: string;
   private loadingFont?: FontInstance;
   private images: Pixel[][][] = [];
-  private drawCount = 0;
+  private index = 0;
+  private fadeFrame = 0;
+  private holdDraws = 0;
   private loading = false;
   private loadError: string | null = null;
 
@@ -64,6 +72,13 @@ export class ImageSliderModule implements Module {
       })
     );
     this.loadError = null;
+    this.fadeFrame = 0;
+    this.holdDraws = 0;
+  }
+
+  /** Fast loop while fading, the 1Hz hold rate otherwise. */
+  preferredFrameMs(): number {
+    return this.fadeFrame < FADE_FRAMES ? FADE_FRAME_MS : 1000;
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
@@ -91,8 +106,9 @@ export class ImageSliderModule implements Module {
       return;
     }
 
-    const index = Math.floor(this.drawCount / DRAWS_PER_IMAGE) % this.images.length;
-    const image = this.images[index];
+    const alpha = this.fadeFrame >= FADE_FRAMES ? 1 : this.fadeFrame / FADE_FRAMES;
+    const image = this.images[this.index % this.images.length];
+    const scale = (value: number) => Math.round(value * alpha);
     for (let x = 0; x < image.length && x < area.width; x++) {
       const column = image[x];
       for (let y = 0; y < column.length && y < area.height; y++) {
@@ -101,10 +117,20 @@ export class ImageSliderModule implements Module {
           continue;
         }
         renderer
-          .fgColor((pixel.r << 16) | (pixel.g << 8) | pixel.b)
+          .fgColor((scale(pixel.r) << 16) | (scale(pixel.g) << 8) | scale(pixel.b))
           .setPixel(area.x + x, area.y + y);
       }
     }
-    this.drawCount++;
+
+    if (this.fadeFrame < FADE_FRAMES) {
+      this.fadeFrame++;
+      return;
+    }
+    this.holdDraws++;
+    if (this.holdDraws >= DRAWS_PER_HOLD) {
+      this.holdDraws = 0;
+      this.fadeFrame = 0;
+      this.index++;
+    }
   }
 }

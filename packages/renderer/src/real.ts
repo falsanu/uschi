@@ -94,7 +94,8 @@ export class RealRenderer implements Renderer {
  */
 export class RealClock {
   private matrix: LedMatrixInstance;
-  private frameMs: number;
+  /** Delay before the next frame; modules may change it while running. */
+  frameMs: number;
   private stopped = false;
 
   constructor(renderer: RealRenderer, frameMs = 1000) {

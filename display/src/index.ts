@@ -192,6 +192,12 @@ async function main(): Promise<void> {
       width: renderer.width() - 2 * PADDING,
       height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - 2 * PADDING,
     });
+    // modules can ask for a different frame rate while running (e.g. fades);
+    // takes effect on the next frame
+    const animated = module as { preferredFrameMs?: () => number };
+    if (typeof animated.preferredFrameMs === "function") {
+      clock.frameMs = animated.preferredFrameMs();
+    }
   });
 
   console.log(`[display] running module: ${module.name}`);

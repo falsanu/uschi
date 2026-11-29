@@ -57,10 +57,46 @@ Never synced, deliberately:
   rsync pattern and silently exclude nothing (this exact bug shipped briefly
   and would have synced 169,000 node_modules files).
 
+## Step 1 state on klaus (2026-11-29)
+
+Everything software-side of Step 1 (issue #7) is done and smoke-tested. All of it
+survives a reboot: the service is enabled via systemd.
+
+- Node v26.13.1 (official arm64 tarball) in `/usr/local/lib/nodejs`, symlinked
+  into `/usr/local/bin`; `sudo setcap cap_sys_nice=eip` applied to the node
+  binary — the matrix lib's own remedy for non-root timing/flicker degradation
+  (the C++ lib explicitly warns: non-root "will seriously mess with color
+  stability and flicker")
+- Repo deployed to `/opt/uschi2026`; all 8 projects `npm install`ed
+  (rpi-led-matrix 1.15 compiled natively per project) and built — every child
+  the ServiceManager spawns has a dist for the first time in repo history
+- Frontend built locally, deployed to `/opt/uschi-frontend` (the webserver's
+  hard-coded static root)
+- `.env` pushed deliberately to `/opt/uschi2026/Uschi/.env` (host WorkingDirectory);
+  `IMAGE_FOLDER` and `VIDEO_FILE` adapted to the klaus layout, everything else
+  carried over from the Pi 3 values
+- `uschi2026.service` installed, enabled, running; status checks:
+  `systemctl status uschi2026`, `journalctl -u uschi2026 -f`
+- Software smoke (no panels attached): port 3000 serves the frontend (200);
+  `/startservice/hud` switches children and the host survives; the Hud child
+  fetches live data (openligaDB matchday); `POST /message` round-trips
+
+Known, expected observations during smoke (filed findings, not new problems):
+- OctoPrint (192.168.1.198) is unreachable from klaus's current network — Hud's
+  widget logs a giant axios error object; see #17 (OctoPrint offline kills all
+  of Hud)
+- `/message` returns success even for services that cannot receive it (#14)
+- The matrix lib runs its refresh loop with no panels attached; nothing is
+  visible, nothing crashes
+
+Remaining for Step 1 (human, hardware): attach the LED panels to klaus, then
+the first-light flicker gate — every service, at least 1 minute each, human eye
+verdict. Per ADR-0001, 64-bit flicker behavior is unproven; flicker = stop.
+
 ## Next steps on klaus (Step 1, issue #7)
 
-1. Install Node 26 arm64 (nvm or dist tarball), pin `.nvmrc`
-2. Repo to `/opt/uschi2026`, per-project install with forced native bumps
-   (canvas ^3 arm64 prebuilt, rpi-led-matrix ^1.15 node-gyp build)
-3. systemd unit `uschi2026` for the host process
-4. First-light flicker gate — human eye, every service, at least 1 minute each
+1. ~~Install Node 26 arm64~~ done
+2. ~~Repo, installs, builds~~ done
+3. ~~systemd unit uschi2026~~ done
+4. First-light flicker gate — attach panels, then human eye, every service,
+   at least 1 minute each

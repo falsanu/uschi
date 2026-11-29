@@ -32,6 +32,7 @@ export function UschiConfigurator() {
                         <Group align='stretch'>
                             <Button  onClick={() => activateService('hud')}>HUD</Button>
                             <Button onClick={() => activateService('hudschool')}>School</Button>
+                            <Button onClick={() => activateService('soccer')}>Soccer</Button>
                             <Button onClick={() => activateService('imageslider')}>Images </Button>
 
                             <Button onClick={() => activateService('screensaver')}>Screensaver </Button>

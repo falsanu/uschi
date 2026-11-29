@@ -82,6 +82,12 @@ function buildRegistry(): Record<string, () => Module> {
   }
   registry["soccer-bl1"] = () => new SoccerModule("bl1", fonts);
   registry["soccer-bl2"] = () => new SoccerModule("bl2", fonts);
+  // both leagues, alternating 5s each
+  registry["soccer"] = () =>
+    new RotationModule("soccer", [
+      new SoccerModule("bl1", fonts),
+      new SoccerModule("bl2", fonts),
+    ]);
   if (process.env.BVG_STATIONS) {
     registry["bvg"] = () =>
       new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont);

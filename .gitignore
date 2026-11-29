@@ -194,3 +194,6 @@ dist
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/macos,visualstudiocode,node
+# Repo hygiene: media and temp dirs
+*.mp4
+tmp/

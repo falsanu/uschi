@@ -1,12 +1,7 @@
-import { ImageSliderService } from "../Services/ImageSlider/ImageSlider";
-import { ScreenSaverService } from "../Services/ScreenSaverService/ScreenSaverService";
 import { Service } from "../Services/ServiceInterface";
 import { VideoService } from "../Services/VideoService/VideoService";
-import { SchimpfolinoService } from "../Services/SchimpfolinoService/SchimpfolinoService";
 import { DrawService } from "../Services/DrawService/DrawService";
-import { DisplayService } from "../Services/DisplayService/DisplayService";
-
-export class ServiceManager {
+import { DisplayService } from "../Services/DisplayService/DisplayService";export class ServiceManager {
   activeService: Service | null;
   activeModule: string | undefined;
   services: Array<Service> = [];
@@ -22,15 +17,6 @@ export class ServiceManager {
 
     const videoService = new VideoService();
     this.services.push(videoService);
-
-    const imageSliderService = new ImageSliderService();
-    this.services.push(imageSliderService);
-
-    const screenSaverService = new ScreenSaverService();
-    this.services.push(screenSaverService);
-
-    const schimpfolinoService = new SchimpfolinoService();
-    this.services.push(schimpfolinoService);
 
     const drawService = new DrawService();
     this.services.push(drawService);

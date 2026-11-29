@@ -18,10 +18,10 @@ const SERVICES: Record<string, string> = {
   hudschool: "DisplayService:school",
   display: "DisplayService:hud",
   gui: "DisplayService:hud",
-  imageslider: "ImageSlider",
+  imageslider: "DisplayService:imageslider",
   video: "VideoService",
-  screensaver: "ScreenSaverService",
-  schimpfolino: "SchimpfolinoService",
+  screensaver: "DisplayService:screensaver",
+  schimpfolino: "DisplayService:schimpfolino",
   draw: "DrawService",
 };
 

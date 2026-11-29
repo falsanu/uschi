@@ -9,10 +9,7 @@
   "workspaces": [
     "packages/*",
     "display",
-    "Schimpfolino",
     "Draw",
-    "ImageSlider",
-    "ScreenSaver",
     "Uschi",
     "frontend"
   ],

@@ -197,3 +197,6 @@ dist
 # Repo hygiene: media and temp dirs
 *.mp4
 tmp/
+
+# ImageSlider wallpapers: local-only data, deployed via rsync
+display/data/images/

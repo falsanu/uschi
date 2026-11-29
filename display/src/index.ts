@@ -10,6 +10,9 @@ import { SoccerModule } from "./modules/soccer";
 import { BvgModule } from "./modules/bvg";
 import { OctoprintModule } from "./modules/octoprint";
 import { RotationModule } from "./modules/rotation";
+import { ScreensaverModule } from "./modules/screensaver";
+import { ImageSliderModule } from "./modules/imageslider";
+import { SchimpfolinoModule } from "./modules/schimpfolino";
 
 /**
  * The Display: the single child process that hosts all Modules.
@@ -22,6 +25,15 @@ import { RotationModule } from "./modules/rotation";
 const HEADER_HEIGHT = 24;
 const FOOTER_HEIGHT = 10;
 const PADDING = 3;
+
+/** Per-module frame interval; the screensaver keeps its original 20ms loop. */
+const FRAME_MS: Record<string, number> = {
+  screensaver: 20,
+};
+
+function dataDir(...parts: string[]): string {
+  return path.resolve(__dirname, "..", "data", ...parts);
+}
 
 function loadLessonPlans(): LessonPlan[] {
   const file = path.resolve(__dirname, "..", "data", "lesson-plans.json");
@@ -37,6 +49,7 @@ function buildRegistry(): Record<string, () => Module> {
     titleFont: loadFont("spleen-8x16.bdf"),
     textFont: loadFont("spleen-5x8.bdf"),
     smallFont: loadFont("4x6.bdf"),
+    swearFont: loadFont("spleen-6x12.bdf"),
   };
   const kids = loadLessonPlans();
 
@@ -67,6 +80,17 @@ function buildRegistry(): Record<string, () => Module> {
     registry["octoprint"] = () =>
       new OctoprintModule(process.env.OCTO_API_URL as string, process.env.OCTO_API_KEY as string, fonts.textFont);
   }
+
+  // the three original standalone children, now display modules
+  registry["screensaver"] = () => new ScreensaverModule();
+  registry["imageslider"] = () =>
+    new ImageSliderModule(
+      process.env.IMAGE_FOLDER ?? dataDir("images"),
+      fonts.textFont
+    );
+  registry["schimpfolino"] = () =>
+    new SchimpfolinoModule(dataDir("dictionary"), fonts.swearFont);
+
 
   // the rotation = the old GUI content: everything available, 5 s each
   registry["hud"] = () => {
@@ -111,7 +135,7 @@ async function main(): Promise<void> {
   }
 
   const renderer = new RealRenderer();
-  const clock = new RealClock(renderer);
+  const clock = new RealClock(renderer, FRAME_MS[moduleName] ?? 1000);
   const weather = new WeatherWidget();
   const header = new DisplayHeader(
     {

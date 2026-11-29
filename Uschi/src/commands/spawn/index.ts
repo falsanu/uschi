@@ -45,16 +45,16 @@ export default class Spawn extends Command {
       service = answer;
       switch (service) {
         case "hud":
-          this.serviceManager.runService("HudService");
+          this.serviceManager.runService("DisplayService", "hud");
           break;
         case "imageslider":
-          this.serviceManager.runService("ImageSlider");
+          this.serviceManager.runService("DisplayService", "imageslider");
           break;
         case "video":
           this.serviceManager.runService("VideoService");
           break;
         case "screensaver":
-          this.serviceManager.runService("ScreenSaverService");
+          this.serviceManager.runService("DisplayService", "screensaver");
           break;
         case "exit":
           exit = true;

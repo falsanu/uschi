@@ -89,14 +89,17 @@ export class RealRenderer implements Renderer {
 /**
  * The proven frame loop from the Gui era: redraw one second after each
  * finished sync. This exact pattern is stable on the panel (ADR-0001);
- * do not "improve" it without a flicker gate.
+ * do not "improve" it without a flicker gate. frameMs only changes the
+ * delay between syncs (the screensaver uses the 20 ms loop it always had).
  */
 export class RealClock {
   private matrix: LedMatrixInstance;
+  private frameMs: number;
   private stopped = false;
 
-  constructor(renderer: RealRenderer) {
+  constructor(renderer: RealRenderer, frameMs = 1000) {
     this.matrix = (renderer as any).matrix;
+    this.frameMs = frameMs;
   }
 
   start(onFrame: () => void): void {
@@ -110,7 +113,7 @@ export class RealClock {
         }
         onFrame();
         this.matrix.sync();
-      }, 1000);
+      }, this.frameMs);
     });
     onFrame();
     this.matrix.sync();

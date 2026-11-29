@@ -33,7 +33,14 @@ export default class Webserver extends Command {
   static description = "Starts a Webserver to control Uschi";
 
   async run(): Promise<void> {
-    this.serviceManager.runService("DrawService"); // start a service on startup
+    // START_SERVICE: the display to bring up on startup, using the same
+    // route names as the frontend (hudschool, soccer, draw, ...).
+    // Unknown or missing values fall back to draw, like the old behavior.
+    const startupRoute = process.env.START_SERVICE ?? "draw";
+    const startupEntry = SERVICES[startupRoute] ?? SERVICES.draw;
+    const [startupName, startupModule] = startupEntry.split(":");
+    console.log(`Starting startup service: ${startupRoute} -> ${startupEntry}`);
+    this.serviceManager.runService(startupName, startupModule);
 
     const app: Express = express();
     const port = process.env.PORT || 3000;

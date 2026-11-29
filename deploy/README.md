@@ -95,6 +95,23 @@ Known, expected observations during smoke (filed findings, not new problems):
 - The matrix lib runs its refresh loop with no panels attached; nothing is
   visible, nothing crashes
 
+## Power finding (flicker gate, 2026-11-29)
+
+The bench power supply cannot deliver full-white current: solid-white at
+brightness 100 flickers heavily, at 50 a little, at 25 almost calm; solid black
+is perfectly calm. Flicker tracks current draw, not timing. Consequences:
+
+- Video runs capped at brightness 40 (LED_BRIGHTNESS env, default 40 in the
+  VideoService) — the only service that ran at 100; the Node services draw
+  content at 20
+- The real fix for full brightness is the dedicated LED power supply from the
+  shopping list (24,576 LEDs "need a lot of watts") once the full rig is built
+- Faint periodic scan lines on solid-color fields at low brightness are a known
+  FM6126A trait (cosmetic); `--led-pwm-dither-bits` is the knob if it ever
+  matters
+- video-viewer carries `setcap cap_sys_nice=eip` (same as node) and runs with
+  `--led-slowdown-gpio=4` (same as the Node services)
+
 Remaining for Step 1 (human, hardware): attach the LED panels to klaus, then
 the first-light flicker gate — every service, at least 1 minute each, human eye
 verdict. Per ADR-0001, 64-bit flicker behavior is unproven; flicker = stop.

@@ -6,6 +6,7 @@ import { VideoService } from "../Services/VideoService/VideoService";
 import { SchimpfolinoService } from "../Services/SchimpfolinoService/SchimpfolinoService";
 import { HudSchool } from "../Services/HudSchool/HudSchool";
 import { DrawService } from "../Services/DrawService/DrawService";
+import { GuiService } from "../Services/GuiService/GuiService";
 
 export class ServiceManager {
   activeService: Service | null;
@@ -40,6 +41,9 @@ export class ServiceManager {
 
     const drawService = new DrawService();
     this.services.push(drawService);
+
+    const guiService = new GuiService();
+    this.services.push(guiService);
   }
 
   private pickService(service: string): Service | undefined {

@@ -16,6 +16,12 @@ _Avoid_: GUI, hud, server, CLI (names of old code locations)
 A display feature of Uschi that renders one kind of content (e.g. School, Soccer, ImageSlider, Schimpfolino) into the content area of the matrix. Only one Module is active at a time; the Core switches between them.
 _Avoid_: Application, Service, screen, widget
 
+**Display**:
+The single child process the Core spawns to drive the matrix. It hosts all
+Modules and rotates them; the video-viewer binary is its one external
+exception. Replaces the era of one process per program.
+_Avoid_: GUI, hud, display app, renderer (that is the drawing abstraction)
+
 **Renderer**:
 The component that turns drawing commands into lit LEDs on the matrix. The same drawing commands can target the real hardware or a test fake.
 _Avoid_: matrix (that is the hardware), canvas, display

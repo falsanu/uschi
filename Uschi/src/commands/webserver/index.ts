@@ -14,6 +14,7 @@ const { Server } = require("socket.io");
 // frontend route param -> internal service name
 const SERVICES: Record<string, string> = {
   hud: "HudService",
+  gui: "GuiService",
   hudschool: "HudSchool",
   imageslider: "ImageSlider",
   video: "VideoService",

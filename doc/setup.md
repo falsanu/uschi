@@ -107,6 +107,10 @@ CALENDAR_URL=url_to_ical
 VIDEO_FILE="/absolute/path/to/video.mp4"
 # Optional:
 # PORT=3000
+# Display shown when the host starts; uses the frontend route names
+# (hud, hudschool, soccer, bvg, imageslider, screensaver, schimpfolino,
+# draw, video). Default: draw
+# START_SERVICE=hudschool
 ```
 
 To find corresponding BVG_Stations check: https://v6.bvg.transport.rest/getting-started.html

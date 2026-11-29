@@ -34,11 +34,13 @@ export class DisplayHeader {
     renderer.drawText("Uschi", 150, 2);
     renderer.drawLine(2, 24, renderer.width() - 2, 24);
 
-    // time/date toggle, flipping every 5 seconds of frames
+    // time/date toggle, flipping every 5 seconds of wall clock -
+    // wall-clock based because modules run at different frame rates
+    // (1Hz default, 20ms screensaver) and the flip must stay at 5s
     const now = new Date();
+    const showDate = Math.floor(now.getTime() / 5000) % 2 === 1;
     renderer.fgColor(0xffffff);
     renderer.font(this.textFont);
-    const showDate = Math.floor(frame / 5) % 2 === 1;
     const text = showDate
       ? now.toLocaleDateString("de-DE", { year: "2-digit", month: "2-digit", day: "2-digit" })
       : now.toLocaleString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });

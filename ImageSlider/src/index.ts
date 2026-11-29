@@ -34,6 +34,9 @@ function drawImage(
     if (process.env.IMAGE_FOLDER) {
       folder = process.env.IMAGE_FOLDER;
     }
+    if (!folder.endsWith('/')) {
+      folder = `${folder}/`;
+    }
     let images = await fs.readdir(folder);
 
     images = images.filter((image) => {
@@ -46,26 +49,29 @@ function drawImage(
       console.log(`No Images found in folder: ${folder}`);
       throw new Error(`No Images found in folder: ${folder}`);
     }
-    
-    const imgData:any[] = [];
-    
-    images.map(async (image)=>{
-      const img = new ImageToIcon({
-        pathToImage: `${folder}${image}`,
-        targetWidth: matrix.width(),
-        targetHeight: matrix.height(),
-        crop: false,
-      });
-      const data = await img.getPixelArrayAsync();
-      imgData.push(data);
-      // return data;
-    })
+
+    // Load every image before the interval starts: no race, and the
+    // display order matches the directory order.
+    const imgData: any[] = await Promise.all(
+      images.map(async (image) => {
+        const img = new ImageToIcon({
+          pathToImage: `${folder}${image}`,
+          targetWidth: matrix.width(),
+          targetHeight: matrix.height(),
+          crop: false,
+        });
+        return img.getPixelArrayAsync();
+      })
+    );
 
     let counter = 0;
 
     setInterval(async () => {
       matrix.clear().fgColor(0xffffff).brightness(100);
 
+      if (!imgData.length) {
+        return;
+      }
       if (!imgData[counter]) {
         counter = 0;
       }

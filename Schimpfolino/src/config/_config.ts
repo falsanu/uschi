@@ -14,7 +14,9 @@ export const matrixOptions: MatrixOptions = {
   cols: 64,
   chainLength: 3,
   hardwareMapping: GpioMapping.Regular,
-  // disableHardwarePulsing: false,
+  // Hardware pulsing requires root; every other service runs non-root
+  // with software pulsing on klaus (see deploy/README.md, setcap).
+  disableHardwarePulsing: true,
   parallel: 2,
   panelType: 'FM6126A',
   limitRefreshRateHz: 100,

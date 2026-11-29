@@ -6,14 +6,14 @@
   "author": "Jan Fanslau",
   "license": "MIT",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "tsc"
   },
   "dependencies": {
     "bindings": "^1.5.0",
-    "canvas": "^2.11.2",
     "gl-matrix": "^3.4.3",
     "node-addon-api": "^3.0.0",
-    "rpi-led-matrix": "^1.14.0",
+    "rpi-led-matrix": "^1.15.0",
     "vecti": "^2.1.14"
   },
   "devDependencies": {

@@ -1,4 +1,3 @@
-import { Canvas, createCanvas, Image, loadImage } from 'canvas';
 import * as fs from 'fs';
 import Jimp = require('jimp');
 import { resolve } from 'path';

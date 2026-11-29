@@ -9,12 +9,12 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "build-changes": "echo 'Source will rebuild on changes' && nodemon --config nodemon.build.json",
     "clean": "rm -rf dist",
-    "sync-changes": "echo 'Changes will be pushed to Raspberry Pi' && nodemon --config nodemon.sync.json"
+    "sync-changes": "echo 'Changes will be pushed to Raspberry Pi' && nodemon --config nodemon.sync.json",
+    "build": "tsc"
   },
   "dependencies": {
     "axios": "^1.4.0",
     "bindings": "^1.5.0",
-    "canvas": "^2.11.2",
     "dayjs": "^1.11.8",
     "dotenv": "^16.3.1",
     "esbuild": "0.18.0",
@@ -23,7 +23,7 @@
     "moment": "^2.29.4",
     "momentjs": "^2.0.0",
     "node-addon-api": "^3.0.0",
-    "rpi-led-matrix": "^1.14.0",
+    "rpi-led-matrix": "^1.15.0",
     "ts-ics": "^1.6.5"
   },
   "devDependencies": {

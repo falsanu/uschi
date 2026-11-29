@@ -13,10 +13,11 @@ const { Server } = require("socket.io");
 
 // frontend route param -> internal service name
 const SERVICES: Record<string, string> = {
-  hud: "HudService",
-  gui: "GuiService",
-  display: "DisplayService",
-  hudschool: "HudSchool",
+  // display-backed services: the Core respawns the display child with a module
+  hud: "DisplayService:hud",
+  hudschool: "DisplayService:school",
+  display: "DisplayService:hud",
+  gui: "DisplayService:hud",
   imageslider: "ImageSlider",
   video: "VideoService",
   screensaver: "ScreenSaverService",
@@ -55,13 +56,14 @@ export default class Webserver extends Command {
         return;
       }
 
-      const serviceName = SERVICES[requested];
-      if (!serviceName) {
+      const serviceEntry = SERVICES[requested];
+      if (!serviceEntry) {
         res.status(404).json({ error: `unknown service: ${requested}` });
         return;
       }
+      const [serviceName, module] = serviceEntry.split(":");
 
-      const ok = await this.serviceManager.runService(serviceName);
+      const ok = await this.serviceManager.runService(serviceName, module);
       if (!ok) {
         res.status(500).json({ error: `failed to start service: ${requested}` });
         return;

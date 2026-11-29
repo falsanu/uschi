@@ -54,7 +54,7 @@ echo "Building frontend locally..."
 "${SCRIPT_DIR}/sync.sh"
 
 step "5/7 workspace install + build on the Pi (backend workspaces)"
-ssh ${SSH_OPTS} "${REMOTE}" "cd ${REMOTE_INSTALL_DIR} && npm install -w @uschi/renderer -w @uschi/shared -w display -w uschi-gui -w uschi-hud -w uschi-hudschool -w uschi-schimpfolino -w uschi-draw -w uschi-imageslider -w uschi-screensaver -w uschi-cli --no-audit --no-fund && npm run build -w @uschi/shared -w @uschi/renderer -w display -w uschi-gui -w uschi-hud -w uschi-hudschool -w uschi-schimpfolino -w uschi-draw -w uschi-imageslider -w uschi-screensaver -w uschi-cli > /dev/null && echo 'install + build ok'"
+ssh ${SSH_OPTS} "${REMOTE}" "cd ${REMOTE_INSTALL_DIR} && npm install -w @uschi/renderer -w @uschi/shared -w display -w uschi-schimpfolino -w uschi-draw -w uschi-imageslider -w uschi-screensaver -w uschi-cli --no-audit --no-fund && npm run build -w @uschi/shared -w @uschi/renderer -w display -w uschi-schimpfolino -w uschi-draw -w uschi-imageslider -w uschi-screensaver -w uschi-cli > /dev/null && echo 'install + build ok'"
 
 step "6/7 video-viewer from source"
 ssh ${SSH_OPTS} "${REMOTE}" '

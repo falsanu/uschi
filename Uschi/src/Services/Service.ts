@@ -74,14 +74,13 @@ export class Service implements IService {
     return false;
   }
 
-  public kill(): boolean {
+  public kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
     if (!this.execProcess || !this.execProcess.pid) {
       console.log(`[${this.name}] kill: no process to kill`);
       return false;
     }
     try {
-      this.execProcess.kill("SIGHUP");
-      this.running = false;
+      this.execProcess.kill(signal);
       return true;
     } catch (e) {
       console.log(`[${this.name}] kill failed:`, e);

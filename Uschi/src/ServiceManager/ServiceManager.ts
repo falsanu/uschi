@@ -1,16 +1,14 @@
-import { HudService } from "../Services/HudService/HudService";
 import { ImageSliderService } from "../Services/ImageSlider/ImageSlider";
 import { ScreenSaverService } from "../Services/ScreenSaverService/ScreenSaverService";
 import { Service } from "../Services/ServiceInterface";
 import { VideoService } from "../Services/VideoService/VideoService";
 import { SchimpfolinoService } from "../Services/SchimpfolinoService/SchimpfolinoService";
-import { HudSchool } from "../Services/HudSchool/HudSchool";
 import { DrawService } from "../Services/DrawService/DrawService";
-import { GuiService } from "../Services/GuiService/GuiService";
 import { DisplayService } from "../Services/DisplayService/DisplayService";
 
 export class ServiceManager {
   activeService: Service | null;
+  activeModule: string | undefined;
   services: Array<Service> = [];
 
   constructor() {
@@ -25,12 +23,6 @@ export class ServiceManager {
     const videoService = new VideoService();
     this.services.push(videoService);
 
-    const hudService = new HudService();
-    this.services.push(hudService);
-
-    const HudSchoolService = new HudSchool();
-    this.services.push(HudSchoolService);
-
     const imageSliderService = new ImageSliderService();
     this.services.push(imageSliderService);
 
@@ -43,8 +35,6 @@ export class ServiceManager {
     const drawService = new DrawService();
     this.services.push(drawService);
 
-    const guiService = new GuiService();
-    this.services.push(guiService);
 
     const displayService = new DisplayService();
     this.services.push(displayService);
@@ -59,7 +49,7 @@ export class ServiceManager {
    * spawning the next, so two children never hold the matrix at once.
    * Re-requesting the active service is a no-op.
    */
-  public async runService(service: string): Promise<boolean> {
+  public async runService(service: string, module?: string): Promise<boolean> {
     const nextService = this.pickService(service);
 
     if (!nextService) {
@@ -67,7 +57,7 @@ export class ServiceManager {
       return false;
     }
 
-    if (this.activeService === nextService) {
+    if (this.activeService === nextService && this.activeModule === module) {
       console.log(`Service ${service} is already active`);
       return true;
     }
@@ -86,26 +76,36 @@ export class ServiceManager {
       }
     };
 
-    nextService.run();
+    nextService.run(module);
     this.activeService = nextService;
+    this.activeModule = module;
 
     return true;
   }
 
+  /**
+   * Waits for a killed service's child to exit. Escalates to SIGKILL if the
+   * child ignores SIGTERM, so a stuck child can never keep two processes on
+   * the matrix.
+   */
   private waitForExit(service: Service, timeoutMs = 3000): Promise<void> {
     return new Promise((resolve) => {
       if (!service.running) {
         resolve();
         return;
       }
-      const timer = setTimeout(() => {
-        console.log(`[${service.name}] did not exit within ${timeoutMs}ms, continuing`);
-        resolve();
-      }, timeoutMs);
-      service.onExit = () => {
+      let killTimer: NodeJS.Timeout | undefined;
+      const finish = () => {
         clearTimeout(timer);
+        if (killTimer) clearTimeout(killTimer);
         resolve();
       };
+      const timer = setTimeout(() => {
+        console.log(`[${service.name}] did not exit within ${timeoutMs}ms, escalating to SIGKILL`);
+        service.kill("SIGKILL");
+        killTimer = setTimeout(finish, 1000);
+      }, timeoutMs);
+      service.onExit = () => finish();
     });
   }
 
@@ -114,6 +114,7 @@ export class ServiceManager {
       console.log("Stop active Service");
       this.activeService.kill();
       this.activeService = null;
+      this.activeModule = undefined;
     }
   }
 }

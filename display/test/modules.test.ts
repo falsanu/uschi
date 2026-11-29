@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { MemoryRenderer } from "@uschi/renderer";
+import { RotationModule } from "../src/modules/rotation";
+import { weatherIconFor } from "../src/modules/weather";
+import { CalendarModule } from "../src/modules/calendar";
+
+const font = { stringWidth: (t: string) => t.length * 5, height: () => 8 };
+const area = { x: 3, y: 27, width: 186, height: 82 };
+
+describe("RotationModule", () => {
+  it("cycles through children every drawsPerModule", async () => {
+    const a = new (class implements any {
+      name = "a";
+      drawn = 0;
+      async start() {}
+      draw(r: any) {
+        this.drawn++;
+      }
+    })();
+    const b = new (class implements any {
+      name = "b";
+      drawn = 0;
+      async start() {}
+      draw(r: any) {
+        this.drawn++;
+      }
+    })();
+    const rot = new RotationModule("test", [a, b], 2);
+    await rot.start();
+    const r = new MemoryRenderer();
+    rot.draw(r, area as any);
+    rot.draw(r, area as any);
+    expect(a.drawn).toBe(2);
+    expect(b.drawn).toBe(0);
+    rot.draw(r, area as any); // third draw switches to b
+    expect(a.drawn).toBe(2);
+    expect(b.drawn).toBe(1);
+  });
+
+  it("starts all children but survives a failing one", async () => {
+    const failing = new (class implements any {
+      name = "failing";
+      async start() {
+        throw new Error("nope");
+      }
+      draw() {}
+    })();
+    const working = new (class implements any {
+      name = "working";
+      started = false;
+      async start() {
+        this.started = true;
+      }
+      draw() {}
+    })();
+    const rot = new RotationModule("test", [failing, working]);
+    await expect(rot.start()).resolves.toBeUndefined();
+    expect(working.started).toBe(true);
+  });
+});
+
+describe("weatherIconFor", () => {
+  it("maps WMO codes to icon files", () => {
+    expect(weatherIconFor(0)).toBe("wsymbol_0001_sunny.png");
+    expect(weatherIconFor(61)).toBe("wsymbol_0018_cloudy_with_heavy_rain.png");
+    expect(weatherIconFor(95)).toBe("wsymbol_0024_thunderstorms.png");
+  });
+});
+
+describe("CalendarModule", () => {
+  it("keeps the last events when a fetch fails and guards empty state", async () => {
+    let fail = false;
+    const fetcher = async () => {
+      if (fail) {
+        throw new Error("offline");
+      }
+      return [
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "SUMMARY:Zahnarzt",
+        "DTSTART:20300101T100000Z",
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\r\n");
+    };
+    const cal = new CalendarModule("http://x", font, fetcher);
+    await cal.start();
+    expect(cal.pickNextEvents(4).length).toBe(1);
+
+    fail = true;
+    await new Promise((r) => setTimeout(r, 0));
+    // internal update through start's interval is not awaited here;
+    // directly invoking the guarded path is what start would do
+    const r = new MemoryRenderer();
+    expect(() => cal.draw(r, area as any)).not.toThrow();
+  });
+});

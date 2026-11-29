@@ -4,11 +4,17 @@ import { Module } from "@uschi/renderer";
 import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/dist/real";
 import { DisplayHeader } from "./header";
 import { SchoolModule, LessonPlan } from "./modules/school";
+import { WeatherWidget, WeatherModule } from "./modules/weather";
+import { CalendarModule } from "./modules/calendar";
+import { SoccerModule } from "./modules/soccer";
+import { BvgModule } from "./modules/bvg";
+import { OctoprintModule } from "./modules/octoprint";
+import { RotationModule } from "./modules/rotation";
 
 /**
  * The Display: the single child process that hosts all Modules.
  * Started by the Core with a module argument:
- *   node display/dist/index.js --module=school
+ *   node display/dist/index.js --module=hud
  * Switching modules = the Core respawns this process with another
  * argument (deliberately no in-process switching; see issue #10).
  */
@@ -26,21 +32,76 @@ function loadLessonPlans(): LessonPlan[] {
   return data.kids;
 }
 
-/** The module registry: grows module by module during Step 4. */
 function buildRegistry(): Record<string, () => Module> {
   const fonts = {
     titleFont: loadFont("spleen-8x16.bdf"),
     textFont: loadFont("spleen-5x8.bdf"),
     smallFont: loadFont("4x6.bdf"),
   };
-  return {
-    school: () => new SchoolModule(loadLessonPlans(), fonts),
+  const kids = loadLessonPlans();
+
+  // per-kid school modules for the rotation (single kid each, like the
+  // GUI era where Helena and Mathilda were separate rotation entries)
+  const perKidSchool = () =>
+    kids.map(
+      (kid) =>
+        new SchoolModule([kid], { titleFont: fonts.titleFont, smallFont: fonts.smallFont })
+    );
+
+  const registry: Record<string, () => Module> = {
+    school: () => new SchoolModule(kids, fonts),
+    weather: () => new WeatherModule(),
   };
+
+  if (process.env.CALENDAR_URL) {
+    registry["calendar"] = () =>
+      new CalendarModule(process.env.CALENDAR_URL as string, fonts.textFont);
+  }
+  registry["soccer-bl1"] = () => new SoccerModule("bl1", fonts);
+  registry["soccer-bl2"] = () => new SoccerModule("bl2", fonts);
+  if (process.env.BVG_STATIONS) {
+    registry["bvg"] = () =>
+      new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont);
+  }
+  if (process.env.OCTO_API_URL && process.env.OCTO_API_KEY) {
+    registry["octoprint"] = () =>
+      new OctoprintModule(process.env.OCTO_API_URL as string, process.env.OCTO_API_KEY as string, fonts.textFont);
+  }
+
+  // the rotation = the old GUI content: everything available, 5 s each
+  registry["hud"] = () => {
+    const children: Module[] = [];
+    if (process.env.BVG_STATIONS) {
+      children.push(
+        new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont)
+      );
+    }
+    if (process.env.OCTO_API_URL && process.env.OCTO_API_KEY) {
+      children.push(
+        new OctoprintModule(
+          process.env.OCTO_API_URL as string,
+          process.env.OCTO_API_KEY as string,
+          fonts.textFont
+        )
+      );
+    }
+    if (process.env.CALENDAR_URL) {
+      children.push(
+        new CalendarModule(process.env.CALENDAR_URL as string, fonts.textFont)
+      );
+    }
+    children.push(new SoccerModule("bl1", fonts));
+    children.push(new SoccerModule("bl2", fonts));
+    children.push(...perKidSchool());
+    return new RotationModule("hud", children);
+  };
+
+  return registry;
 }
 
 async function main(): Promise<void> {
   const arg = process.argv.find((a) => a.startsWith("--module="));
-  const moduleName = arg ? arg.split("=")[1] : "school";
+  const moduleName = arg ? arg.split("=")[1] : "hud";
 
   const registry = buildRegistry();
   const factory = registry[moduleName];
@@ -51,12 +112,17 @@ async function main(): Promise<void> {
 
   const renderer = new RealRenderer();
   const clock = new RealClock(renderer);
-  const header = new DisplayHeader({
-    titleFont: loadFont("spleen-8x16.bdf"),
-    textFont: loadFont("spleen-5x8.bdf"),
-  });
+  const weather = new WeatherWidget();
+  const header = new DisplayHeader(
+    {
+      titleFont: loadFont("spleen-8x16.bdf"),
+      textFont: loadFont("spleen-5x8.bdf"),
+    },
+    { weather }
+  );
   const module = factory();
   await module.start();
+  await weather.start();
 
   let frame = 0;
   clock.start(() => {

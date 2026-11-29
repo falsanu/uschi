@@ -9,9 +9,6 @@
   "workspaces": [
     "packages/*",
     "display",
-    "GUI",
-    "Hud",
-    "HudSchool",
     "Schimpfolino",
     "Draw",
     "ImageSlider",

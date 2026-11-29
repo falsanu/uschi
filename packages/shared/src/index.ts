@@ -1,7 +1,14 @@
+import * as path from "path";
 import { Renderer } from "@uschi/renderer";
 import { FontInstance } from "@uschi/renderer";
 
 export * from "./utils";
+
+/** Resolve an asset inside this package (fonts, weather-icons) without depending on cwd. */
+export function assetPath(relative: string): string {
+  return path.join(__dirname, "..", "assets", relative);
+}
+
 export * from "./ImageToIcon";
 
 /**

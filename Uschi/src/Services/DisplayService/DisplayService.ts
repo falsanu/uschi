@@ -5,11 +5,11 @@ export class DisplayService extends Service {
     super("DisplayService");
   }
 
-  public run(): boolean {
-    console.log(`Starting: ${this.name}`);
-    // The consolidated display child; the module is set per request as
-    // more modules are ported (Step 4). Respawning = module switching.
-    this.spawnProcess("node", ["../display/dist/index.js", "--module=school"]);
+  public run(module?: string): boolean {
+    console.log(`Starting: ${this.name} (module: ${module ?? "hud"})`);
+    // The consolidated display child. The Core decides the module:
+    // respawn = switch (issue #10, Q1 of the grilling rounds).
+    this.spawnProcess("node", ["../display/dist/index.js", `--module=${module ?? "hud"}`]);
     return true;
   }
 }

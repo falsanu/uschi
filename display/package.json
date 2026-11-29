@@ -10,7 +10,9 @@
   "dependencies": {
     "@uschi/renderer": "*",
     "@uschi/shared": "*",
-    "tslib": "^2"
+    "tslib": "^2",
+    "axios": "^1.4.0",
+    "ts-ics": "^1.6.5"
   },
   "devDependencies": {
     "typescript": "^5",

@@ -257,7 +257,7 @@ export class TasksModule implements Module {
     color: number,
     y: number
   ): number | -1 {
-    const indent = 6; // checkbox square + gap
+    const indent = 7; // checkbox square + gap
     const lines = wrapText(todo.text, this.fonts.textFont, area.width - 4 - indent);
     if (!lines.length || y + this.fonts.textFont.height() > area.y + area.height) {
       return -1;

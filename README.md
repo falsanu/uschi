@@ -14,27 +14,44 @@ https://github.com/hzeller/rpi-rgb-led-matrix
 for creating these awesome nodejs/typescript bindings:  
 https://github.com/alexeden/rpi-led-matrix
 
-## Features:
+## Features
 
-- **Public Transport:** BVG-Stations around you
-- **3DPrinting:** Status of your running 3D-Print over OctoPrint
-- **Calendar:** Display your personal or family Calender
-- **School:** Display your childrens lLesson plans
-- **Sports:** Display Soccer Results for your preferred leagues via openligaDB
-- **Images:** Slide through a defined folder of images
-- **Video:** Show (at least) one video
-- **Screensaver:** An animation test based on my p5js sketch
-- **Draw:** Possibility to draw on LED-Panel via web `Canvas` interface
-- **Text:** Write on your Screen via web interface
-- **Fun:** Let Uschi insult you with [Schimpfolino](https://github.com/NikolaiRadke/Schimpfolino)
+Every display feature is one module of the display child, started via its
+frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
+
+| Feature | Route | Config |
+|---|---|---|
+| Weather (current temp + icon, header widget) | everywhere | – |
+| School: kids' lesson plans | `hudschool` | – |
+| Calendar | in `hud` / `hudschool` rotation | `CALENDAR_URL` |
+| BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
+| 3D print status (Snapmaker U1 via Fluidd/Moonraker) | `fluidd`, in `hud` | `FLUIDD_URL`, optional `MOONRAKER_API_KEY` |
+| News headlines (RSS, centered flow text with crossfade) | `newsticker` | optional `NEWS_RSS_URL` (defaults to tagesschau) |
+| Soccer results bl1/bl2 (openligaDB) | `soccer`, in `hud` | – |
+| Image slideshow | `imageslider` | `IMAGE_FOLDER` |
+| Video | `video` | `VIDEO_FILE` |
+| Screensaver | `screensaver` | – |
+| Schimpfolino insults | `schimpfolino` | – |
+| Drawing & text via web interface | `draw` | – |
 
 ## Planned Features
 
-- creating one single Config-File to manage Uschi as a system
-- Playing Games on this thing, propably snake
-- Speach to text "Du, Uschi? - Show the Calander"
-- Text To Speach
-- ChatGPT
+Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/issues):
+[Snake](https://github.com/falsanu/uschi/issues/23),
+[Weather week](https://github.com/falsanu/uschi/issues/21),
+[Watch faces](https://github.com/falsanu/uschi/issues/28),
+[Pixel-art GIFs](https://github.com/falsanu/uschi/issues/27),
+[Spotify now playing](https://github.com/falsanu/uschi/issues/30),
+[Untis timetable](https://github.com/falsanu/uschi/issues/26),
+[UniFi network status](https://github.com/falsanu/uschi/issues/29),
+[Word of the day](https://github.com/falsanu/uschi/issues/24),
+[Joke of the day](https://github.com/falsanu/uschi/issues/25),
+[Footer news ticker](https://github.com/falsanu/uschi/issues/32),
+[text to speech](https://github.com/falsanu/uschi/issues/2),
+and the [migration map](https://github.com/falsanu/uschi/issues/5).
+
+Also on the wishlist: speech to text ("Du, Uschi? - Show the calendar"),
+ChatGPT.
 
 ## Installation
 

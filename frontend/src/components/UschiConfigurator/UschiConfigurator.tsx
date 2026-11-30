@@ -48,6 +48,8 @@ export function UschiConfigurator() {
   const [font, setFont] = useState('5x8');
   const [align, setAlign] = useState('left');
   const [color, setColor] = useState('#FFFFFF');
+  // bumped by the clear-drawing button; the Canvas wipes itself on change
+  const [drawingClearSignal, setDrawingClearSignal] = useState(0);
 
   const activateService = async (service: string) => {
     console.log(service);
@@ -73,6 +75,20 @@ export function UschiConfigurator() {
     }, MESSAGE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [value, font, align, color]);
+
+  const clearText = () => {
+    setValue('');
+    client
+      .post('/message', { type: 'clear', data: 'text' })
+      .catch((error) => console.error('clear text failed:', error));
+  };
+
+  const clearDrawing = () => {
+    setDrawingClearSignal((count) => count + 1);
+    client
+      .post('/message', { type: 'clear', data: 'drawing' })
+      .catch((error) => console.error('clear drawing failed:', error));
+  };
 
   return (
     <>
@@ -122,10 +138,15 @@ export function UschiConfigurator() {
               />
             </Stack>
 
-            <Button mb={5} mt="xs" w="100%" onClick={() => setValue('')}>
-              clear
-            </Button>
-            <DrawComponent />
+            <Group grow mt="xs">
+              <Button variant="default" onClick={clearText}>
+                Text löschen
+              </Button>
+              <Button variant="default" onClick={clearDrawing}>
+                Zeichnung löschen
+              </Button>
+            </Group>
+            <DrawComponent clearSignal={drawingClearSignal} />
           </Box>
 
           <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">

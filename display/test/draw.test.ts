@@ -133,4 +133,44 @@ describe("DrawModule", () => {
     const text = "styled"; // 6 * 6px = 36px
     expect(renderer.textOps[0].x).toBe(192 - 10 - 36); // still right aligned
   });
+
+  it("clear targets: drawing-clear keeps text, text-clear keeps points, bare clear wipes all", () => {
+    const module = new DrawModule(fonts);
+    const drawArea = { x: 3, y: 27, width: 186, height: 82 };
+
+    // clear drawing while only text exists: the text stays
+    module.onMessage({ type: "message", data: "Hello" });
+    module.onMessage({ type: "clear", data: "drawing" });
+    let renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, drawArea);
+    expect(renderer.textOps.map((op) => op.text)).toContain("Hello");
+
+    // clear text: the panel goes empty
+    module.onMessage({ type: "clear", data: "text" });
+    renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, drawArea);
+    expect(renderer.textOps.length).toBe(0);
+    expect(renderer.litPixelCount()).toBe(0);
+
+    // points survive a text clear
+    module.onMessage({ type: "draw", data: { x: 10, y: 10 } });
+    module.onMessage({ type: "clear", data: "text" });
+    renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, drawArea);
+    expect(renderer.pixel(11, 10)).toBe(0xff0000);
+
+    // clear drawing: the points are gone
+    module.onMessage({ type: "clear", data: "drawing" });
+    renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, drawArea);
+    expect(renderer.pixel(11, 10)).toBe(0);
+
+    // clear without a target wipes whatever is there
+    module.onMessage({ type: "message", data: "Bye" });
+    module.onMessage({ type: "clear" });
+    renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, drawArea);
+    expect(renderer.textOps.length).toBe(0);
+    expect(renderer.litPixelCount()).toBe(0);
+  });
 });

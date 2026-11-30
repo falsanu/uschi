@@ -19,10 +19,11 @@ const CANVAS_STYLE = {
   display: 'block',
 };
 
-export default function Canvas() {
+export default function Canvas({ clearSignal = 0 }: { clearSignal?: number }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const lastClearSignal = useRef(0);
 
   useEffect(() => {
     const canvas: HTMLCanvasElement = canvasRef.current!;
@@ -38,6 +39,19 @@ export default function Canvas() {
     ctx.lineWidth = LINE_WIDTH;
     ctxRef.current = ctx;
   }, []);
+
+  // wipe the local canvas whenever the clear signal bumps
+  useEffect(() => {
+    if (clearSignal === lastClearSignal.current) {
+      return;
+    }
+    lastClearSignal.current = clearSignal;
+    const ctx = ctxRef.current;
+    if (ctx) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+  }, [clearSignal]);
 
   // CSS-pixel position -> integer matrix pixel, independent of the
   // CSS size the canvas is displayed at

@@ -78,6 +78,19 @@ export class DrawModule implements Module {
       this.latest = null;
       return;
     }
+    if (msg.type === "clear") {
+      // target: "text" wipes only the text, "drawing" only the points;
+      // anything else clears the whole panel
+      if (msg.data === "text") {
+        this.text = null;
+      } else if (msg.data === "drawing") {
+        this.points = [];
+        this.latest = null;
+      } else {
+        this.clear();
+      }
+      return;
+    }
     if (msg.type !== "draw") {
       // unknown types are dropped, not treated as draw positions (#15)
       console.log(`[draw] ignoring message of unknown type: ${msg.type}`);

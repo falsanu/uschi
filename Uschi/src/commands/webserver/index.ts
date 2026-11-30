@@ -169,7 +169,9 @@ export default class Webserver extends Command {
 
     const io = new Server(server, {
       cors: {
-        origin: `http://localhost:5173`, // dev frontend; production is same-origin
+        // same policy as the express cors() middleware above: the
+        // served frontend (dev: localhost:5173) is always allowed
+        origin: true,
         methods: ["GET", "POST"],
       },
     });

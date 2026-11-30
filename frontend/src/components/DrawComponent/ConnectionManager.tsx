@@ -12,8 +12,12 @@ export function ConnectionManager() {
 
   return (
     <>
-      <button onClick={ connect }>Connect</button>
-      <button onClick={ disconnect }>Disconnect</button>
+      <button type="button" onClick={connect}>
+        Connect
+      </button>
+      <button type="button" onClick={disconnect}>
+        Disconnect
+      </button>
     </>
   );
 }

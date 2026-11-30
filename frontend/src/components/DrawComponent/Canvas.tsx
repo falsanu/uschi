@@ -1,116 +1,104 @@
-import React, { useRef, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react';
 
+// the canvas always renders at its 192x128 attribute size; the drawing
+// state below is constant, so the setup effect runs exactly once
+const CANVAS_WIDTH = 192;
+const CANVAS_HEIGHT = 128;
+const LINE_WIDTH = 5;
+const LINE_COLOR = 'blue';
+const LINE_OPACITY = 0.1;
 
-const Canvas = ({ socket }:any) => {
+const Canvas = ({ socket }: any) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
 
-    const canvasRef = useRef<HTMLCanvasElement | null>(null);
-    const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
-    const [isDrawing, setIsDrawing] = useState(false);
-    const [lineWidth, setLineWidth] = useState(5);
-    const [lineColor, setLineColor] = useState("blue");
-    const [lineOpacity, setLineOpacity] = useState(0.1);
+  useEffect(() => {
+    const canvas: HTMLCanvasElement = canvasRef.current!;
+    const ctx: CanvasRenderingContext2D = canvas.getContext('2d')!;
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = LINE_OPACITY;
+    ctx.strokeStyle = LINE_COLOR;
+    ctx.lineWidth = LINE_WIDTH;
+    ctxRef.current! = ctx;
+  }, []);
 
-
-    useEffect(() => {
-        const canvas: HTMLCanvasElement = canvasRef.current!;
-        const ctx: CanvasRenderingContext2D = canvas.getContext('2d')!
-        canvas.width = 192;
-        canvas.height = 128;
-        ctx.fillStyle = '#000'
-        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.globalAlpha = lineOpacity;
-        ctx.strokeStyle = lineColor;
-        ctx.lineWidth = lineWidth;
-        ctxRef.current! = ctx;
-    }, [lineColor, lineOpacity, lineWidth]);
-
-
-    // Function for starting the drawing
-    const startDrawing = (e:any) => {
-        
-
-
-        const getPosition = (event: any) => {
-            if (event.touches) {
-                const touch = event.touches[0]; // Erster Touch-Punkt
-                const rect = canvasRef.current!.getBoundingClientRect();
-                return {
-                    x: touch.clientX - rect.left,
-                    y: touch.clientY - rect.top,
-                };
-            }
-            return {
-                x: event.nativeEvent.offsetX,
-                y: event.nativeEvent.offsetY,
-            };
-        };
-    
-        if (!ctxRef.current) return;
-    
-        const pos = getPosition(e);
-
-        ctxRef.current!.beginPath();
-        ctxRef.current!.moveTo(
-            pos.x,
-            pos.y
-        );
-        setIsDrawing(true);
+  // CSS-pixel position -> integer matrix pixel, independent of the
+  // CSS size the canvas is displayed at
+  const getPosition = (event: any) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    let clientX: number;
+    let clientY: number;
+    if (event.touches) {
+      const touch = event.touches[0]; // first touch point
+      clientX = touch.clientX;
+      clientY = touch.clientY;
+    } else {
+      clientX = event.nativeEvent.offsetX + rect.left;
+      clientY = event.nativeEvent.offsetY + rect.top;
+    }
+    return {
+      x: Math.floor((clientX - rect.left) * scaleX),
+      y: Math.floor((clientY - rect.top) * scaleY),
     };
+  };
 
-    // Function for ending the drawing
-    const endDrawing = () => {
-        ctxRef.current!.closePath();
-        setIsDrawing(false);
-    };
+  // Function for starting the drawing
+  const startDrawing = (e: any) => {
+    if (!ctxRef.current) {
+      return;
+    }
 
-    const draw = (e:any) => {
-        if (!isDrawing) {
-            return;
-        }
-        const getPosition = (event: any) => {
-            if (event.touches) {
-                const touch = event.touches[0]; // Erster Touch-Punkt
-                const rect = canvasRef.current!.getBoundingClientRect();
-                return {
-                    x: Math.floor(touch.clientX - rect.left),
-                    y: Math.floor(touch.clientY - rect.top),
-                };
-            }
-            return {
-                x:  Math.floor(event.nativeEvent.offsetX),
-                y:  Math.floor(event.nativeEvent.offsetY),
-            };
-        };
-    
-        if (!ctxRef.current) return;
-    
-        const pos = getPosition(e);
+    const pos = getPosition(e);
 
+    ctxRef.current!.beginPath();
+    ctxRef.current!.moveTo(pos.x, pos.y);
+    setIsDrawing(true);
+  };
 
-        socket.emit("data", {type:"draw", data:pos})
-        ctxRef.current!.lineTo(
-            pos.x,
-            pos.y
-        );
+  // Function for ending the drawing
+  const endDrawing = () => {
+    ctxRef.current!.closePath();
+    setIsDrawing(false);
+  };
 
-        ctxRef.current!.stroke();
-    };
+  const draw = (e: any) => {
+    if (!isDrawing) {
+      return;
+    }
 
-    return <canvas ref={canvasRef}
-        onMouseDown={startDrawing}
-        onTouchStart={startDrawing}
-        onMouseUp={endDrawing}
-        onTouchEnd={endDrawing}
-        onMouseMove={draw}
-        onTouchMove={draw}
-         />
+    if (!ctxRef.current) {
+      return;
+    }
 
-}
-export default Canvas
+    const pos = getPosition(e);
 
-// canvas.addEventListener("touchstart", this.pressEventHandler);
-//     canvas.addEventListener("touchmove", this.dragEventHandler);
-//     canvas.addEventListener("touchend", this.releaseEventHandler);
-//     canvas.addEventListener("touchcancel", this.cancelEventHandler);
+    socket.emit('data', { type: 'draw', data: pos });
+    ctxRef.current!.lineTo(pos.x, pos.y);
+
+    ctxRef.current!.stroke();
+  };
+
+  return (
+    <canvas
+      ref={canvasRef}
+      onMouseDown={startDrawing}
+      onTouchStart={startDrawing}
+      onMouseUp={endDrawing}
+      onTouchEnd={endDrawing}
+      onMouseLeave={endDrawing}
+      onTouchCancel={endDrawing}
+      onMouseMove={draw}
+      onTouchMove={draw}
+    />
+  );
+};
+export default Canvas;

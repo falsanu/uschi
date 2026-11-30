@@ -173,7 +173,7 @@ function buildRegistry(): Record<string, () => Module> {
       fonts.textFont
     );
   registry["schimpfolino"] = () =>
-    new SchimpfolinoModule(dataDir("dictionary"), fonts.swearFont);
+    new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
   registry["draw"] = () => new DrawModule(fonts.textFont);
 
 

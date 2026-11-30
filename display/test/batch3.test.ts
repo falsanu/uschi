@@ -19,21 +19,48 @@ describe("SchimpfolinoModule", () => {
     expect(allWords.some((word) => /[#%&*']/.test(word))).toBe(false);
   });
 
-  it("generates a grammatical swear and draws both lines", () => {
+  it("generates a grammatical swear, centered, in vivid colors", () => {
     const module = new SchimpfolinoModule(dictionaryPath, font);
     const swear = module.currentSwear();
     expect(swear.first.length).toBeGreaterThan(1);
     expect(swear.second.length).toBeGreaterThan(1);
 
     const renderer = new MemoryRenderer();
-    module.draw(renderer, area);
-    const drawn = renderer.textOps.map((op) => op.text);
+    // capture the fg color each line is drawn with (draw restores the old one)
+    const drawnColors: number[] = [];
+    const origText = renderer.drawText.bind(renderer);
+    renderer.drawText = (text: string, x: number, y: number) => {
+      drawnColors.push(renderer.readFgColor());
+      return origText(text, x, y);
+    };
+
+    module.draw(renderer, area); // first fade-in frame: alpha 0, both lines black
+    expect(module.preferredFrameMs()).toBe(20);
+    expect(drawnColors.slice(-2)).toEqual([0x000000, 0x000000]);
+
+    for (let i = 0; i < 24; i++) {
+      module.draw(renderer, area); // run the fade-in
+    }
+    module.draw(renderer, area); // hold: full alpha
+    const drawn = renderer.textOps.slice(-2).map((op) => op.text);
     expect(drawn).toEqual([swear.first, swear.second]);
+    // both lines horizontally centered in the area
+    for (const op of renderer.textOps.slice(-2)) {
+      const expectedX = area.x + Math.max(0, Math.floor((area.width - font.stringWidth(op.text)) / 2));
+      expect(op.x).toBe(expectedX);
+    }
     // second line starts below the first
     expect(renderer.textOps[1].y).toBeGreaterThan(renderer.textOps[0].y);
+    // vivid random colors: one channel fully on, one fully off - never gray
+    const [firstColor, secondColor] = drawnColors.slice(-2);
+    for (const color of [firstColor, secondColor]) {
+      const channels = [color >> 16, (color >> 8) & 0xff, color & 0xff];
+      expect(Math.max(...channels)).toBe(255);
+      expect(Math.min(...channels)).toBe(0);
+    }
   });
 
-  it("regenerates the swear every 5 seconds of wall clock", () => {
+  it("regenerates the swear after hold and fade-out", () => {
     const module = new SchimpfolinoModule(dictionaryPath, font);
     let regenerations = 0;
     const original = module.generateSwear.bind(module);
@@ -46,7 +73,13 @@ describe("SchimpfolinoModule", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(0);
-      module.draw(renderer, area); // first draw starts the clock, no regen
+      for (let i = 0; i < 25; i++) {
+        module.draw(renderer, area); // fade-in completes
+      }
+      module.draw(renderer, area); // first hold frame starts the hold clock
+      expect(module.preferredFrameMs()).toBe(1000);
+      expect(regenerations).toBe(0);
+
       for (let t = 1000; t < 5000; t += 1000) {
         vi.setSystemTime(t);
         module.draw(renderer, area);
@@ -54,16 +87,22 @@ describe("SchimpfolinoModule", () => {
       expect(regenerations).toBe(0);
 
       vi.setSystemTime(5000);
-      module.draw(renderer, area); // 5 s elapsed: regenerate
-      expect(regenerations).toBe(1);
+      module.draw(renderer, area); // hold over: fade-out begins
+      expect(module.preferredFrameMs()).toBe(20);
+      expect(regenerations).toBe(0);
 
+      for (let i = 0; i < 24; i++) {
+        module.draw(renderer, area);
+      }
+      expect(regenerations).toBe(0);
+      module.draw(renderer, area); // 25th fade-out frame: regenerate
+      expect(regenerations).toBe(1);
+      expect(module.preferredFrameMs()).toBe(20); // fading the new one in
+
+      // the second cycle regenerates on the same rhythm
       vi.setSystemTime(9999);
       module.draw(renderer, area);
       expect(regenerations).toBe(1);
-
-      vi.setSystemTime(10000);
-      module.draw(renderer, area);
-      expect(regenerations).toBe(2);
     } finally {
       vi.useRealTimers();
     }

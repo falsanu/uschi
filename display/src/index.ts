@@ -59,7 +59,10 @@ function loadLessonPlans(): LessonPlan[] {
 function buildRegistry(): Record<string, () => Module> {
   const fonts = {
     titleFont: loadFont("spleen-8x16.bdf"),
-    textFont: loadFont("spleen-5x8.bdf"),
+    // 5x8.bdf (Markus Kuhn's Unicode Fixed): same 5x8 metrics as
+    // spleen-5x8, but with real Latin-1 glyphs - spleen-5x8 has no
+    // umlauts (upstream ships ASCII only; our copy had empty stubs)
+    textFont: loadFont("5x8.bdf"),
     smallFont: loadFont("4x6.bdf"),
     swearFont: loadFont("spleen-6x12.bdf"),
   };
@@ -181,7 +184,7 @@ async function main(): Promise<void> {
   const header = new DisplayHeader(
     {
       titleFont: loadFont("spleen-8x16.bdf"),
-      textFont: loadFont("spleen-5x8.bdf"),
+      textFont: loadFont("5x8.bdf"),
     },
     { weather }
   );

@@ -1,6 +1,7 @@
 import { LedMatrix, LedMatrixInstance, Font } from "rpi-led-matrix";
 import { matrixOptions, runtimeOptions } from "@uschi/shared/dist/config";
 import { FontInstance, FrameClock, Renderer } from "./index";
+import { BdfMetrics } from "./bdf";
 
 /**
  * The real Renderer: wraps the rpi-led-matrix native driver. Everything
@@ -47,12 +48,16 @@ export class RealRenderer implements Renderer {
   }
 
   font(font: FontInstance): Renderer {
-    this.matrix.font(font as any);
+    // loadFont() hands out a metrics handle; the matrix needs the native
+    // Font it carries (anything else, e.g. test fakes, passes through)
+    this.matrix.font(((font as FontHandle).native ?? font) as any);
     return this;
   }
 
   drawText(text: string, x: number, y: number): Renderer {
-    this.matrix.drawText(text, x, y);
+    // NFC, like BdfMetrics.stringWidth: decomposed umlauts (A + U+0308)
+    // have no glyphs in the fonts, composed ones do
+    this.matrix.drawText(text.normalize("NFC"), x, y);
     return this;
   }
 
@@ -125,9 +130,25 @@ export class RealClock {
   }
 }
 
+/**
+ * A FontInstance whose stringWidth counts Unicode codepoints (see ./bdf):
+ * layout uses the parsed BDF metrics, drawing goes through the native Font
+ * exposed as .native - RealRenderer.font() unwraps it for the matrix.
+ */
+export interface FontHandle extends FontInstance {
+  native: unknown;
+}
+
 /** Loads a BDF font from the shared assets. */
 export function loadFont(fileName: string): FontInstance {
-  return new Font(fileName, fontPath(fileName));
+  const path = fontPath(fileName);
+  const metrics = new BdfMetrics(fileName, path);
+  const handle: FontHandle = {
+    stringWidth: (text: string) => metrics.stringWidth(text),
+    height: () => metrics.height(),
+    native: new Font(fileName, path),
+  };
+  return handle;
 }
 
 export function fontPath(fileName: string): string {

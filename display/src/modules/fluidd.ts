@@ -235,6 +235,21 @@ export class FluiddModule implements Module {
 
   draw(renderer: Renderer, area: DrawArea): void {
     renderer.font(this.font).fgColor(0xffffff);
+    // vertically centered: the whole block (thumbnail + text) sits in the
+    // middle of the content area instead of pinned to its top
+    const showTime = this.timeText() !== null;
+    const showLayer = this.layer.current_layer !== undefined;
+    const textHeight =
+      LINE +
+      (this.filename ? LINE : 0) +
+      BAR_HEIGHT +
+      (showTime ? LINE : 0) +
+      (showLayer ? LINE : 0);
+    const contentHeight = this.thumbnailPixels.length
+      ? Math.max(THUMB_SIZE, textHeight)
+      : textHeight;
+    const offsetY = area.y + Math.max(0, Math.floor((area.height - contentHeight) / 2));
+
     if (this.thumbnailPixels.length) {
       for (let x = 0; x < this.thumbnailPixels.length && x < area.width && x < THUMB_SIZE; x++) {
         const column = this.thumbnailPixels[x];
@@ -245,7 +260,7 @@ export class FluiddModule implements Module {
           }
           renderer
             .fgColor((pixel.r << 16) | (pixel.g << 8) | pixel.b)
-            .setPixel(area.x + x, area.y + y);
+            .setPixel(area.x + x, offsetY + y);
         }
       }
       renderer.fgColor(0xffffff);
@@ -253,7 +268,7 @@ export class FluiddModule implements Module {
     const indent = this.thumbnailPixels.length ? THUMB_SIZE + 4 : 0;
     const x = area.x + indent;
     const maxWidth = area.width - indent;
-    let y = area.y;
+    let y = offsetY;
 
     renderer.drawText(this.statusText(), x, y);
     y += LINE;
@@ -265,13 +280,12 @@ export class FluiddModule implements Module {
 
     y += this.drawProgressBar(renderer, x, y, maxWidth);
 
-    const time = this.timeText();
-    if (time) {
-      renderer.drawText(time, x, y);
+    if (showTime) {
+      renderer.drawText(this.timeText() as string, x, y);
     }
     y += LINE;
 
-    if (this.layer.current_layer !== undefined) {
+    if (showLayer) {
       const total =
         this.layer.total_layer !== undefined ? `/${this.layer.total_layer}` : "";
       renderer.drawText(`Layer ${this.layer.current_layer}${total}`, x, y);

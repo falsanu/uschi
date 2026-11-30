@@ -168,6 +168,26 @@ describe("FluiddModule", () => {
     expect(offline.textOps[0].text).toBe("Fluidd offline");
   });
 
+  it("centers the content vertically in the content area", async () => {
+    // with thumbnail: 60px content in 82px area -> 11px offset
+    const client = new FakeClient();
+    client.metadataResponse = {
+      result: { thumbnails: [{ width: 300, height: 300, relative_path: "thumbs/big.png" }] },
+    };
+    const module = await startModule(client);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    expect(renderer.textOps[0].y).toBe(area.y + 11);
+
+    // without thumbnail: 47px text block -> 17px offset
+    const plainClient = new FakeClient();
+    plainClient.metadataResponse = null;
+    const plain = await startModule(plainClient);
+    const plainRenderer = new MemoryRenderer();
+    plain.draw(plainRenderer, area as any);
+    expect(plainRenderer.textOps[0].y).toBe(area.y + 17);
+  });
+
   it("computes the remaining time from the slicer estimate, not from elapsed counters", async () => {
     // regression: total_duration - print_duration is the accumulated
     // non-printing time (heat-up), NOT the remaining time; the slicer

@@ -25,11 +25,17 @@ interface Todo {
     done: boolean;
 }
 
+interface MonthlyData {
+    bottles: { person: string; done: boolean };
+    disneyPlus: Record<string, boolean>;
+}
+
 interface TasksData {
     persons: string[];
     kids: string[];
     chores: Record<string, ChoreSet>;
     todos: Record<string, Todo[]>;
+    monthly: MonthlyData;
 }
 
 const emptyChores = (): ChoreSet => ({ required: ['', ''], optional: ['', ''] });
@@ -79,6 +85,16 @@ export function TasksPanel() {
         setChoreForm(
             Object.fromEntries((data?.kids ?? []).map((kid) => [kid, emptyChores()]))
         );
+        await load();
+    };
+
+    const saveMonthly = async (monthly: MonthlyData) => {
+        await client.put('/api/tasks/monthly', monthly);
+        await load();
+    };
+
+    const newMonth = async () => {
+        await client.post('/api/tasks/monthly/newmonth');
         await load();
     };
 
@@ -160,6 +176,79 @@ export function TasksPanel() {
                 <Space h="sm" />
                 <Button size="xs" variant="light" color="red" onClick={newWeek}>
                     Neue Woche (Aufgaben leeren)
+                </Button>
+            </Card>
+
+            <Space h="md" />
+
+            <Card withBorder shadow="sm" padding="md">
+                <Title order={4}>Monatliches</Title>
+                <Grid>
+                    <Grid.Col span={6}>
+                        <Text fw={700} size="sm">Flaschen wegbringen</Text>
+                        <Select
+                            size="xs"
+                            mt={4}
+                            value={data.monthly?.bottles?.person ?? ''}
+                            onChange={(person) =>
+                                void saveMonthly({
+                                    ...data.monthly,
+                                    bottles: {
+                                        person: person ?? '',
+                                        done: data.monthly?.bottles?.done ?? false,
+                                    },
+                                })
+                            }
+                            data={[
+                                { value: '', label: '— noch offen —' },
+                                ...(data.persons ?? []).map((person) => ({
+                                    value: person,
+                                    label: person,
+                                })),
+                            ]}
+                        />
+                        <Checkbox
+                            mt={4}
+                            size="xs"
+                            label="erledigt"
+                            checked={data.monthly?.bottles?.done ?? false}
+                            onChange={(event) =>
+                                void saveMonthly({
+                                    ...data.monthly,
+                                    bottles: {
+                                        person: data.monthly?.bottles?.person ?? '',
+                                        done: event.currentTarget.checked,
+                                    },
+                                })
+                            }
+                        />
+                    </Grid.Col>
+                    <Grid.Col span={6}>
+                        <Text fw={700} size="sm">Disney+ bezahlt</Text>
+                        <Stack gap="xs" mt={4}>
+                            {(data.kids ?? []).map((kid) => (
+                                <Checkbox
+                                    key={kid}
+                                    size="xs"
+                                    label={kid}
+                                    checked={data.monthly?.disneyPlus?.[kid] ?? false}
+                                    onChange={(event) =>
+                                        void saveMonthly({
+                                            ...data.monthly,
+                                            disneyPlus: {
+                                                ...data.monthly?.disneyPlus,
+                                                [kid]: event.currentTarget.checked,
+                                            },
+                                        })
+                                    }
+                                />
+                            ))}
+                        </Stack>
+                    </Grid.Col>
+                </Grid>
+                <Space h="sm" />
+                <Button size="xs" variant="light" color="red" onClick={() => void newMonth()}>
+                    Neuer Monat (Haken zuruecksetzen)
                 </Button>
             </Card>
 

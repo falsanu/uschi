@@ -82,6 +82,31 @@ describe("TasksStore", () => {
     expect(data.todos.Karina.length).to.equal(1); // other lists untouched
   });
 
+  it("saves and resets the monthly specials (bottles, Disney+)", () => {
+    const store = new TasksStore(file);
+    store.saveChores({ Mathilda: { required: ["lesen"], optional: [] } });
+
+    const saved = store.saveMonthly({
+      bottles: { person: "Mathilda", done: true },
+      disneyPlus: { Mathilda: true, Helena: false },
+    });
+    expect(saved.monthly.bottles).to.deep.equal({ person: "Mathilda", done: true });
+    expect(saved.monthly.disneyPlus).to.deep.equal({ Mathilda: true, Helena: false });
+
+    const reset = store.newMonth();
+    expect(reset.monthly.bottles).to.deep.equal({ person: "Mathilda", done: false });
+    expect(reset.monthly.disneyPlus).to.deep.equal({ Mathilda: false, Helena: false });
+  });
+
+  it("rejects bottle persons outside the roster", () => {
+    const store = new TasksStore(file);
+    const saved = store.saveMonthly({
+      bottles: { person: "Räuber Hotzenplotz", done: false },
+      disneyPlus: {},
+    });
+    expect(saved.monthly.bottles.person).to.equal("");
+  });
+
   it("fails loudly on a corrupt file instead of wiping the data", () => {
     fs.writeFileSync(file, "{corrupt json");
     const store = new TasksStore(file);

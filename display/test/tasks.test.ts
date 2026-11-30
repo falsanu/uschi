@@ -29,6 +29,10 @@ function sampleData(): TasksData {
       ],
       Karina: [{ id: 1, text: "Wäsche", done: false }],
     },
+    monthly: {
+      bottles: { person: "Jan", done: true },
+      disneyPlus: { Mathilda: true, Helena: false },
+    },
   };
 }
 
@@ -155,7 +159,9 @@ describe("TasksModule", () => {
     const module = await startModule(file);
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(15000);
+      vi.setSystemTime(0);
+      module.draw(new MemoryRenderer(), area as any); // start the rotation clock
+      vi.setSystemTime(15000); // Mathilda's todo page with 30 entries
       const renderer = new MemoryRenderer();
       module.draw(renderer, area as any);
       const todoLines = renderer.textOps.filter((op) => op.y > area.y + 18).length;
@@ -189,6 +195,29 @@ describe("TasksModule", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("draws the monthly specials: Disney+ squares per kid, bottle duty below", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    const drawn = renderer.textOps.map((op) => op.text);
+
+    // bottle duty line, full width, pinned to the bottom
+    const bottleOp = renderer.textOps.find((op) => op.text === "Flaschen: Jan");
+    expect(bottleOp).toBeDefined();
+    expect(bottleOp?.y).toBe(area.y + area.height - 7);
+    const bottleSquareX = bottleOp!.x - 7;
+    expect(renderer.pixel(bottleSquareX + 2, bottleOp!.y + 2)).not.toBe(0); // done -> filled
+
+    // Disney+ per kid column: Mathilda paid (filled), Helena not (outline)
+    const disneyOps = renderer.textOps.filter((op) => op.text === "Disney+");
+    expect(disneyOps.length).toBe(2);
+    const mathildaDisney = disneyOps.find((op) => op.x < area.x + 90)!;
+    const helenaDisney = disneyOps.find((op) => op.x > area.x + 90)!;
+    expect(renderer.pixel(mathildaDisney.x - 7 + 2, mathildaDisney.y + 2)).not.toBe(0); // filled
+    expect(renderer.pixel(helenaDisney.x - 7 + 2, helenaDisney.y + 2)).toBe(0); // outline
   });
 
   it("keeps the last data when the file becomes unreadable", async () => {

@@ -118,6 +118,18 @@ export default class Webserver extends Command {
       res.json(tasksStore.clearChores());
     });
 
+    app.put("/api/tasks/monthly", (req: Request, res: Response): any => {
+      try {
+        res.json(tasksStore.saveMonthly(req.body ?? {}));
+      } catch (error: any) {
+        return res.status(400).json({ error: error?.message ?? "invalid monthly data" });
+      }
+    });
+
+    app.post("/api/tasks/monthly/newmonth", (req: Request, res: Response) => {
+      res.json(tasksStore.newMonth());
+    });
+
     app.post("/api/todos/:person", (req: Request, res: Response): any => {
       const person = Array.isArray(req.params.person) ? req.params.person[0] : req.params.person;
       const roster = tasksStore.read().persons;

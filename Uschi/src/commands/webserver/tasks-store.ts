@@ -24,10 +24,18 @@ export interface Todo {
   done: boolean;
 }
 
+/** Monthly specials (#33 follow-up): bottle duty (assigned person) and
+ * the per-kid Disney+ payment - reset together via the "Neuer Monat" button. */
+export interface MonthlyData {
+  bottles: { person: string; done: boolean };
+  disneyPlus: Record<string, boolean>;
+}
+
 export interface TasksData {
   persons: string[];
   chores: Record<string, ChoreSet>;
   todos: Record<string, Todo[]>;
+  monthly: MonthlyData;
 }
 
 /** The two kids with weekly chores (the split screen shows exactly them). */
@@ -48,6 +56,15 @@ export class TasksStore {
             : [...DEFAULT_PERSONS],
         chores: data.chores ?? {},
         todos: data.todos ?? {},
+        monthly: {
+          bottles: {
+            person: String(data.monthly?.bottles?.person ?? ""),
+            done: Boolean(data.monthly?.bottles?.done),
+          },
+          disneyPlus: Object.fromEntries(
+            CHORE_KIDS.map((kid) => [kid, Boolean(data.monthly?.disneyPlus?.[kid])])
+          ),
+        },
       };
     } catch (error: any) {
       if (error?.code === "ENOENT") {
@@ -55,6 +72,10 @@ export class TasksStore {
           persons: [...DEFAULT_PERSONS],
           chores: {},
           todos: {},
+          monthly: {
+            bottles: { person: "", done: false },
+            disneyPlus: Object.fromEntries(CHORE_KIDS.map((kid) => [kid, false])),
+          },
         };
         this.write(seed);
         return seed;
@@ -119,6 +140,29 @@ export class TasksStore {
       throw new Error(`no todo ${id} for ${person}`);
     }
     todo.done = !todo.done;
+    this.write(data);
+    return data;
+  }
+
+  /** Replaces the monthly specials (bottle duty, Disney+ per kid). */
+  saveMonthly(input: { bottles: { person: string; done: boolean }; disneyPlus: Record<string, boolean> }): TasksData {
+    const data = this.read();
+    const person = data.persons.includes(input.bottles.person) ? input.bottles.person : "";
+    const disneyPlus = Object.fromEntries(
+      CHORE_KIDS.map((kid) => [kid, Boolean(input.disneyPlus?.[kid])])
+    );
+    data.monthly = { bottles: { person, done: Boolean(input.bottles?.done) }, disneyPlus };
+    this.write(data);
+    return data;
+  }
+
+  /** "Neuer Monat": resets the monthly checkboxes; the bottle person stays. */
+  newMonth(): TasksData {
+    const data = this.read();
+    data.monthly.bottles.done = false;
+    data.monthly.disneyPlus = Object.fromEntries(
+      CHORE_KIDS.map((kid) => [kid, false])
+    );
     this.write(data);
     return data;
   }

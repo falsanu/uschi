@@ -53,22 +53,23 @@ describe("DrawModule", () => {
     expect(renderer.litPixelCount()).toBe(0);
   });
 
-  it("a text message replaces the drawing; drawing clears the text", () => {
+  it("text and drawing coexist: neither wipes the other", () => {
     const module = new DrawModule(fonts);
     module.onMessage({ type: "draw", data: { x: 10, y: 10 } });
     module.onMessage({ type: "message", data: "Hello Klaus" });
 
-    const renderer = new MemoryRenderer();
+    let renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, { x: 3, y: 27, width: 186, height: 82 });
+    // both are rendered: the stroke AND the text
+    expect(renderer.textOps.map((op) => op.text)).toContain("Hello Klaus");
+    expect(renderer.pixel(11, 10)).toBe(0xff0000);
+
+    // drawing after typing keeps the text
+    module.onMessage({ type: "draw", data: { x: 50, y: 60 } });
+    renderer = new MemoryRenderer(192, 128);
     module.draw(renderer, { x: 3, y: 27, width: 186, height: 82 });
     expect(renderer.textOps.map((op) => op.text)).toContain("Hello Klaus");
-    // the point was cleared with the text switch
-    expect(renderer.pixel(10, 11)).toBe(0);
-
-    module.onMessage({ type: "draw", data: { x: 10, y: 10 } });
-    const renderer2 = new MemoryRenderer();
-    module.draw(renderer2, { x: 3, y: 27, width: 186, height: 82 });
-    expect(renderer2.textOps.map((op) => op.text).join(" ")).not.toContain("Hello");
-    expect(renderer2.pixel(11, 10)).toBe(0xff0000);
+    expect(renderer.pixel(51, 60)).toBe(0xff0000);
   });
 
   it("renders text left (default), centered and right aligned", () => {

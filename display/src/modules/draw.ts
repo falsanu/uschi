@@ -9,6 +9,10 @@ import { wrapText } from "@uschi/shared";
  * defects from #15: coordinates are validated, only "draw" and
  * "message" are accepted, and unknown message types are dropped.
  *
+ * Text and drawing coexist: a text message adds styled text, a draw
+ * point adds to the stroke - neither wipes the other. The clear message
+ * removes them separately ("text" / "drawing") or both.
+ *
  * A text message can carry styling: font ("5x8" | "6x12" | "8x16"),
  * align ("left" | "center" | "right") and color ("#rrggbb"). Unknown
  * or missing values fall back to the last used style.
@@ -62,7 +66,7 @@ export class DrawModule implements Module {
   onMessage(message: DrawMessage | null): void {
     const msg: DrawMessage = message ?? {};
     if (msg.type === "message") {
-      // a text message replaces the drawing, like the old child's clear()
+      // a text message adds styled text; the drawing stays
       this.text = typeof msg.data === "string" ? msg.data : String(msg.data ?? "");
       if (msg.font === "5x8" || msg.font === "6x12" || msg.font === "8x16") {
         this.textFontKey = msg.font;
@@ -74,8 +78,6 @@ export class DrawModule implements Module {
       if (color !== null) {
         this.textColor = color;
       }
-      this.points = [];
-      this.latest = null;
       return;
     }
     if (msg.type === "clear") {
@@ -107,7 +109,6 @@ export class DrawModule implements Module {
       this.points.shift();
     }
     this.latest = point;
-    this.text = null;
   }
 
   async start(): Promise<void> {
@@ -124,6 +125,19 @@ export class DrawModule implements Module {
   draw(renderer: Renderer, _area: DrawArea): void {
     const width = renderer.width();
     const height = renderer.height();
+    const oldColor = renderer.readFgColor();
+
+    // points first: text is drawn on top, so the readable element wins
+    // over the scribbles. Out-of-bounds points (the socket can deliver
+    // anything) are skipped, not clamped.
+    renderer.fgColor(0xff0000);
+    for (const point of this.points) {
+      if (point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) {
+        continue;
+      }
+      renderer.drawCircle(point.x, point.y, 1);
+    }
+    renderer.fgColor(oldColor);
 
     if (this.text !== null) {
       const font = this.fonts[this.textFontKey];
@@ -133,7 +147,6 @@ export class DrawModule implements Module {
       const blockHeight = lines.length * lineHeight;
       let y = Math.max(0, Math.floor((height - blockHeight) / 2));
 
-      const oldColor = renderer.readFgColor();
       renderer.fgColor(this.textColor).font(font);
       for (const line of lines) {
         const lineWidth = font.stringWidth(line);
@@ -147,20 +160,7 @@ export class DrawModule implements Module {
         y += lineHeight;
       }
       renderer.fgColor(oldColor);
-      return;
     }
-
-    // points are drawn at their absolute matrix coordinates; out-of-bounds
-    // points (the socket can deliver anything) are skipped, not clamped
-    const oldColor = renderer.readFgColor();
-    renderer.fgColor(0xff0000);
-    for (const point of this.points) {
-      if (point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) {
-        continue;
-      }
-      renderer.drawCircle(point.x, point.y, 1);
-    }
-    renderer.fgColor(oldColor);
 
     // coords of the last point, in the footer zone below the footer line
     if (this.latest) {

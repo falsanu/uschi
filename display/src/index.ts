@@ -174,7 +174,12 @@ function buildRegistry(): Record<string, () => Module> {
     );
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
-  registry["draw"] = () => new DrawModule(fonts.textFont);
+  registry["draw"] = () =>
+    new DrawModule({
+      "5x8": fonts.textFont, // Markus Kuhn's Unicode Fixed
+      "6x12": fonts.swearFont, // spleen-6x12: the middle size
+      "8x16": fonts.titleFont, // spleen-8x16
+    });
 
 
   // the rotation = the old GUI content: everything available, 5 s each

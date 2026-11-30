@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Box, Button, Container, Group, Space, Text, Textarea, Title } from '@mantine/core';
+import {
+  Box,
+  Button,
+  ColorInput,
+  Container,
+  Group,
+  SegmentedControl,
+  Stack,
+  Text,
+  Textarea,
+  Title,
+} from '@mantine/core';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
 import { TasksPanel } from '../TasksPanel/TasksPanel';
 
@@ -10,8 +21,34 @@ const client = axios.create();
 // debounce: one POST after typing paused, not one per keystroke
 const MESSAGE_DEBOUNCE_MS = 500;
 
+const FONT_DATA = [
+  { label: '5x8', value: '5x8' },
+  { label: '6x12', value: '6x12' },
+  { label: '8x16', value: '8x16' },
+];
+
+const ALIGN_DATA = [
+  { label: 'Links', value: 'left' },
+  { label: 'Mitte', value: 'center' },
+  { label: 'Rechts', value: 'right' },
+];
+
+const COLOR_SWATCHES = [
+  '#FFFFFF',
+  '#FF0000',
+  '#00FF00',
+  '#0000FF',
+  '#FFFF00',
+  '#FF00FF',
+  '#00FFFF',
+];
+
 export function UschiConfigurator() {
   const [value, setValue] = useState('');
+  const [font, setFont] = useState('5x8');
+  const [align, setAlign] = useState('left');
+  const [color, setColor] = useState('#FFFFFF');
+
   const activateService = async (service: string) => {
     console.log(service);
 
@@ -23,17 +60,19 @@ export function UschiConfigurator() {
     }
   };
 
+  // styling and text both re-send, so the display previews live while
+  // typing or when a style control changes (empty text sends nothing)
   useEffect(() => {
     if (value === '') {
       return;
     }
     const timer = setTimeout(() => {
       client
-        .post('/message', { type: 'message', data: value })
+        .post('/message', { type: 'message', data: value, font, align, color })
         .catch((error) => console.error('message POST failed:', error));
     }, MESSAGE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [value]);
+  }, [value, font, align, color]);
 
   return (
     <>
@@ -52,6 +91,7 @@ export function UschiConfigurator() {
             <Button onClick={() => activateService('screensaver')}>Screensaver </Button>
             <Button onClick={() => activateService('video')}>Video</Button>
             <Button onClick={() => activateService('schimpfolino')}>Schimpfolino</Button>
+            <Button onClick={() => activateService('draw')}>Draw</Button>
 
             <Button onClick={() => activateService('off')}>aus</Button>
           </Group>
@@ -60,21 +100,29 @@ export function UschiConfigurator() {
         <Box style={{ overflow: 'hidden' }}>
           <Box maw={500} p="md" mx="auto" bg="var(--mantine-color-blue-light)">
             <Title order={4}>Drawing</Title>
-            <Button onClick={() => activateService('draw')}>Draw</Button>
-            <Space h="md" />
             <Text size="sm" mb={5}>
               Write some Text
             </Text>
 
-            <Group grow wrap="nowrap">
-              <Textarea
-                value={value}
-                onChange={(event) => {
-                  setValue(event.currentTarget.value);
-                }}
+            <Textarea
+              value={value}
+              onChange={(event) => {
+                setValue(event.currentTarget.value);
+              }}
+            />
+
+            <Stack gap="xs" mt="xs">
+              <SegmentedControl data={FONT_DATA} value={font} onChange={setFont} fullWidth />
+              <SegmentedControl data={ALIGN_DATA} value={align} onChange={setAlign} fullWidth />
+              <ColorInput
+                value={color}
+                onChange={setColor}
+                swatches={COLOR_SWATCHES}
+                swatchesPerRow={7}
               />
-            </Group>
-            <Button mb={5} w="100%" onClick={() => setValue('')}>
+            </Stack>
+
+            <Button mb={5} mt="xs" w="100%" onClick={() => setValue('')}>
               clear
             </Button>
             <DrawComponent />

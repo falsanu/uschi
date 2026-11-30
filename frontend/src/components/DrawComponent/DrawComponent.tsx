@@ -1,36 +1,12 @@
-import { useEffect, useState } from 'react';
 import { Container } from '@mantine/core';
-import { socket } from '../../socket';
 import Canvas from './Canvas';
-import { ConnectionManager } from './ConnectionManager';
-import { ConnectionState } from './ConnectionState';
 
+// the draw surface: the canvas renders the 192x128 matrix at full
+// width; socket and connection handling live in the socket module
 export function DrawComponent() {
-  const [isConnected, setIsConnected] = useState(socket.connected);
-
-  useEffect(() => {
-    function onConnect() {
-      setIsConnected(true);
-    }
-
-    function onDisconnect() {
-      setIsConnected(false);
-    }
-
-    socket.on('connect', onConnect);
-    socket.on('disconnect', onDisconnect);
-
-    return () => {
-      socket.off('connect', onConnect);
-      socket.off('disconnect', onDisconnect);
-    };
-  }, []);
-
   return (
-    <Container>
-      <Canvas socket={socket} />
-      <ConnectionState isConnected={isConnected} />
-      <ConnectionManager />
+    <Container px={0}>
+      <Canvas />
     </Container>
   );
 }

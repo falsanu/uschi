@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
+import { socket } from '../../socket';
 
-// the canvas always renders at its 192x128 attribute size; the drawing
-// state below is constant, so the setup effect runs exactly once
+// the canvas always renders the 192x128 matrix; the drawing state below
+// is constant, so the setup effect runs exactly once
 const CANVAS_WIDTH = 192;
 const CANVAS_HEIGHT = 128;
 const LINE_WIDTH = 5;
 const LINE_COLOR = 'blue';
 const LINE_OPACITY = 0.1;
 
-const Canvas = ({ socket }: any) => {
+// the canvas is displayed larger than its attribute size; the LED look
+// is preserved with pixelated rendering
+const CANVAS_STYLE = {
+  width: '100%',
+  imageRendering: 'pixelated' as const,
+  touchAction: 'none',
+  border: '1px solid var(--mantine-color-dimmed)',
+  display: 'block',
+};
+
+export default function Canvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -25,7 +36,7 @@ const Canvas = ({ socket }: any) => {
     ctx.globalAlpha = LINE_OPACITY;
     ctx.strokeStyle = LINE_COLOR;
     ctx.lineWidth = LINE_WIDTH;
-    ctxRef.current! = ctx;
+    ctxRef.current = ctx;
   }, []);
 
   // CSS-pixel position -> integer matrix pixel, independent of the
@@ -51,7 +62,6 @@ const Canvas = ({ socket }: any) => {
     };
   };
 
-  // Function for starting the drawing
   const startDrawing = (e: any) => {
     if (!ctxRef.current) {
       return;
@@ -59,14 +69,16 @@ const Canvas = ({ socket }: any) => {
 
     const pos = getPosition(e);
 
-    ctxRef.current!.beginPath();
-    ctxRef.current!.moveTo(pos.x, pos.y);
+    ctxRef.current.beginPath();
+    ctxRef.current.moveTo(pos.x, pos.y);
     setIsDrawing(true);
   };
 
-  // Function for ending the drawing
   const endDrawing = () => {
-    ctxRef.current!.closePath();
+    if (!ctxRef.current) {
+      return;
+    }
+    ctxRef.current.closePath();
     setIsDrawing(false);
   };
 
@@ -82,14 +94,14 @@ const Canvas = ({ socket }: any) => {
     const pos = getPosition(e);
 
     socket.emit('data', { type: 'draw', data: pos });
-    ctxRef.current!.lineTo(pos.x, pos.y);
-
-    ctxRef.current!.stroke();
+    ctxRef.current.lineTo(pos.x, pos.y);
+    ctxRef.current.stroke();
   };
 
   return (
     <canvas
       ref={canvasRef}
+      style={CANVAS_STYLE}
       onMouseDown={startDrawing}
       onTouchStart={startDrawing}
       onMouseUp={endDrawing}
@@ -100,5 +112,4 @@ const Canvas = ({ socket }: any) => {
       onTouchMove={draw}
     />
   );
-};
-export default Canvas;
+}

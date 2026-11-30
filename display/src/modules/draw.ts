@@ -1,5 +1,5 @@
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
-import { drawTextLine } from "@uschi/shared";
+import { wrapText } from "@uschi/shared";
 
 /**
  * The drawer: an interactive module. The parent (DrawService) spawns the
@@ -8,24 +8,54 @@ import { drawTextLine } from "@uschi/shared";
  * frame clock. Ported from the original Draw child, fixing the IPC
  * defects from #15: coordinates are validated, only "draw" and
  * "message" are accepted, and unknown message types are dropped.
+ *
+ * A text message can carry styling: font ("5x8" | "6x12" | "8x16"),
+ * align ("left" | "center" | "right") and color ("#rrggbb"). Unknown
+ * or missing values fall back to the last used style.
  */
 
 const MAX_POINTS = 5000; // cap so a long session cannot lag the frame loop
 
-export type DrawMessage = { type?: string; data?: any };
+/** The three text styles the frontend can choose from. */
+export type DrawFontKey = "5x8" | "6x12" | "8x16";
+export type DrawAlign = "left" | "center" | "right";
+export type DrawFonts = Record<DrawFontKey, FontInstance>;
+
+export type DrawMessage = {
+  type?: string;
+  data?: any;
+  font?: string;
+  align?: string;
+  color?: string;
+};
 
 /** A validated draw point in absolute matrix coordinates. */
 type Point = { x: number; y: number };
 
+/** "#rrggbb" (or "rrggbb") -> 0xRRGGBB; anything else -> null. */
+function parseColor(value: unknown): number | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const hex = value.replace(/^#/, "").toLowerCase();
+  if (!/^[0-9a-f]{6}$/.test(hex)) {
+    return null;
+  }
+  return parseInt(hex, 16);
+}
+
 export class DrawModule implements Module {
   readonly name = "draw";
-  private textFont: FontInstance;
+  private fonts: DrawFonts;
   private points: Point[] = [];
   private latest: Point | null = null;
   private text: string | null = null;
+  private textFontKey: DrawFontKey = "5x8";
+  private textAlign: DrawAlign = "left";
+  private textColor = 0xffffff;
 
-  constructor(textFont: FontInstance) {
-    this.textFont = textFont;
+  constructor(fonts: DrawFonts) {
+    this.fonts = fonts;
   }
 
   /** IPC entry point: called by the display child for every parent message. */
@@ -34,6 +64,16 @@ export class DrawModule implements Module {
     if (msg.type === "message") {
       // a text message replaces the drawing, like the old child's clear()
       this.text = typeof msg.data === "string" ? msg.data : String(msg.data ?? "");
+      if (msg.font === "5x8" || msg.font === "6x12" || msg.font === "8x16") {
+        this.textFontKey = msg.font;
+      }
+      if (msg.align === "left" || msg.align === "center" || msg.align === "right") {
+        this.textAlign = msg.align;
+      }
+      const color = parseColor(msg.color);
+      if (color !== null) {
+        this.textColor = color;
+      }
       this.points = [];
       this.latest = null;
       return;
@@ -73,17 +113,26 @@ export class DrawModule implements Module {
     const height = renderer.height();
 
     if (this.text !== null) {
+      const font = this.fonts[this.textFontKey];
+      const margin = 10;
+      const lines = wrapText(this.text, font, width - 2 * margin);
+      const lineHeight = font.height() + 1;
+      const blockHeight = lines.length * lineHeight;
+      let y = Math.max(0, Math.floor((height - blockHeight) / 2));
+
       const oldColor = renderer.readFgColor();
-      renderer.fgColor(0xffffff).font(this.textFont);
-      drawTextLine(
-        renderer,
-        this.text,
-        10,
-        Math.floor(height / 2) - 4,
-        this.textFont,
-        width - 20,
-        true
-      );
+      renderer.fgColor(this.textColor).font(font);
+      for (const line of lines) {
+        const lineWidth = font.stringWidth(line);
+        let x = margin;
+        if (this.textAlign === "center") {
+          x = Math.floor((width - lineWidth) / 2);
+        } else if (this.textAlign === "right") {
+          x = width - margin - lineWidth;
+        }
+        renderer.drawText(line, Math.max(0, x), y);
+        y += lineHeight;
+      }
       renderer.fgColor(oldColor);
       return;
     }
@@ -102,7 +151,8 @@ export class DrawModule implements Module {
 
     // coords of the last point, in the footer zone below the footer line
     if (this.latest) {
-      renderer.fgColor(0xffffff).font(this.textFont);
+      const smallFont = this.fonts["5x8"];
+      renderer.fgColor(0xffffff).font(smallFont);
       renderer.drawText(`x: ${this.latest.x}`, 10, height - 8);
       renderer.drawText(`y: ${this.latest.y}`, 40, height - 8);
       renderer.fgColor(oldColor);

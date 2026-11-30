@@ -126,6 +126,18 @@ function buildRegistry(): Record<string, () => Module> {
         new SchoolModule([kid], { titleFont: fonts.titleFont, smallFont: fonts.smallFont })
     );
 
+  // one pixelgifs module instance per factory call: standalone route and
+  // school rotation share folder/query config but keep their own playback
+  // state (the school slot shows whatever gif is current in its 5s window)
+  const pixelGifs = () =>
+    new PixelGifsModule(
+      process.env.PIXEL_GIF_FOLDER ?? dataDir("pixelgifs"),
+      fonts.textFont,
+      process.env.GIPHY_API_KEY
+        ? { giphy: { apiKey: process.env.GIPHY_API_KEY, query: pixelGifQuery(), limit: 12 } }
+        : undefined
+    );
+
   const registry: Record<string, () => Module> = {
     // the school display: lesson plans, alternating with the calendar
     // when CALENDAR_URL is configured (same rotation pattern as soccer)
@@ -148,6 +160,8 @@ function buildRegistry(): Record<string, () => Module> {
       if (process.env.BVG_STATIONS) {
           children.push(new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont));
       }
+      // a gif slot in the school rotation: one animated gif per pass
+      children.push(pixelGifs());
       return new RotationModule("school", children);
     },
     weather: () => new WeatherModule(),
@@ -202,14 +216,7 @@ function buildRegistry(): Record<string, () => Module> {
     );
   // pixel art gifs: local folder playback, optionally filled from giphy
   // (the folder is deploy-excluded, so the module creates and owns it)
-  registry["pixelgifs"] = () =>
-    new PixelGifsModule(
-      process.env.PIXEL_GIF_FOLDER ?? dataDir("pixelgifs"),
-      fonts.textFont,
-      process.env.GIPHY_API_KEY
-        ? { giphy: { apiKey: process.env.GIPHY_API_KEY, query: pixelGifQuery(), limit: 12 } }
-        : undefined
-    );
+  registry["pixelgifs"] = pixelGifs;
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
   registry["draw"] = () =>

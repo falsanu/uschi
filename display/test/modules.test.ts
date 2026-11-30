@@ -64,6 +64,38 @@ describe("RotationModule", () => {
     await expect(rot.start()).resolves.toBeUndefined();
     expect(working.started).toBe(true);
   });
+
+  it("delegates preferredFrameMs to the child that is on screen", async () => {
+    const slow = new (class implements any {
+      name = "slow";
+      async start() {}
+      draw() {}
+    })();
+    const animated = new (class implements any {
+      name = "animated";
+      async start() {}
+      draw() {}
+      preferredFrameMs() {
+        return 40;
+      }
+    })();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(0);
+      const rot = new RotationModule("test", [slow, animated], 5);
+      await rot.start();
+      const renderer = new MemoryRenderer();
+      rot.draw(renderer, area as any); // first draw starts the wall clock
+      expect(rot.preferredFrameMs()).toBe(1000); // slow child on screen
+      vi.setSystemTime(4999);
+      expect(rot.preferredFrameMs()).toBe(1000); // still within slow's slot
+      vi.setSystemTime(5000); // 5 s per child
+      rot.draw(renderer, area as any);
+      expect(rot.preferredFrameMs()).toBe(40); // animated child on screen
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("weatherIconFor", () => {

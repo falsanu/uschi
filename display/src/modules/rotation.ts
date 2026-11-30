@@ -42,6 +42,21 @@ export class RotationModule implements Module {
     return this.children;
   }
 
+  /**
+   * The frame rate of the child that is on screen right now (the school
+   * rotation hosts an animated gif child); static children keep the 1Hz
+   * default. Mirrors the wall-clock index math of draw().
+   */
+  preferredFrameMs(): number {
+    if (this.startedAt === null) {
+      return 1000;
+    }
+    const index =
+      Math.floor((Date.now() - this.startedAt) / this.switchAfterMs) % this.children.length;
+    const child = this.children[index] as { preferredFrameMs?: () => number };
+    return typeof child.preferredFrameMs === "function" ? child.preferredFrameMs() : 1000;
+  }
+
   draw(renderer: Renderer, area: DrawArea): void {
     // wall-clock switching: modules draw at different frame rates (the
     // footer ticker lifts a module to 100 ms), so frames cannot be the

@@ -8,7 +8,7 @@ import { WeatherWidget, WeatherModule } from "./modules/weather";
 import { CalendarModule } from "./modules/calendar";
 import { SoccerModule } from "./modules/soccer";
 import { BvgModule } from "./modules/bvg";
-import { OctoprintModule } from "./modules/octoprint";
+import { FluiddModule } from "./modules/fluidd";
 import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
@@ -103,9 +103,13 @@ function buildRegistry(): Record<string, () => Module> {
     registry["bvg"] = () =>
       new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont);
   }
-  if (process.env.OCTO_API_URL && process.env.OCTO_API_KEY) {
-    registry["octoprint"] = () =>
-      new OctoprintModule(process.env.OCTO_API_URL as string, process.env.OCTO_API_KEY as string, fonts.textFont);
+  if (process.env.FLUIDD_URL) {
+    registry["fluidd"] = () =>
+      new FluiddModule(
+        process.env.FLUIDD_URL as string,
+        process.env.MOONRAKER_API_KEY,
+        fonts.textFont
+      );
   }
 
   // the three original standalone children, now display modules
@@ -128,11 +132,11 @@ function buildRegistry(): Record<string, () => Module> {
         new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont)
       );
     }
-    if (process.env.OCTO_API_URL && process.env.OCTO_API_KEY) {
+    if (process.env.FLUIDD_URL) {
       children.push(
-        new OctoprintModule(
-          process.env.OCTO_API_URL as string,
-          process.env.OCTO_API_KEY as string,
+        new FluiddModule(
+          process.env.FLUIDD_URL as string,
+          process.env.MOONRAKER_API_KEY,
           fonts.textFont
         )
       );

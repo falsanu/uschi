@@ -94,13 +94,13 @@ one display program at a time as a child process.
 Uschi reads a single environment file at the repo root: `/opt/uschi2026/.env`
 - `cp .env.sample .env` (from the repo root)
 - `vim .env`
-- **Never commit or rsync the real .env** - it holds live secrets (OctoPrint
-  key, published calendar URL). push.sh excludes it; push it deliberately
+- **Never commit or rsync the real .env** - it holds live secrets (Moonraker
+  API key, published calendar URL). push.sh excludes it; push it deliberately
   with scp when the Pi needs it.
 
 ```bash
-OCTO_API_KEY=YOUROCTOAPIKEY
-OCTO_API_URL=http://IP-OF-OCTOPI/api
+FLUIDD_URL=http://IP-OF-PRINTER:7125
+# MOONRAKER_API_KEY=YOURMOONRAKERAPIKEY (optional; only sent when set)
 BVG_STATIONS="900140017 900141506"
 IMAGE_FOLDER="/absolute/path/on/raspberry/with/trailing/slash/"
 CALENDAR_URL=url_to_ical
@@ -108,8 +108,8 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
-# (hud, hudschool, soccer, bvg, imageslider, screensaver, schimpfolino,
-# draw, video). Default: draw
+# (hud, hudschool, soccer, bvg, fluidd, imageslider, screensaver,
+# schimpfolino, draw, video). Default: draw
 # START_SERVICE=hudschool
 ```
 
@@ -128,12 +128,14 @@ with another `--module=<name>` argument.
 ### [display](../display) — the one display child
 
 Modules and their frontend routes:
-- `hud` — rotation of everything: BVG, OctoPrint, calendar, soccer bl1/bl2,
+- `hud` — rotation of everything: BVG, Fluidd, calendar, soccer bl1/bl2,
   per-kid lesson plans, weather in the header
 - `hudschool` — lesson plans for the kids; the data lives in
   `display/data/lesson-plans.json` (edit + push + re-switch, no rebuild)
 - `soccer` — league results, bl1 and bl2 alternating
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
+- `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;
+  optional `MOONRAKER_API_KEY`)
 - `imageslider` — images from `IMAGE_FOLDER`, each fading in from black;
   the current high-contrast set lives in `display/data/images/` (local-only,
   shipped by rsync)

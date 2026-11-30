@@ -20,6 +20,7 @@ const SERVICES: Record<string, string> = {
   gui: "DisplayService:hud",
   soccer: "DisplayService:soccer",
   bvg: "DisplayService:bvg",
+  fluidd: "DisplayService:fluidd",
   imageslider: "DisplayService:imageslider",
   video: "VideoService",
   screensaver: "DisplayService:screensaver",

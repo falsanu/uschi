@@ -47,8 +47,8 @@ A deploy pushes the repo to `/opt/uschi2026` — currently 612 files, ~69.5 MB
 
 Never synced, deliberately:
 
-- `.env` — holds live secrets (OctoPrint key, published calendar URL). Push it
-  as an explicit manual `scp` step when the remote needs it. Never bulk-synced.
+- `.env` — holds live secrets (Moonraker API key, published calendar URL). Push
+  it as an explicit manual `scp` step when the remote needs it. Never bulk-synced.
 - `node_modules/`, `dist/`, `tmp/` — buildable state; the Pi builds its own.
 - `.git/`, `.yarn/`, logs, `.DS_Store`, swap files.
 
@@ -88,9 +88,6 @@ survives a reboot: the service is enabled via systemd.
   fetches live data (openligaDB matchday); `POST /message` round-trips
 
 Known, expected observations during smoke (filed findings, not new problems):
-- OctoPrint (192.168.1.198) is unreachable from klaus's current network — Hud's
-  widget logs a giant axios error object; see #17 (OctoPrint offline kills all
-  of Hud)
 - `/message` returns success even for services that cannot receive it (#14)
 - The matrix lib runs its refresh loop with no panels attached; nothing is
   visible, nothing crashes

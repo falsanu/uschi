@@ -10,6 +10,7 @@ import {
   Stack,
   Text,
   Textarea,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
@@ -51,6 +52,15 @@ export function UschiConfigurator() {
   const [penColor, setPenColor] = useState('#FF0000');
   // bumped by the clear-drawing button; the Canvas wipes itself on change
   const [drawingClearSignal, setDrawingClearSignal] = useState(0);
+  const [gifQuery, setGifQuery] = useState('');
+
+  // the last searched gif query as the input's starting point
+  useEffect(() => {
+    client
+      .get('/pixelgifs/query')
+      .then((response) => setGifQuery(response.data?.query ?? ''))
+      .catch((error) => console.error('gif query GET failed:', error));
+  }, []);
 
   const activateService = async (service: string) => {
     console.log(service);
@@ -60,6 +70,16 @@ export function UschiConfigurator() {
       console.log(response);
     } catch (error) {
       console.error(error);
+    }
+  };
+
+  // persisting the query also starts the pixelgifs module: searching means showing
+  const searchGifs = async () => {
+    try {
+      const response = await client.post('/pixelgifs/query', { query: gifQuery });
+      console.log(response);
+    } catch (error) {
+      console.error('gif query POST failed:', error);
     }
   };
 
@@ -104,6 +124,7 @@ export function UschiConfigurator() {
             <Button onClick={() => activateService('newsticker')}>News</Button>
             <Button onClick={() => activateService('tasks')}>Tasks</Button>
             <Button onClick={() => activateService('imageslider')}>Images </Button>
+            <Button onClick={() => activateService('pixelgifs')}>GIFs </Button>
 
             <Button onClick={() => activateService('screensaver')}>Screensaver </Button>
             <Button onClick={() => activateService('video')}>Video</Button>
@@ -158,6 +179,29 @@ export function UschiConfigurator() {
               </Button>
             </Group>
             <DrawComponent clearSignal={drawingClearSignal} penColor={penColor} />
+          </Box>
+
+          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+            <Title order={4}>Pixel GIFs</Title>
+            <Text size="sm" mb={5}>
+              Giphy-Suche: zeigt die Treffer als GIF-Animation auf der Matrix
+            </Text>
+            <Group gap="xs">
+              <TextInput
+                placeholder="z.B. pixel art"
+                value={gifQuery}
+                style={{ flex: 1 }}
+                onChange={(event) => setGifQuery(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && gifQuery.trim()) {
+                    searchGifs();
+                  }
+                }}
+              />
+              <Button disabled={!gifQuery.trim()} onClick={searchGifs}>
+                Suchen
+              </Button>
+            </Group>
           </Box>
 
           <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">

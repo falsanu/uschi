@@ -10,6 +10,7 @@ export function assetPath(relative: string): string {
 }
 
 export * from "./ImageToIcon";
+export * from "./GifToFrames";
 
 /**
  * Draws wrapped text with a font, left-aligned. Pure replacement for the

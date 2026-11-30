@@ -15,6 +15,7 @@ import { TasksModule } from "./modules/tasks";
 import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
+import { PixelGifsModule } from "./modules/pixelgifs";
 import { SchimpfolinoModule } from "./modules/schimpfolino";
 import { DrawModule } from "./modules/draw";
 
@@ -76,6 +77,23 @@ function loadLessonPlans(): LessonPlan[] {
     throw new Error(`No kids in ${file}`);
   }
   return data.kids;
+}
+
+/**
+ * The giphy search term for pixelgifs: the frontend-persisted query (data/
+ * pixelgifs-query.json, written by the webserver) wins, then GIPHY_QUERY,
+ * then the default. Guarded: a missing or broken file just falls through.
+ */
+function pixelGifQuery(): string {
+  try {
+    const query = JSON.parse(fs.readFileSync(runtimeDataFile("pixelgifs-query.json"), "utf8"))?.query;
+    if (typeof query === "string" && query.trim()) {
+      return query.trim();
+    }
+  } catch {
+    // no override file: fall back to the env default
+  }
+  return (process.env.GIPHY_QUERY ?? "pixel art").trim() || "pixel art";
 }
 
 function buildRegistry(): Record<string, () => Module> {
@@ -171,6 +189,16 @@ function buildRegistry(): Record<string, () => Module> {
     new ImageSliderModule(
       process.env.IMAGE_FOLDER ?? dataDir("images"),
       fonts.textFont
+    );
+  // pixel art gifs: local folder playback, optionally filled from giphy
+  // (the folder is deploy-excluded, so the module creates and owns it)
+  registry["pixelgifs"] = () =>
+    new PixelGifsModule(
+      process.env.PIXEL_GIF_FOLDER ?? dataDir("pixelgifs"),
+      fonts.textFont,
+      process.env.GIPHY_API_KEY
+        ? { giphy: { apiKey: process.env.GIPHY_API_KEY, query: pixelGifQuery(), limit: 12 } }
+        : undefined
     );
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);

@@ -10,13 +10,14 @@
   },
   "dependencies": {
     "dayjs": "^1.11.8",
-    "rpi-led-matrix": "^1.15.0",
     "jimp": "^0.22.8",
+    "omggif": "^1.0.10",
+    "rpi-led-matrix": "^1.15.0",
     "tslib": "^2"
   },
   "devDependencies": {
-    "typescript": "^5",
     "@types/node": "^26.6.0",
+    "typescript": "^5",
     "vitest": "^2.1.6"
   }
 }

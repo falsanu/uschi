@@ -1,6 +1,7 @@
 import { Command } from "@oclif/core";
 import { ServiceManager } from "../../ServiceManager/ServiceManager";
 import dotenv from "dotenv";
+import * as fs from "fs";
 import path from "path";
 // Single .env at the repo root; the host loads it and passes the
 // environment to every spawned child.
@@ -25,6 +26,7 @@ const SERVICES: Record<string, string> = {
   newsticker: "DisplayService:newsticker",
   tasks: "DisplayService:tasks",
   imageslider: "DisplayService:imageslider",
+  pixelgifs: "DisplayService:pixelgifs",
   video: "VideoService",
   screensaver: "DisplayService:screensaver",
   schimpfolino: "DisplayService:schimpfolino",
@@ -93,6 +95,45 @@ export default class Webserver extends Command {
       }
       const delivered = this.serviceManager.activeService.send(data);
       res.json({ ...data, delivered });
+    });
+
+    // ---- pixelgifs: the giphy search term (issue #27) ----
+    // The query is persisted next to tasks.json (data/ is deploy-excluded);
+    // the display child reads the same file on start, the env default is
+    // the fallback for both sides.
+    const queryStoreFile = path.resolve(__dirname, "..", "..", "..", "..", "data", "pixelgifs-query.json");
+    // sync file access like the tasks store: the queries are one-liners
+    const readGifQuery = (): string | null => {
+      try {
+        const query = JSON.parse(fs.readFileSync(queryStoreFile, "utf8"))?.query;
+        return typeof query === "string" && query.trim() ? query.trim() : null;
+      } catch {
+        return null;
+      }
+    };
+
+    app.get("/pixelgifs/query", (req: Request, res: Response) => {
+      res.json({ query: readGifQuery() ?? process.env.GIPHY_QUERY ?? "pixel art" });
+    });
+
+    app.post("/pixelgifs/query", async (req: Request, res: Response): Promise<any> => {
+      const query = String(req.body?.query ?? "").trim();
+      if (!query) {
+        return res.status(400).json({ error: "empty query" });
+      }
+      try {
+        fs.mkdirSync(path.dirname(queryStoreFile), { recursive: true });
+        fs.writeFileSync(queryStoreFile, JSON.stringify({ query }, null, 2));
+      } catch (error: any) {
+        return res.status(500).json({ error: `could not persist query: ${error?.message ?? error}` });
+      }
+      // searching means showing: persisting the query starts the module,
+      // the respawned display child picks the fresh query file up
+      const ok = await this.serviceManager.runService("DisplayService", "pixelgifs");
+      if (!ok) {
+        return res.status(500).json({ error: "failed to start service: pixelgifs" });
+      }
+      res.json({ query, started: true });
     });
 
     // ---- tasks: family chores + personal todo lists (JSON file, no DB) ----

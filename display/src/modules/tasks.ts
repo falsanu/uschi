@@ -23,7 +23,7 @@ const PAGE_MS = 15000; // 15 s per family page (grilling #33)
 export const REQUIRED_COLOR = 0xffffff; // Pflichtaufgaben
 export const OPTIONAL_COLOR = 0x00ff00; // freiwillige Aufgaben
 export const BOTTLE_COLOR = 0x00ff00; // grünes Quadrat: Flaschen wegbringen
-export const DISNEY_COLOR = 0x0000ff; // blaues Quadrat: Disney+ bezahlt
+export const DISNEY_COLOR = 0x228be6; // blaues Quadrat: Disney+ bezahlt (Uschi-Blau, Mantine blue.6)
 export const DONE_COLOR = 0x555555; // erledigte Todos: grau statt Durchstreichen
 
 /** The two kids with weekly chores - split screen order: left, right. */
@@ -213,12 +213,12 @@ export class TasksModule implements Module {
     y: number
   ): void {
     const midX = area.x + Math.floor(area.width / 2);
-    const x = side === -1 ? midX - 6 : midX + 2;
+    const x = side === -1 ? midX - 4 : midX + 2;
     const monthly = this.data?.monthly;
     if (monthly?.bottles?.person === kid) {
-      this.drawSquare(renderer, x, y, monthly.bottles.done, BOTTLE_COLOR);
+      this.drawSquare(renderer, x, y, monthly.bottles.done, BOTTLE_COLOR, 3);
     }
-    this.drawSquare(renderer, x, y + 6, (monthly?.disneyPlus?.[kid] ?? false), DISNEY_COLOR);
+    this.drawSquare(renderer, x, y + 4, (monthly?.disneyPlus?.[kid] ?? false), DISNEY_COLOR, 3);
   }
 
   /** One person's todo list: centered "Todos NAME" page title, then the
@@ -273,23 +273,24 @@ export class TasksModule implements Module {
     return y + 1; // small gap between todos
   }
 
-  /** 5x5 checkbox: outline while open, filled when done. */
+  /** Checkbox square (5x5 for todos, 3x3 for the monthly status). */
   private drawSquare(
     renderer: Renderer,
     x: number,
     y: number,
     filled: boolean,
-    color: number
+    color: number,
+    size = 5
   ): void {
     renderer.fgColor(color);
     if (filled) {
-      for (let px = 0; px < 5; px++) {
-        for (let py = 0; py < 5; py++) {
+      for (let px = 0; px < size; px++) {
+        for (let py = 0; py < size; py++) {
           renderer.setPixel(x + px, y + py);
         }
       }
     } else {
-      renderer.drawRect(x, y, 5, 5);
+      renderer.drawRect(x, y, size, size);
     }
   }
 }

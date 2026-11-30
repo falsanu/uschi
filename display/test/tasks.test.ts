@@ -205,18 +205,20 @@ describe("TasksModule", () => {
 
     const midX = area.x + Math.floor(area.width / 2);
     const nameY = area.y + 16 + 1; // contentY, at the kids' names
-    const leftX = midX - 6; // Mathilda's side, 1 px gap to the separator
+    const leftX = midX - 4; // Mathilda's side, 1 px gap to the separator
     const rightX = midX + 2; // Helena's side
+    const disneyY = nameY + 4; // stacked below the bottle square
 
-    // Mathilda: bottle duty assigned and done -> filled green square
-    expect(renderer.pixel(leftX + 2, nameY + 2)).toBe(BOTTLE_COLOR);
-    // Mathilda: Disney+ paid -> filled blue square below
-    expect(renderer.pixel(leftX + 2, nameY + 6 + 2)).toBe(DISNEY_COLOR);
+    // Mathilda: bottle duty assigned and done -> filled green square (3x3)
+    expect(renderer.pixel(leftX, nameY)).toBe(BOTTLE_COLOR);
+    expect(renderer.pixel(leftX + 1, nameY + 1)).toBe(BOTTLE_COLOR);
+    // Mathilda: Disney+ paid -> filled blue square in Uschi blue below
+    expect(renderer.pixel(leftX + 1, disneyY + 1)).toBe(DISNEY_COLOR);
     // Helena: not the bottle person -> no green square
-    expect(renderer.pixel(rightX + 2, nameY + 2)).toBe(0);
+    expect(renderer.pixel(rightX + 1, nameY + 1)).toBe(0);
     // Helena: Disney+ unpaid -> blue outline (corner lit, center dark)
-    expect(renderer.pixel(rightX, nameY + 6)).toBe(DISNEY_COLOR);
-    expect(renderer.pixel(rightX + 2, nameY + 6 + 2)).toBe(0);
+    expect(renderer.pixel(rightX, disneyY)).toBe(DISNEY_COLOR);
+    expect(renderer.pixel(rightX + 1, disneyY + 1)).toBe(0);
   });
 
   it("draws an open green bottle square as outline when the duty is not done", async () => {
@@ -234,9 +236,9 @@ describe("TasksModule", () => {
     const nameY = area.y + 16 + 1;
     // assigned to Helena, not done: outline -> corner green, center dark
     expect(renderer.pixel(rightX, nameY)).toBe(BOTTLE_COLOR);
-    expect(renderer.pixel(rightX + 2, nameY + 2)).toBe(0);
-    // Mathilda's side: no squares person, blue outline only
-    expect(renderer.pixel(midX - 6 + 2, nameY + 2)).toBe(0);
+    expect(renderer.pixel(rightX + 1, nameY + 1)).toBe(0);
+    // Mathilda's side: no bottle square, blue outline only
+    expect(renderer.pixel(midX - 4 + 1, nameY + 1)).toBe(0);
   });
 
   it("keeps the last data when the file becomes unreadable", async () => {

@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { MemoryRenderer } from "@uschi/renderer";
-import { TasksModule, TasksData, DONE_COLOR } from "../src/modules/tasks";
+import { TasksModule, TasksData, DONE_COLOR, BOTTLE_COLOR, DISNEY_COLOR } from "../src/modules/tasks";
 
 const fonts = {
   titleFont: { stringWidth: (t: string) => t.length * 8, height: () => 16 },
@@ -30,7 +30,7 @@ function sampleData(): TasksData {
       Karina: [{ id: 1, text: "Wäsche", done: false }],
     },
     monthly: {
-      bottles: { person: "Jan", done: true },
+      bottles: { person: "Mathilda", done: true },
       disneyPlus: { Mathilda: true, Helena: false },
     },
   };
@@ -197,27 +197,46 @@ describe("TasksModule", () => {
     }
   });
 
-  it("draws the monthly specials: Disney+ squares per kid, bottle duty below", async () => {
+  it("draws the monthly squares at the separator: green bottles, blue Disney+", async () => {
     const file = writeTemp(sampleData());
     const module = await startModule(file);
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
-    const drawn = renderer.textOps.map((op) => op.text);
 
-    // bottle duty line, full width, pinned to the bottom
-    const bottleOp = renderer.textOps.find((op) => op.text === "Flaschen: Jan");
-    expect(bottleOp).toBeDefined();
-    expect(bottleOp?.y).toBe(area.y + area.height - 7);
-    const bottleSquareX = bottleOp!.x - 7;
-    expect(renderer.pixel(bottleSquareX + 2, bottleOp!.y + 2)).not.toBe(0); // done -> filled
+    const midX = area.x + Math.floor(area.width / 2);
+    const nameY = area.y + 16 + 1; // contentY, at the kids' names
+    const leftX = midX - 6; // Mathilda's side, 1 px gap to the separator
+    const rightX = midX + 2; // Helena's side
 
-    // Disney+ per kid column: Mathilda paid (filled), Helena not (outline)
-    const disneyOps = renderer.textOps.filter((op) => op.text === "Disney+");
-    expect(disneyOps.length).toBe(2);
-    const mathildaDisney = disneyOps.find((op) => op.x < area.x + 90)!;
-    const helenaDisney = disneyOps.find((op) => op.x > area.x + 90)!;
-    expect(renderer.pixel(mathildaDisney.x - 7 + 2, mathildaDisney.y + 2)).not.toBe(0); // filled
-    expect(renderer.pixel(helenaDisney.x - 7 + 2, helenaDisney.y + 2)).toBe(0); // outline
+    // Mathilda: bottle duty assigned and done -> filled green square
+    expect(renderer.pixel(leftX + 2, nameY + 2)).toBe(BOTTLE_COLOR);
+    // Mathilda: Disney+ paid -> filled blue square below
+    expect(renderer.pixel(leftX + 2, nameY + 6 + 2)).toBe(DISNEY_COLOR);
+    // Helena: not the bottle person -> no green square
+    expect(renderer.pixel(rightX + 2, nameY + 2)).toBe(0);
+    // Helena: Disney+ unpaid -> blue outline (corner lit, center dark)
+    expect(renderer.pixel(rightX, nameY + 6)).toBe(DISNEY_COLOR);
+    expect(renderer.pixel(rightX + 2, nameY + 6 + 2)).toBe(0);
+  });
+
+  it("draws an open green bottle square as outline when the duty is not done", async () => {
+    const data = sampleData();
+    data.monthly = {
+      bottles: { person: "Helena", done: false },
+      disneyPlus: { Mathilda: false, Helena: false },
+    };
+    const file = writeTemp(data);
+    const module = await startModule(file);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    const midX = area.x + Math.floor(area.width / 2);
+    const rightX = midX + 2;
+    const nameY = area.y + 16 + 1;
+    // assigned to Helena, not done: outline -> corner green, center dark
+    expect(renderer.pixel(rightX, nameY)).toBe(BOTTLE_COLOR);
+    expect(renderer.pixel(rightX + 2, nameY + 2)).toBe(0);
+    // Mathilda's side: no squares person, blue outline only
+    expect(renderer.pixel(midX - 6 + 2, nameY + 2)).toBe(0);
   });
 
   it("keeps the last data when the file becomes unreadable", async () => {

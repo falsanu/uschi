@@ -22,6 +22,8 @@ const PAGE_MS = 15000; // 15 s per family page (grilling #33)
 // exist as constants so they are a one-line change
 export const REQUIRED_COLOR = 0xffffff; // Pflichtaufgaben
 export const OPTIONAL_COLOR = 0x00ff00; // freiwillige Aufgaben
+export const BOTTLE_COLOR = 0x00ff00; // grünes Quadrat: Flaschen wegbringen
+export const DISNEY_COLOR = 0x0000ff; // blaues Quadrat: Disney+ bezahlt
 export const DONE_COLOR = 0x555555; // erledigte Todos: grau statt Durchstreichen
 
 /** The two kids with weekly chores - split screen order: left, right. */
@@ -131,14 +133,14 @@ export class TasksModule implements Module {
     }
   }
 
-  /** Weekly chores: centered title, middle separator, two centered columns,
-   * Disney+ pinned at each column bottom, bottle duty pinned full-width. */
+  /** Weekly chores: centered title, middle separator, two centered columns.
+   * The monthly specials are color squares hugging the separator at name
+   * height: green = bottle duty (on the assigned kid's side), blue = Disney+
+   * per kid; filled means done/paid, outline means still open. */
   private drawChores(renderer: Renderer, area: DrawArea): void {
     const halfWidth = Math.floor((area.width - 4) / 2);
     const midX = area.x + Math.floor(area.width / 2);
     const contentY = area.y + this.fonts.titleFont.height() + 1;
-    // the last 8 px stay free for the full-width bottle duty line
-    const columnsBottom = area.y + area.height - 9;
 
     const title = "Wochenaufgaben";
     renderer.font(this.fonts.titleFont).fgColor(0xffffff);
@@ -151,9 +153,9 @@ export class TasksModule implements Module {
     renderer.drawLine(midX, contentY, midX, area.y + area.height - 1);
 
     CHORE_KIDS.forEach((kid, i) => {
-      this.drawChoreColumn(renderer, area, kid, area.x + i * (halfWidth + 4), halfWidth, contentY, columnsBottom);
+      this.drawChoreColumn(renderer, area, kid, area.x + i * (halfWidth + 4), halfWidth, contentY);
+      this.drawMonthlySquares(renderer, area, kid, i === 0 ? -1 : 1, contentY);
     });
-    this.drawBottleDuty(renderer, area);
   }
 
   private drawChoreColumn(
@@ -162,8 +164,7 @@ export class TasksModule implements Module {
     kid: string,
     x: number,
     width: number,
-    y: number,
-    bottom: number
+    y: number
   ): void {
     renderer.font(this.fonts.titleFont).fgColor(0xffffff);
     renderer.drawText(
@@ -182,8 +183,8 @@ export class TasksModule implements Module {
       for (const entry of section.entries) {
         const lines = wrapText(entry, this.fonts.smallFont, width);
         for (const line of lines) {
-          if (y + this.fonts.smallFont.height() > bottom) {
-            return this.drawDisneyPlus(renderer, kid, x, width, bottom, y);
+          if (y + this.fonts.smallFont.height() > area.y + area.height) {
+            return; // cut, no scrolling
           }
           renderer.font(this.fonts.smallFont).fgColor(section.color);
           renderer.drawText(
@@ -196,43 +197,28 @@ export class TasksModule implements Module {
         y += 1; // small gap between tasks
       }
     }
-    this.drawDisneyPlus(renderer, kid, x, width, bottom, y);
   }
 
-  /** "Disney+ [square]" pinned to the column bottom (paid = filled). */
-  private drawDisneyPlus(
+  /**
+   * The monthly status squares, stacked at name height next to the
+   * separator (1 px gap, left or right side): green = bottle duty -
+   * only on the side of the kid that is assigned; blue = Disney+ per
+   * kid. Filled = done/paid, outline = open.
+   */
+  private drawMonthlySquares(
     renderer: Renderer,
+    area: DrawArea,
     kid: string,
-    x: number,
-    width: number,
-    bottom: number,
+    side: -1 | 1,
     y: number
   ): void {
-    if (y + this.fonts.smallFont.height() > bottom) {
-      return; // no space left even for the Disney+ line
+    const midX = area.x + Math.floor(area.width / 2);
+    const x = side === -1 ? midX - 6 : midX + 2;
+    const monthly = this.data?.monthly;
+    if (monthly?.bottles?.person === kid) {
+      this.drawSquare(renderer, x, y, monthly.bottles.done, BOTTLE_COLOR);
     }
-    const paid = this.data?.monthly?.disneyPlus?.[kid] ?? false;
-    const text = "Disney+";
-    const groupWidth = 5 + 2 + this.fonts.smallFont.stringWidth(text);
-    const gx = x + Math.max(0, Math.floor((width - groupWidth) / 2));
-    this.drawSquare(renderer, gx, y, paid, 0xffffff);
-    renderer.font(this.fonts.smallFont).fgColor(0xffffff);
-    renderer.drawText(text, gx + 7, y);
-  }
-
-  /** Full-width "Flaschen: NAME [square]" in the bottom strip. */
-  private drawBottleDuty(renderer: Renderer, area: DrawArea): void {
-    const bottles = this.data?.monthly?.bottles;
-    if (!bottles?.person) {
-      return; // nobody assigned yet
-    }
-    const y = area.y + area.height - 7;
-    const text = `Flaschen: ${bottles.person}`;
-    const groupWidth = 5 + 2 + this.fonts.smallFont.stringWidth(text);
-    const gx = area.x + Math.max(0, Math.floor((area.width - groupWidth) / 2));
-    this.drawSquare(renderer, gx, y, bottles.done, 0xffffff);
-    renderer.font(this.fonts.smallFont).fgColor(0xffffff);
-    renderer.drawText(text, gx + 7, y);
+    this.drawSquare(renderer, x, y + 6, (monthly?.disneyPlus?.[kid] ?? false), DISNEY_COLOR);
   }
 
   /** One person's todo list: centered "Todos NAME" page title, then the

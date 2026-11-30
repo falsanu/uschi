@@ -10,6 +10,7 @@ import { SoccerModule } from "./modules/soccer";
 import { BvgModule } from "./modules/bvg";
 import { FluiddModule } from "./modules/fluidd";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker";
+import { FooterTickerWidget } from "./modules/footer";
 import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
@@ -35,6 +36,17 @@ export interface InteractiveModule extends Module {
 const HEADER_HEIGHT = 24;
 const FOOTER_HEIGHT = 10;
 const PADDING = 3;
+
+/**
+ * Modules that never get a footer ticker: draw owns the full panel and
+ * newsticker already shows the same headlines in its content area.
+ */
+const FOOTER_EXCLUDED = new Set(["draw", "newsticker"]);
+
+/** The footer feed for a module: NEWS_FOOTER_<MODULE>=<rss-url>. */
+function footerFeedFor(moduleName: string): string | undefined {
+  return process.env[`NEWS_FOOTER_${moduleName.toUpperCase()}`];
+}
 
 /** Per-module frame interval; the screensaver keeps its original 20ms loop. */
 const FRAME_MS: Record<string, number> = {
@@ -179,7 +191,13 @@ async function main(): Promise<void> {
   }
 
   const renderer = new RealRenderer();
-  const clock = new RealClock(renderer, FRAME_MS[moduleName] ?? 1000);
+  // a footer ticker needs smooth frames: it lifts the module's rate
+  const footerFeed = FOOTER_EXCLUDED.has(moduleName) ? undefined : footerFeedFor(moduleName);
+  const footer = footerFeed ? new FooterTickerWidget(loadFont("4x6.bdf")) : null;
+  const clock = new RealClock(
+    renderer,
+    footer ? Math.min(FRAME_MS[moduleName] ?? 1000, footer.preferredFrameMs()) : FRAME_MS[moduleName] ?? 1000
+  );
   const weather = new WeatherWidget();
   const header = new DisplayHeader(
     {
@@ -191,6 +209,9 @@ async function main(): Promise<void> {
   const module = factory();
   await module.start();
   await weather.start();
+  if (footer) {
+    await footer.start(footerFeed as string);
+  }
 
   // when the parent spawned us with an IPC channel, forward its messages
   // to the module (only interactive modules implement onMessage)
@@ -219,12 +240,26 @@ async function main(): Promise<void> {
       width: renderer.width() - 2 * PADDING,
       height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - 2 * PADDING,
     });
-    // modules can ask for a different frame rate while running (e.g. fades);
-    // takes effect on the next frame
-    const animated = module as { preferredFrameMs?: () => number };
-    if (typeof animated.preferredFrameMs === "function") {
-      clock.frameMs = animated.preferredFrameMs();
+    // the footer ticker sits in the reserved 10 px strip below the module
+    if (footer) {
+      footer.draw(
+        renderer,
+        PADDING,
+        renderer.height() - FOOTER_HEIGHT + 2,
+        renderer.width() - 2 * PADDING
+      );
     }
+    // modules can ask for a different frame rate while running (e.g. fades);
+    // takes effect on the next frame, the footer ticker sets a floor
+    const animated = module as { preferredFrameMs?: () => number };
+    let frameMs = FRAME_MS[moduleName] ?? 1000;
+    if (typeof animated.preferredFrameMs === "function") {
+      frameMs = animated.preferredFrameMs();
+    }
+    if (footer) {
+      frameMs = Math.min(frameMs, footer.preferredFrameMs());
+    }
+    clock.frameMs = frameMs;
   });
 
   console.log(`[display] running module: ${module.name}`);

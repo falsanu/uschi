@@ -105,6 +105,9 @@ BVG_STATIONS="900140017 900141506"
 IMAGE_FOLDER="/absolute/path/on/raspberry/with/trailing/slash/"
 CALENDAR_URL=url_to_ical
 VIDEO_FILE="/absolute/path/to/video.mp4"
+# Footer ticker, one per module (NEWS_FOOTER_<MODULE>=<feed-url>):
+# NEWS_FOOTER_HUD=https://www.tagesschau.de/xml/rss2/
+# NEWS_FOOTER_SOCCER=https://newsfeed.kicker.de/news/bundesliga
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
@@ -138,6 +141,11 @@ Modules and their frontend routes:
   optional `MOONRAKER_API_KEY`)
 - `newsticker` — RSS headlines as a scrolling ticker (always registered;
   defaults to the tagesschau feed, override with `NEWS_RSS_URL`)
+- footer ticker — a 10 px news strip below the module content, enabled per
+  module with `NEWS_FOOTER_<MODULE>=<feed-url>` (module names: hud, school,
+  soccer, bvg, fluidd, ...; never during `draw` and `newsticker`); the top 3
+  headlines scroll as an endless band, the ticker lifts the module's frame
+  rate to 100 ms for smooth scrolling
 - `imageslider` — images from `IMAGE_FOLDER`, each fading in from black;
   the current high-contrast set lives in `display/data/images/` (local-only,
   shipped by rsync)

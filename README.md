@@ -27,6 +27,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
 | 3D print status (Snapmaker U1 via Fluidd/Moonraker) | `fluidd`, in `hud` | `FLUIDD_URL`, optional `MOONRAKER_API_KEY` |
 | News headlines (RSS, centered flow text with crossfade) | `newsticker` | optional `NEWS_RSS_URL` (defaults to tagesschau) |
+| News footer ticker (top 3 headlines, scrolling strip below the module) | per module, e.g. `hud`, `school`, `soccer` | optional `NEWS_FOOTER_<MODULE>` per module |
 | Soccer results bl1/bl2 (openligaDB) | `soccer`, in `hud` | – |
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |
 | Video | `video` | `VIDEO_FILE` |

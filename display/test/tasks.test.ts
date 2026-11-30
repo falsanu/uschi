@@ -204,7 +204,7 @@ describe("TasksModule", () => {
     module.draw(renderer, area as any);
 
     const midX = area.x + Math.floor(area.width / 2);
-    const nameY = area.y + 16 + 1; // contentY, at the kids' names
+    const nameY = area.y + 16 + 1 + 5; // 5 px below the kids' names
     const leftX = midX - 4; // Mathilda's side, 1 px gap to the separator
     const rightX = midX + 2; // Helena's side
     const disneyY = nameY + 4; // stacked below the bottle square
@@ -233,7 +233,7 @@ describe("TasksModule", () => {
     module.draw(renderer, area as any);
     const midX = area.x + Math.floor(area.width / 2);
     const rightX = midX + 2;
-    const nameY = area.y + 16 + 1;
+    const nameY = area.y + 16 + 1 + 5; // 5 px below the kids' names
     // assigned to Helena, not done: outline -> corner green, center dark
     expect(renderer.pixel(rightX, nameY)).toBe(BOTTLE_COLOR);
     expect(renderer.pixel(rightX + 1, nameY + 1)).toBe(0);

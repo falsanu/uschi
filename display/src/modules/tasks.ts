@@ -154,7 +154,8 @@ export class TasksModule implements Module {
 
     CHORE_KIDS.forEach((kid, i) => {
       this.drawChoreColumn(renderer, area, kid, area.x + i * (halfWidth + 4), halfWidth, contentY);
-      this.drawMonthlySquares(renderer, area, kid, i === 0 ? -1 : 1, contentY);
+      // the status squares sit 5 px below the names
+      this.drawMonthlySquares(renderer, area, kid, i === 0 ? -1 : 1, contentY + 5);
     });
   }
 

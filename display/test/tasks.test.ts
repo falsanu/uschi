@@ -1,0 +1,205 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { MemoryRenderer } from "@uschi/renderer";
+import { TasksModule, TasksData, DONE_COLOR } from "../src/modules/tasks";
+
+const fonts = {
+  titleFont: { stringWidth: (t: string) => t.length * 8, height: () => 16 },
+  textFont: { stringWidth: (t: string) => t.length * 5, height: () => 8 },
+  smallFont: { stringWidth: (t: string) => t.length * 4, height: () => 6 },
+};
+const area = { x: 3, y: 27, width: 186, height: 82 };
+
+function sampleData(): TasksData {
+  return {
+    persons: ["Helena", "Mathilda", "Karina", "Jan"],
+    chores: {
+      Mathilda: {
+        required: ["Schreibtisch aufräumen", "TV-Bank Staubwischen"],
+        optional: ["Klavier abwischen", "Müllen rausbringen"],
+      },
+      Helena: { required: ["Bett machen"], optional: ["Blumen gießen"] },
+    },
+    todos: {
+      Mathilda: [
+        { id: 1, text: "Mathe Hausaufgaben", done: false },
+        { id: 2, text: "Zimmer aufräumen", done: true },
+      ],
+      Karina: [{ id: 1, text: "Wäsche", done: false }],
+    },
+  };
+}
+
+function writeTemp(data: TasksData | string): string {
+  const file = path.join(os.tmpdir(), `uschi-tasks-${Math.random().toString(36).slice(2)}.json`);
+  fs.writeFileSync(file, typeof data === "string" ? data : JSON.stringify(data));
+  return file;
+}
+
+const started: TasksModule[] = [];
+async function startModule(file: string, choresOnly = false): Promise<TasksModule> {
+  const module = new TasksModule("tasks", file, fonts, { choresOnly });
+  await module.start();
+  started.push(module);
+  return module;
+}
+
+afterEach(() => {
+  started.length = 0;
+  for (const file of fs.readdirSync(os.tmpdir())) {
+    if (file.startsWith("uschi-tasks-")) {
+      fs.rmSync(path.join(os.tmpdir(), file), { force: true });
+    }
+  }
+});
+
+describe("TasksModule", () => {
+  it("draws the chores split screen: both kids, required and optional texts", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    const drawn = renderer.textOps.map((op) => op.text);
+    expect(drawn).toContain("Mathilda");
+    expect(drawn).toContain("Helena");
+    expect(drawn).toContain("Schreibtisch aufräumen");
+    expect(drawn).toContain("Klavier abwischen");
+    expect(drawn).toContain("Blumen gießen");
+  });
+
+  it("splits the kids left and right", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    const mathilda = renderer.textOps.find((op) => op.text === "Mathilda");
+    const helena = renderer.textOps.find((op) => op.text === "Helena");
+    expect(mathilda?.x).toBe(area.x);
+    expect(helena?.x).toBeGreaterThan(area.x + 80);
+  });
+
+  it("rotates to the personal todo pages after 15 seconds per page", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(0);
+      const chores = new MemoryRenderer();
+      module.draw(chores, area as any);
+      expect(chores.textOps.map((op) => op.text)).toContain("Schreibtisch aufräumen");
+
+      // page 2: Mathilda's todos (persons in roster order, Karina after her)
+      vi.setSystemTime(15000);
+      const todos = new MemoryRenderer();
+      module.draw(todos, area as any);
+      const drawn = todos.textOps.map((op) => op.text);
+      expect(drawn).toContain("Mathilda");
+      expect(drawn).toContain("Mathe Hausaufgaben");
+
+      // Karina's page
+      vi.setSystemTime(30000);
+      const karina = new MemoryRenderer();
+      module.draw(karina, area as any);
+      expect(karina.textOps.map((op) => op.text)).toContain("Wäsche");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("draws done todos in gray after the open ones", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(0);
+      module.draw(new MemoryRenderer(), area as any); // starts the rotation clock
+      vi.setSystemTime(15000); // Mathilda's page: one open, one done
+      const renderer = new MemoryRenderer();
+      module.draw(renderer, area as any);
+      const drawn = renderer.textOps.map((op) => op.text);
+      expect(drawn.indexOf("Mathe Hausaufgaben")).toBeLessThan(
+        drawn.indexOf("Zimmer aufräumen")
+      );
+      // the last drawn line is the gray done todo
+      expect(renderer.readFgColor()).toBe(DONE_COLOR);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cuts todos that do not fit instead of scrolling", async () => {
+    const data = sampleData();
+    data.todos.Mathilda = Array.from({ length: 30 }, (_, i) => ({
+      id: i + 1,
+      text: `Todo Nummer ${i + 1}`,
+      done: false,
+    }));
+    const file = writeTemp(data);
+    const module = await startModule(file);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(15000);
+      const renderer = new MemoryRenderer();
+      module.draw(renderer, area as any);
+      const todoLines = renderer.textOps.filter((op) => op.y > area.y + 18).length;
+      expect(todoLines).toBeLessThan(30); // not everything fits, and that is fine
+      expect(renderer.textOps.every((op) => op.y + 8 <= area.y + area.height)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the last data when the file becomes unreadable", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    expect(renderer.textOps.map((op) => op.text)).toContain("Schreibtisch aufräumen");
+
+    fs.writeFileSync(file, "{corrupt json");
+    const after = new MemoryRenderer();
+    module.draw(after, area as any);
+    expect(after.textOps.map((op) => op.text)).toContain("Schreibtisch aufräumen");
+  });
+
+  it("draws nothing while no data was ever loaded", async () => {
+    const file = path.join(os.tmpdir(), "uschi-tasks-never.json");
+    const module = await startModule(file);
+    const renderer = new MemoryRenderer();
+    expect(() => module.draw(renderer, area as any)).not.toThrow();
+    expect(renderer.textOps).toEqual([]);
+  });
+
+  it("choresOnly never rotates to the todo pages", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file, true);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(15000);
+      const renderer = new MemoryRenderer();
+      module.draw(renderer, area as any);
+      const drawn = renderer.textOps.map((op) => op.text);
+      expect(drawn).toContain("Schreibtisch aufräumen"); // still the chores screen
+      expect(drawn).not.toContain("Mathe Hausaufgaben");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("picks up file changes on the next draw", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    expect(renderer.textOps.map((op) => op.text)).not.toContain("Spielzeug sortieren");
+
+    const data = sampleData();
+    data.chores.Mathilda.required.push("Spielzeug sortieren");
+    fs.writeFileSync(file, JSON.stringify(data));
+    const after = new MemoryRenderer();
+    module.draw(after, area as any);
+    expect(after.textOps.map((op) => op.text)).toContain("Spielzeug sortieren");
+  });
+});

@@ -8,6 +8,7 @@ dotenv.config({ path: path.resolve(process.cwd(), "..", ".env") });
 
 import express, { Express, Request, Response } from "express";
 import cors from "cors";
+import { TasksStore, CHORE_KIDS } from "./tasks-store";
 
 const { Server } = require("socket.io");
 
@@ -22,6 +23,7 @@ const SERVICES: Record<string, string> = {
   bvg: "DisplayService:bvg",
   fluidd: "DisplayService:fluidd",
   newsticker: "DisplayService:newsticker",
+  tasks: "DisplayService:tasks",
   imageslider: "DisplayService:imageslider",
   video: "VideoService",
   screensaver: "DisplayService:screensaver",
@@ -91,6 +93,57 @@ export default class Webserver extends Command {
       }
       const delivered = this.serviceManager.activeService.send(data);
       res.json({ ...data, delivered });
+    });
+
+    // ---- tasks: family chores + personal todo lists (JSON file, no DB) ----
+    // data/ is deploy-excluded: the file is mutated at runtime on the Pi.
+    // __dirname at runtime: Uschi/dist/commands/webserver -> up 4 = repo root
+    const tasksStore = new TasksStore(
+      path.resolve(__dirname, "..", "..", "..", "..", "data", "tasks.json")
+    );
+
+    app.get("/api/tasks", (req: Request, res: Response) => {
+      res.json({ ...tasksStore.read(), kids: CHORE_KIDS });
+    });
+
+    app.put("/api/tasks/chores", (req: Request, res: Response): any => {
+      try {
+        res.json(tasksStore.saveChores(req.body ?? {}));
+      } catch (error: any) {
+        return res.status(400).json({ error: error?.message ?? "invalid chores" });
+      }
+    });
+
+    app.post("/api/tasks/chores/newweek", (req: Request, res: Response) => {
+      res.json(tasksStore.clearChores());
+    });
+
+    app.post("/api/todos/:person", (req: Request, res: Response): any => {
+      const person = Array.isArray(req.params.person) ? req.params.person[0] : req.params.person;
+      const roster = tasksStore.read().persons;
+      if (!roster.includes(person)) {
+        return res.status(404).json({ error: `unknown person: ${person}` });
+      }
+      try {
+        res.json(tasksStore.addTodo(person, String(req.body?.text ?? "")));
+      } catch (error: any) {
+        return res.status(400).json({ error: error?.message ?? "invalid todo" });
+      }
+    });
+
+    app.patch("/api/todos/:person/:id", (req: Request, res: Response): any => {
+      const person = Array.isArray(req.params.person) ? req.params.person[0] : req.params.person;
+      const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      try {
+        res.json(tasksStore.toggleTodo(person, Number(rawId)));
+      } catch (error: any) {
+        return res.status(404).json({ error: error?.message ?? "todo not found" });
+      }
+    });
+
+    app.post("/api/todos/:person/cleanup", (req: Request, res: Response): any => {
+      const person = Array.isArray(req.params.person) ? req.params.person[0] : req.params.person;
+      res.json(tasksStore.cleanupTodos(person));
     });
 
     const server = app.listen(port, () => {

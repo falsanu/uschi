@@ -200,3 +200,6 @@ tmp/
 
 # ImageSlider wallpapers: local-only data, deployed via rsync
 display/data/images/
+
+# Runtime-mutated data on the Pi (tasks/todos via the web API)
+data/

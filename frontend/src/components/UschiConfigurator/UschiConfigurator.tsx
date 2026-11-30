@@ -2,6 +2,7 @@ import { Button, Group, useMantineColorScheme, Textarea, Title, Card, Container,
 import axios, { AxiosResponse, AxiosRequestConfig, RawAxiosRequestHeaders } from 'axios';
 import { useEffect, useState } from 'react';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
+import { TasksPanel } from '../TasksPanel/TasksPanel';
 
 export function UschiConfigurator() {
     const [value, setValue] = useState('');
@@ -36,6 +37,7 @@ export function UschiConfigurator() {
                             <Button onClick={() => activateService('bvg')}>BVG</Button>
                             <Button onClick={() => activateService('fluidd')}>Fluidd</Button>
                             <Button onClick={() => activateService('newsticker')}>News</Button>
+                            <Button onClick={() => activateService('tasks')}>Tasks</Button>
                             <Button onClick={() => activateService('imageslider')}>Images </Button>
 
                             <Button onClick={() => activateService('screensaver')}>Screensaver </Button>
@@ -68,7 +70,11 @@ export function UschiConfigurator() {
                             onClick={(e)=>setValue("")}>clear</Button>
                         <DrawComponent />
                     </Box>
-                    
+
+                    <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+                        <TasksPanel />
+                    </Box>
+
                 </Box>
                 
 

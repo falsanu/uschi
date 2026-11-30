@@ -11,6 +11,7 @@ import { BvgModule } from "./modules/bvg";
 import { FluiddModule } from "./modules/fluidd";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker";
 import { FooterTickerWidget } from "./modules/footer";
+import { TasksModule } from "./modules/tasks";
 import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
@@ -59,6 +60,15 @@ function dataDir(...parts: string[]): string {
   return path.resolve(__dirname, "..", "data", ...parts);
 }
 
+/**
+ * The deploy-excluded data root at the repo/install root: files that
+ * are mutated at runtime (tasks/todos via the webserver API). From
+ * display/dist and display/src alike this resolves to <root>/data.
+ */
+function runtimeDataFile(name: string): string {
+  return path.resolve(__dirname, "..", "..", "data", name);
+}
+
 function loadLessonPlans(): LessonPlan[] {
   const file = path.resolve(__dirname, "..", "data", "lesson-plans.json");
   const data = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -92,7 +102,13 @@ function buildRegistry(): Record<string, () => Module> {
     // the school display: lesson plans, alternating with the calendar
     // when CALENDAR_URL is configured (same rotation pattern as soccer)
     school: () => {
-      const children: Module[] = [new SchoolModule(kids, fonts)];
+      const children: Module[] = [
+        new SchoolModule(kids, fonts),
+        // the weekly chores screen rides along in the school rotation
+        new TasksModule("schoolchores", runtimeDataFile("tasks.json"), fonts, {
+          choresOnly: true,
+        }),
+      ];
       if (process.env.CALENDAR_URL) {
         children.push(new CalendarModule(process.env.CALENDAR_URL as string, fonts.textFont));
       }
@@ -135,6 +151,8 @@ function buildRegistry(): Record<string, () => Module> {
       fonts.textFont,
       fonts.smallFont
     );
+  // family tasks: weekly chores + personal todo lists (JSON from the API)
+  registry["tasks"] = () => new TasksModule("tasks", runtimeDataFile("tasks.json"), fonts);
 
   // the three original standalone children, now display modules
   registry["screensaver"] = () => new ScreensaverModule();

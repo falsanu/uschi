@@ -26,8 +26,10 @@ SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p ${REMOTE_PO
 # frontend/dist is explicitly re-included BEFORE the dist exclude: it is a
 # build product of the local machine and ships with every sync, so the
 # webserver can serve it from inside the deploy tree.
-# .env is deliberately NOT bulk-synced: it holds live secrets (OctoPrint key,
-# published calendar URL) and must be pushed as a deliberate manual step.
+# .env is deliberately NOT bulk-synced: it holds live secrets (Moonraker API
+# key, published calendar URL) and must be pushed as a deliberate manual step.
+# data/ is runtime-mutated state on the Pi (tasks/todos via the web API):
+# a sync must never overwrite or delete it.
 RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
 --include=frontend/dist/ \
 --include=frontend/dist/*** \
@@ -35,6 +37,7 @@ RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
 --exclude=node_modules/ \
 --exclude=dist/ \
 --exclude=tmp/ \
+--exclude=data/ \
 --exclude=.env \
 --exclude=*.log \
 --exclude=.DS_Store \

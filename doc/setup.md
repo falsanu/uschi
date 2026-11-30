@@ -141,6 +141,13 @@ Modules and their frontend routes:
   optional `MOONRAKER_API_KEY`)
 - `newsticker` — RSS headlines as a scrolling ticker (always registered;
   defaults to the tagesschau feed, override with `NEWS_RSS_URL`)
+- `tasks` — family tasks: the weekly chores split screen (Mathilda left,
+  Helena right, 2 required in white + 2 optional in green each) rotating
+  with one todo page per person (open on top, done in gray). Data lives in
+  `data/tasks.json` (deploy-excluded, seeded with the person roster on the
+  Pi), edited via the web frontend and served through the `/api/tasks`
+  REST endpoints. The chores screen also rides along in the `hudschool`
+  rotation.
 - footer ticker — a 10 px news strip below the module content, enabled per
   module with `NEWS_FOOTER_<MODULE>=<feed-url>` (module names: hud, school,
   soccer, bvg, fluidd, ...; never during `draw` and `newsticker`); the top 3

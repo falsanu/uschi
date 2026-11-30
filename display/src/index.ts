@@ -57,6 +57,16 @@ const FRAME_MS: Record<string, number> = {
   newsticker: 100, // smooth ticker scrolling
 };
 
+/**
+ * Per-module content-area padding: how much vertical space the module
+ * keeps between its content and the header/footer lines. The default is
+ * PADDING on both sides; pixelgifs reaches the lines exactly (its gifs
+ * grow 2 px up and 3 px down compared to the standard box).
+ */
+const CONTENT_PADDING: Record<string, { top: number; bottom: number }> = {
+  pixelgifs: { top: 1, bottom: 0 },
+};
+
 function dataDir(...parts: string[]): string {
   return path.resolve(__dirname, "..", "data", ...parts);
 }
@@ -296,11 +306,12 @@ async function main(): Promise<void> {
     // the bench PSU (deploy/README.md, power finding)
     renderer.clear().brightness(20);
     header.draw(renderer, frame);
+    const padding = CONTENT_PADDING[moduleName] ?? { top: PADDING, bottom: PADDING };
     module.draw(renderer, {
       x: PADDING,
-      y: HEADER_HEIGHT + PADDING,
+      y: HEADER_HEIGHT + padding.top,
       width: renderer.width() - 2 * PADDING,
-      height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - 2 * PADDING,
+      height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - padding.top - padding.bottom,
     });
     // the footer ticker sits in the reserved 10 px strip below the module
     if (footer) {

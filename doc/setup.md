@@ -108,8 +108,8 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
-# (hud, hudschool, soccer, bvg, fluidd, imageslider, screensaver,
-# schimpfolino, draw, video). Default: draw
+# (hud, hudschool, soccer, bvg, fluidd, newsticker, imageslider,
+# screensaver, schimpfolino, draw, video). Default: draw
 # START_SERVICE=hudschool
 ```
 
@@ -136,6 +136,8 @@ Modules and their frontend routes:
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
 - `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;
   optional `MOONRAKER_API_KEY`)
+- `newsticker` — RSS headlines as a scrolling ticker (always registered;
+  defaults to the tagesschau feed, override with `NEWS_RSS_URL`)
 - `imageslider` — images from `IMAGE_FOLDER`, each fading in from black;
   the current high-contrast set lives in `display/data/images/` (local-only,
   shipped by rsync)

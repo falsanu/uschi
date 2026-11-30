@@ -9,6 +9,7 @@ import { CalendarModule } from "./modules/calendar";
 import { SoccerModule } from "./modules/soccer";
 import { BvgModule } from "./modules/bvg";
 import { FluiddModule } from "./modules/fluidd";
+import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker";
 import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
@@ -39,6 +40,7 @@ const PADDING = 3;
 const FRAME_MS: Record<string, number> = {
   screensaver: 20,
   draw: 100, // responsive drawing without flooding the panel
+  newsticker: 100, // smooth ticker scrolling
 };
 
 function dataDir(...parts: string[]): string {
@@ -111,6 +113,13 @@ function buildRegistry(): Record<string, () => Module> {
         fonts.textFont
       );
   }
+  // always registered: the default feed needs no configuration
+  registry["newsticker"] = () =>
+    new NewstickerModule(
+      process.env.NEWS_RSS_URL ?? DEFAULT_NEWS_RSS_URL,
+      fonts.textFont,
+      fonts.smallFont
+    );
 
   // the three original standalone children, now display modules
   registry["screensaver"] = () => new ScreensaverModule();

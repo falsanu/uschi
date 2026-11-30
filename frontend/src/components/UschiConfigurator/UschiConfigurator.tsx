@@ -35,6 +35,7 @@ export function UschiConfigurator() {
                             <Button onClick={() => activateService('soccer')}>Soccer</Button>
                             <Button onClick={() => activateService('bvg')}>BVG</Button>
                             <Button onClick={() => activateService('fluidd')}>Fluidd</Button>
+                            <Button onClick={() => activateService('newsticker')}>News</Button>
                             <Button onClick={() => activateService('imageslider')}>Images </Button>
 
                             <Button onClick={() => activateService('screensaver')}>Screensaver </Button>

@@ -103,6 +103,10 @@ FLUIDD_URL=http://IP-OF-PRINTER:7125
 # MOONRAKER_API_KEY=YOURMOONRAKERAPIKEY (optional; only sent when set)
 BVG_STATIONS="900140017 900141506"
 IMAGE_FOLDER="/absolute/path/on/raspberry/with/trailing/slash/"
+PIXEL_GIF_FOLDER="/absolute/path/on/raspberry/with/trailing/slash/"
+# Giphy fill for pixelgifs (optional; without a key it plays the local folder):
+# GIPHY_API_KEY=yourgiphyapikey
+# GIPHY_QUERY=pixel art
 CALENDAR_URL=url_to_ical
 VIDEO_FILE="/absolute/path/to/video.mp4"
 # Footer ticker, one per module (NEWS_FOOTER_<MODULE>=<feed-url>):
@@ -111,7 +115,7 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
-# (hud, hudschool, soccer, bvg, fluidd, newsticker, imageslider,
+# (hud, hudschool, soccer, bvg, fluidd, newsticker, imageslider, pixelgifs,
 # screensaver, schimpfolino, draw, video). Default: draw
 # START_SERVICE=hudschool
 ```
@@ -134,7 +138,9 @@ Modules and their frontend routes:
 - `hud` — rotation of everything: BVG, Fluidd, calendar, soccer bl1/bl2,
   per-kid lesson plans, weather in the header
 - `hudschool` — lesson plans for the kids; the data lives in
-  `display/data/lesson-plans.json` (edit + push + re-switch, no rebuild)
+  `display/data/lesson-plans.json` (edit + push + re-switch, no rebuild).
+  The rotation also hosts the weekly chores screen and one animated gif
+  slot (`pixelgifs`) per pass.
 - `soccer` — league results, bl1 and bl2 alternating
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
 - `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;
@@ -156,6 +162,15 @@ Modules and their frontend routes:
 - `imageslider` — images from `IMAGE_FOLDER`, each fading in from black;
   the current high-contrast set lives in `display/data/images/` (local-only,
   shipped by rsync)
+- `pixelgifs` — animated GIFs from `PIXEL_GIF_FOLDER` (default
+  `display/data/pixelgifs/`, deploy-excluded: the module creates and owns
+  it on the Pi), 10 s per gif, the animation looping at the frame rate the
+  gif itself declares. With `GIPHY_API_KEY` the module fills the folder on
+  start: one search for `GIPHY_QUERY` (default `pixel art`, rating g, ~12
+  hits), downloads as `giphy-<query>-<id>.gif`, dedupe per gif id; a query
+  change removes the old query's downloads, hand-picked GIFs stay. The
+  frontend search field persists its query to `data/pixelgifs-query.json`
+  and starts the module. See ADR-0003 for the download-to-cache decision.
 - `screensaver` — drifting bubbles; the one module with a fast (20 ms) frame
   loop, like the original standalone ScreenSaver
 - `schimpfolino` — the swear generator; dictionary in

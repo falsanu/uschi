@@ -167,13 +167,15 @@ export class TasksModule implements Module {
     width: number,
     y: number
   ): void {
-    renderer.font(this.fonts.titleFont).fgColor(0xffffff);
+    // kid names in the smaller text font - the 8x16 title font made
+    // them visually clash with the "Wochenaufgaben" heading
+    renderer.font(this.fonts.textFont).fgColor(0xffffff);
     renderer.drawText(
       kid,
-      x + Math.max(0, Math.floor((width - this.fonts.titleFont.stringWidth(kid)) / 2)),
+      x + Math.max(0, Math.floor((width - this.fonts.textFont.stringWidth(kid)) / 2)),
       y
     );
-    y += this.fonts.titleFont.height() + 1;
+    y += this.fonts.textFont.height() + 2;
 
     const set = this.data?.chores?.[kid];
     const sections: Array<{ color: number; entries: string[] }> = [

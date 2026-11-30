@@ -83,10 +83,10 @@ describe("TasksModule", () => {
     const mathilda = renderer.textOps.find((op) => op.text === "Mathilda");
     const helena = renderer.textOps.find((op) => op.text === "Helena");
     expect(mathilda?.x).toBe(
-      area.x + Math.floor((halfWidth - fonts.titleFont.stringWidth("Mathilda")) / 2)
+      area.x + Math.floor((halfWidth - fonts.textFont.stringWidth("Mathilda")) / 2)
     );
     expect(helena?.x).toBe(
-      area.x + halfWidth + 4 + Math.floor((halfWidth - fonts.titleFont.stringWidth("Helena")) / 2)
+      area.x + halfWidth + 4 + Math.floor((halfWidth - fonts.textFont.stringWidth("Helena")) / 2)
     );
     // vertical separator between the halves, below the title
     const midX = area.x + Math.floor(area.width / 2);

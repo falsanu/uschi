@@ -135,6 +135,18 @@ describe("DrawModule", () => {
     expect(renderer.textOps[0].x).toBe(192 - 10 - 36); // still right aligned
   });
 
+  it("draws each point in its pen color; missing or invalid colors keep the last", () => {
+    const module = new DrawModule(fonts);
+    module.onMessage({ type: "draw", data: { x: 10, y: 10 }, color: "#00ff00" });
+    module.onMessage({ type: "draw", data: { x: 30, y: 40 } }); // no color
+    module.onMessage({ type: "draw", data: { x: 50, y: 60 }, color: "bogus" }); // invalid color
+    const renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, { x: 3, y: 27, width: 186, height: 82 });
+    expect(renderer.pixel(11, 10)).toBe(0x00ff00);
+    expect(renderer.pixel(31, 40)).toBe(0x00ff00);
+    expect(renderer.pixel(51, 60)).toBe(0x00ff00);
+  });
+
   it("clear targets: drawing-clear keeps text, text-clear keeps points, bare clear wipes all", () => {
     const module = new DrawModule(fonts);
     const drawArea = { x: 3, y: 27, width: 186, height: 82 };

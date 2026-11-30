@@ -33,8 +33,8 @@ export type DrawMessage = {
   color?: string;
 };
 
-/** A validated draw point in absolute matrix coordinates. */
-type Point = { x: number; y: number };
+/** A validated draw point in absolute matrix coordinates, in its pen color. */
+type Point = { x: number; y: number; color: number };
 
 /** "#rrggbb" (or "rrggbb") -> 0xRRGGBB; anything else -> null. */
 function parseColor(value: unknown): number | null {
@@ -57,6 +57,7 @@ export class DrawModule implements Module {
   private textFontKey: DrawFontKey = "5x8";
   private textAlign: DrawAlign = "left";
   private textColor = 0xffffff;
+  private penColor = 0xff0000; // last used pen color, red like the LED look
 
   constructor(fonts: DrawFonts) {
     this.fonts = fonts;
@@ -103,7 +104,11 @@ export class DrawModule implements Module {
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       return;
     }
-    const point = { x: Math.round(x), y: Math.round(y) };
+    const color = parseColor(msg.color);
+    if (color !== null) {
+      this.penColor = color;
+    }
+    const point = { x: Math.round(x), y: Math.round(y), color: this.penColor };
     this.points.push(point);
     if (this.points.length > MAX_POINTS) {
       this.points.shift();
@@ -129,12 +134,13 @@ export class DrawModule implements Module {
 
     // points first: text is drawn on top, so the readable element wins
     // over the scribbles. Out-of-bounds points (the socket can deliver
-    // anything) are skipped, not clamped.
-    renderer.fgColor(0xff0000);
+    // anything) are skipped, not clamped. Each point keeps the pen
+    // color it was drawn with.
     for (const point of this.points) {
       if (point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) {
         continue;
       }
+      renderer.fgColor(point.color);
       renderer.drawCircle(point.x, point.y, 1);
     }
     renderer.fgColor(oldColor);

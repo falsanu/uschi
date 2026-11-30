@@ -48,6 +48,7 @@ export function UschiConfigurator() {
   const [font, setFont] = useState('5x8');
   const [align, setAlign] = useState('left');
   const [color, setColor] = useState('#FFFFFF');
+  const [penColor, setPenColor] = useState('#FF0000');
   // bumped by the clear-drawing button; the Canvas wipes itself on change
   const [drawingClearSignal, setDrawingClearSignal] = useState(0);
 
@@ -130,12 +131,22 @@ export function UschiConfigurator() {
             <Stack gap="xs" mt="xs">
               <SegmentedControl data={FONT_DATA} value={font} onChange={setFont} fullWidth />
               <SegmentedControl data={ALIGN_DATA} value={align} onChange={setAlign} fullWidth />
-              <ColorInput
-                value={color}
-                onChange={setColor}
-                swatches={COLOR_SWATCHES}
-                swatchesPerRow={7}
-              />
+              <Group grow gap="xs">
+                <ColorInput
+                  label="Textfarbe"
+                  value={color}
+                  onChange={setColor}
+                  swatches={COLOR_SWATCHES}
+                  swatchesPerRow={7}
+                />
+                <ColorInput
+                  label="Stiftfarbe"
+                  value={penColor}
+                  onChange={setPenColor}
+                  swatches={COLOR_SWATCHES}
+                  swatchesPerRow={7}
+                />
+              </Group>
             </Stack>
 
             <Group grow mt="xs">
@@ -146,7 +157,7 @@ export function UschiConfigurator() {
                 Zeichnung löschen
               </Button>
             </Group>
-            <DrawComponent clearSignal={drawingClearSignal} />
+            <DrawComponent clearSignal={drawingClearSignal} penColor={penColor} />
           </Box>
 
           <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">

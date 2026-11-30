@@ -124,11 +124,24 @@ export class TasksModule implements Module {
     }
   }
 
-  /** Weekly chores: Mathilda left, Helena right, 2+2 tasks each. */
+  /** Weekly chores: centered title, middle separator, two centered columns. */
   private drawChores(renderer: Renderer, area: DrawArea): void {
     const halfWidth = Math.floor((area.width - 4) / 2);
+    const midX = area.x + Math.floor(area.width / 2);
+    const contentY = area.y + this.fonts.titleFont.height() + 2;
+
+    const title = "Wochenaufgaben";
+    renderer.font(this.fonts.titleFont).fgColor(0xffffff);
+    renderer.drawText(
+      title,
+      area.x + Math.max(0, Math.floor((area.width - this.fonts.titleFont.stringWidth(title)) / 2)),
+      area.y
+    );
+    // separator between the two halves, below the title
+    renderer.drawLine(midX, contentY, midX, area.y + area.height - 1);
+
     CHORE_KIDS.forEach((kid, i) => {
-      this.drawChoreColumn(renderer, area, kid, area.x + i * (halfWidth + 4), halfWidth);
+      this.drawChoreColumn(renderer, area, kid, area.x + i * (halfWidth + 4), halfWidth, contentY);
     });
   }
 
@@ -137,11 +150,15 @@ export class TasksModule implements Module {
     area: DrawArea,
     kid: string,
     x: number,
-    width: number
+    width: number,
+    y: number
   ): void {
-    let y = area.y;
     renderer.font(this.fonts.titleFont).fgColor(0xffffff);
-    renderer.drawText(kid, x, y);
+    renderer.drawText(
+      kid,
+      x + Math.max(0, Math.floor((width - this.fonts.titleFont.stringWidth(kid)) / 2)),
+      y
+    );
     y += this.fonts.titleFont.height() + 2;
 
     const set = this.data?.chores?.[kid];
@@ -157,7 +174,11 @@ export class TasksModule implements Module {
             return; // cut, no scrolling
           }
           renderer.font(this.fonts.smallFont).fgColor(section.color);
-          renderer.drawText(line, x, y);
+          renderer.drawText(
+            line,
+            x + Math.max(0, Math.floor((width - this.fonts.smallFont.stringWidth(line)) / 2)),
+            y
+          );
           y += this.fonts.smallFont.height() + 1;
         }
         y += 1; // small gap between tasks
@@ -165,12 +186,17 @@ export class TasksModule implements Module {
     }
   }
 
-  /** One person's todo list: open on top (white), done below (gray). */
+  /** One person's todo list: centered "Todos NAME" page title, then the
+   * entries with a square checkbox each - outline while open, filled when done. */
   private drawTodos(renderer: Renderer, area: DrawArea, person: string): void {
-    let y = area.y;
+    const title = `Todos ${person}`;
     renderer.font(this.fonts.titleFont).fgColor(0xffffff);
-    renderer.drawText(person, area.x, y);
-    y += this.fonts.titleFont.height() + 2;
+    renderer.drawText(
+      title,
+      area.x + Math.max(0, Math.floor((area.width - this.fonts.titleFont.stringWidth(title)) / 2)),
+      area.y
+    );
+    let y = area.y + this.fonts.titleFont.height() + 2;
 
     const todos = this.data?.todos?.[person] ?? [];
     const groups: Array<{ color: number; todos: Todo[] }> = [
@@ -179,7 +205,7 @@ export class TasksModule implements Module {
     ];
     for (const group of groups) {
       for (const todo of group.todos) {
-        y = this.drawTodoLines(renderer, area, todo.text, group.color, y);
+        y = this.drawTodoEntry(renderer, area, todo, group.color, y);
         if (y === -1) {
           return; // cut, no scrolling
         }
@@ -187,23 +213,48 @@ export class TasksModule implements Module {
     }
   }
 
-  /** Draws the wrapped lines of one todo; -1 when the area is full. */
-  private drawTodoLines(
+  /** One todo: square checkbox + indented wrapped text; -1 when full. */
+  private drawTodoEntry(
     renderer: Renderer,
     area: DrawArea,
-    text: string,
+    todo: Todo,
     color: number,
     y: number
   ): number | -1 {
-    const lines = wrapText(text, this.fonts.textFont, area.width - 4);
+    const indent = 6; // checkbox square + gap
+    const lines = wrapText(todo.text, this.fonts.textFont, area.width - 4 - indent);
+    if (!lines.length || y + this.fonts.textFont.height() > area.y + area.height) {
+      return -1;
+    }
+    this.drawSquare(renderer, area.x + 2, y + 1, todo.done, color);
     for (const line of lines) {
       if (y + this.fonts.textFont.height() > area.y + area.height) {
         return -1;
       }
       renderer.font(this.fonts.textFont).fgColor(color);
-      renderer.drawText(line, area.x + 2, y);
+      renderer.drawText(line, area.x + 2 + indent, y);
       y += this.fonts.textFont.height() + 1;
     }
-    return y;
+    return y + 1; // small gap between todos
+  }
+
+  /** 5x5 checkbox: outline while open, filled when done. */
+  private drawSquare(
+    renderer: Renderer,
+    x: number,
+    y: number,
+    filled: boolean,
+    color: number
+  ): void {
+    renderer.fgColor(color);
+    if (filled) {
+      for (let px = 0; px < 5; px++) {
+        for (let py = 0; py < 5; py++) {
+          renderer.setPixel(x + px, y + py);
+        }
+      }
+    } else {
+      renderer.drawRect(x, y, 5, 5);
+    }
   }
 }

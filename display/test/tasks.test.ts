@@ -56,12 +56,13 @@ afterEach(() => {
 });
 
 describe("TasksModule", () => {
-  it("draws the chores split screen: both kids, required and optional texts", async () => {
+  it("draws the chores split screen: title, both kids, task texts", async () => {
     const file = writeTemp(sampleData());
     const module = await startModule(file);
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
     const drawn = renderer.textOps.map((op) => op.text);
+    expect(drawn).toContain("Wochenaufgaben");
     expect(drawn).toContain("Mathilda");
     expect(drawn).toContain("Helena");
     expect(drawn).toContain("Schreibtisch aufräumen");
@@ -69,15 +70,29 @@ describe("TasksModule", () => {
     expect(drawn).toContain("Blumen gießen");
   });
 
-  it("splits the kids left and right", async () => {
+  it("centers the kids in their halves, separator from below the title down", async () => {
     const file = writeTemp(sampleData());
     const module = await startModule(file);
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
+    const halfWidth = Math.floor((area.width - 4) / 2);
     const mathilda = renderer.textOps.find((op) => op.text === "Mathilda");
     const helena = renderer.textOps.find((op) => op.text === "Helena");
-    expect(mathilda?.x).toBe(area.x);
-    expect(helena?.x).toBeGreaterThan(area.x + 80);
+    expect(mathilda?.x).toBe(
+      area.x + Math.floor((halfWidth - fonts.titleFont.stringWidth("Mathilda")) / 2)
+    );
+    expect(helena?.x).toBe(
+      area.x + halfWidth + 4 + Math.floor((halfWidth - fonts.titleFont.stringWidth("Helena")) / 2)
+    );
+    // vertical separator between the halves, below the title
+    const midX = area.x + Math.floor(area.width / 2);
+    expect(renderer.pixel(midX, area.y + 40)).not.toBe(0);
+    expect(renderer.pixel(midX, area.y + area.height - 1)).not.toBe(0);
+    // task lines are centered, not left-aligned
+    const task = renderer.textOps.find((op) => op.text === "Bett machen");
+    expect(task?.x).toBe(
+      area.x + halfWidth + 4 + Math.floor((halfWidth - fonts.smallFont.stringWidth("Bett machen")) / 2)
+    );
   });
 
   it("rotates to the personal todo pages after 15 seconds per page", async () => {
@@ -95,7 +110,7 @@ describe("TasksModule", () => {
       const todos = new MemoryRenderer();
       module.draw(todos, area as any);
       const drawn = todos.textOps.map((op) => op.text);
-      expect(drawn).toContain("Mathilda");
+      expect(drawn).toContain("Todos Mathilda");
       expect(drawn).toContain("Mathe Hausaufgaben");
 
       // Karina's page
@@ -146,6 +161,31 @@ describe("TasksModule", () => {
       const todoLines = renderer.textOps.filter((op) => op.y > area.y + 18).length;
       expect(todoLines).toBeLessThan(30); // not everything fits, and that is fine
       expect(renderer.textOps.every((op) => op.y + 8 <= area.y + area.height)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("draws an outline square before open todos and a filled one for done", async () => {
+    const file = writeTemp(sampleData());
+    const module = await startModule(file);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(0);
+      module.draw(new MemoryRenderer(), area as any); // start the rotation clock
+      vi.setSystemTime(15000); // Mathilda's page: one open todo, then one done
+      const renderer = new MemoryRenderer();
+      module.draw(renderer, area as any);
+      expect(renderer.textOps.map((op) => op.text)).toContain("Todos Mathilda");
+
+      const x = area.x + 2;
+      const firstSquareTop = area.y + 16 + 2 + 1; // below the page title
+      // open todo: outline square - corner lit, center dark
+      expect(renderer.pixel(x, firstSquareTop)).not.toBe(0);
+      expect(renderer.pixel(x + 2, firstSquareTop + 2)).toBe(0);
+      // done todo: filled square (center lit), one entry lower
+      const doneSquareTop = firstSquareTop + 10;
+      expect(renderer.pixel(x + 2, doneSquareTop + 2)).not.toBe(0);
     } finally {
       vi.useRealTimers();
     }

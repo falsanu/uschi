@@ -195,7 +195,7 @@ export class TasksModule implements Module {
           );
           y += this.fonts.smallFont.height() + 1;
         }
-        y += 1; // small gap between tasks
+        y += 3; // gap between tasks - readable spacing on the panel
       }
     }
   }

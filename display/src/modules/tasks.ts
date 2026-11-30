@@ -21,6 +21,7 @@ const PAGE_MS = 15000; // 15 s per family page (grilling #33)
 // colors are preliminary (grilling #33: "noch nicht festgelegt") and
 // exist as constants so they are a one-line change
 export const REQUIRED_COLOR = 0xffffff; // Pflichtaufgaben
+export const NAME_COLOR = 0x075078; // Kindernamen (Petrol)
 export const OPTIONAL_COLOR = 0x40c057; // freiwillige Aufgaben (Mantine green.6)
 export const BOTTLE_COLOR = 0x40c057; // grünes Quadrat: Flaschen wegbringen
 export const DISNEY_COLOR = 0x228be6; // blaues Quadrat: Disney+ bezahlt (Uschi-Blau, Mantine blue.6)
@@ -169,7 +170,7 @@ export class TasksModule implements Module {
   ): void {
     // kid names in the 6x12 middle font - between the 5x8 text font and
     // the 8x16 heading, same Spleen family as the heading
-    renderer.font(this.fonts.nameFont).fgColor(0xffffff);
+    renderer.font(this.fonts.nameFont).fgColor(NAME_COLOR);
     renderer.drawText(
       kid,
       x + Math.max(0, Math.floor((width - this.fonts.nameFont.stringWidth(kid)) / 2)),

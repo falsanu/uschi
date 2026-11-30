@@ -179,13 +179,13 @@ describe("FluiddModule", () => {
     module.draw(renderer, area as any);
     expect(renderer.textOps[0].y).toBe(area.y + 11);
 
-    // without thumbnail: 47px text block -> 17px offset
+    // without thumbnail: 49px text block -> 16px offset
     const plainClient = new FakeClient();
     plainClient.metadataResponse = null;
     const plain = await startModule(plainClient);
     const plainRenderer = new MemoryRenderer();
     plain.draw(plainRenderer, area as any);
-    expect(plainRenderer.textOps[0].y).toBe(area.y + 17);
+    expect(plainRenderer.textOps[0].y).toBe(area.y + 16);
   });
 
   it("computes the remaining time from the slicer estimate, not from elapsed counters", async () => {

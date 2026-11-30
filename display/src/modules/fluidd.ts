@@ -16,6 +16,7 @@ const POLL_MS = 15 * 1000;
 const THUMB_SIZE = 60; // square thumbnail, fits the ~82px content height
 const LINE = 10; // line pitch for the 5x8 text font
 const BAR_HEIGHT = 7;
+const BAR_GAP = 2; // extra pixels between the progress bar and the line below
 
 export type Pixel = { r: number; g: number; b: number; a: number };
 
@@ -239,10 +240,12 @@ export class FluiddModule implements Module {
     // middle of the content area instead of pinned to its top
     const showTime = this.timeText() !== null;
     const showLayer = this.layer.current_layer !== undefined;
+    const followsBar = showTime || showLayer;
     const textHeight =
       LINE +
       (this.filename ? LINE : 0) +
       BAR_HEIGHT +
+      (followsBar ? BAR_GAP : 0) +
       (showTime ? LINE : 0) +
       (showLayer ? LINE : 0);
     const contentHeight = this.thumbnailPixels.length
@@ -279,6 +282,9 @@ export class FluiddModule implements Module {
     y += LINE;
 
     y += this.drawProgressBar(renderer, x, y, maxWidth);
+    if (followsBar) {
+      y += BAR_GAP;
+    }
 
     if (showTime) {
       renderer.drawText(this.timeText() as string, x, y);

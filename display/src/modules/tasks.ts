@@ -21,8 +21,8 @@ const PAGE_MS = 15000; // 15 s per family page (grilling #33)
 // colors are preliminary (grilling #33: "noch nicht festgelegt") and
 // exist as constants so they are a one-line change
 export const REQUIRED_COLOR = 0xffffff; // Pflichtaufgaben
-export const OPTIONAL_COLOR = 0x00ff00; // freiwillige Aufgaben
-export const BOTTLE_COLOR = 0x00ff00; // grünes Quadrat: Flaschen wegbringen
+export const OPTIONAL_COLOR = 0x40c057; // freiwillige Aufgaben (Mantine green.6)
+export const BOTTLE_COLOR = 0x40c057; // grünes Quadrat: Flaschen wegbringen
 export const DISNEY_COLOR = 0x228be6; // blaues Quadrat: Disney+ bezahlt (Uschi-Blau, Mantine blue.6)
 export const DONE_COLOR = 0x555555; // erledigte Todos: grau statt Durchstreichen
 

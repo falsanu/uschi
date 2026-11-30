@@ -1,21 +1,23 @@
 import axios from "axios";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
+import { wrapText } from "@uschi/shared";
 
 /**
- * NewsTicker: headlines of an RSS feed as a horizontal ticker on the
- * LED matrix. One headline per 5 s slot, the source is carried along in
- * small print. The feed is fetched on an interval and parsed locally
- * (plain regex, no XML dependency); a failed fetch keeps the last
- * headlines - guarded like the other fetchers, it can never kill the
- * display child (ADR-0001 / #17).
+ * NewsTicker: headlines of an RSS feed as centered flow text on the LED
+ * matrix. Each headline is word-wrapped into centered lines and held for
+ * HOLD_DRAWS seconds, then fades out and the next one fades in (the fade
+ * runs on 20 ms frames like the imageslider, the hold on the 1 Hz clock).
+ * The feed is fetched on an interval and parsed locally (plain regex, no
+ * XML dependency); a failed fetch keeps the last headlines - guarded like
+ * the other fetchers, it can never kill the display child (ADR-0001 / #17).
  */
 
 export const DEFAULT_NEWS_RSS_URL = "https://www.tagesschau.de/xml/rss2/";
 
 const FETCH_MS = 15 * 60 * 1000; // headlines do not change faster
-const FRAME_MS = 100; // smooth scrolling, like the draw module
-const FRAMES_PER_HEADLINE = 50; // 5 s per headline at FRAME_MS
-const MIN_SCROLL_SPEED = 2; // px per frame, so short texts still move
+const FADE_FRAME_MS = 20;
+const FADE_FRAMES = 25; // ~500 ms fade at FADE_FRAME_MS
+const HOLD_DRAWS = 5; // 5 s hold per headline at the 1 Hz clock
 
 /** Every <item> title of an RSS document, entities decoded. */
 export function parseRssTitles(xml: string): string[] {
@@ -66,7 +68,10 @@ export class NewstickerModule implements Module {
   private sourceFont: FontInstance | undefined;
   private source: string;
   private headlines: string[] = [];
-  private frame = 0;
+  private index = 0;
+  private phase: "hold" | "out" | "in" = "in";
+  private holdDraws = 0;
+  private fadeFrame = 0;
   private updater: NodeJS.Timeout | null = null;
   private fetcher: () => Promise<string>;
 
@@ -115,7 +120,8 @@ export class NewstickerModule implements Module {
   }
 
   preferredFrameMs(): number {
-    return FRAME_MS;
+    // fast while fading, the 1 Hz hold otherwise
+    return this.phase === "hold" ? 1000 : FADE_FRAME_MS;
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
@@ -130,25 +136,53 @@ export class NewstickerModule implements Module {
       renderer.font(this.sourceFont).drawText(this.source, area.x + 2, area.y + 2);
     }
 
-    const slot = Math.floor(this.frame / FRAMES_PER_HEADLINE) % this.headlines.length;
-    const frameInSlot = this.frame % FRAMES_PER_HEADLINE;
-    this.frame++;
-    const headline = this.headlines[slot];
-    renderer.font(this.font);
-    const y = area.y + Math.floor((area.height - this.font.height()) / 2);
-    const textWidth = this.font.stringWidth(headline);
-    if (textWidth <= area.width - 4) {
-      renderer.drawText(headline, area.x + 2, y);
-      return;
+    // pick the headline before advancing the phase: the last fade-out
+    // frame still shows the old one, the first fade-in frame the new one
+    const headline = this.headlines[this.index % this.headlines.length];
+    const alpha = this.advancePhase();
+    const gray = Math.round(255 * alpha);
+    renderer
+      .font(this.font)
+      .fgColor((gray << 16) | (gray << 8) | gray);
+
+    const maxWidth = area.width - 4;
+    const lines = wrapText(headline, this.font, maxWidth);
+    const lineHeight = this.font.height() + 1;
+    let y = area.y + Math.max(0, Math.floor((area.height - lines.length * lineHeight) / 2));
+    for (const line of lines) {
+      const x = area.x + Math.max(0, Math.floor((maxWidth - this.font.stringWidth(line)) / 2));
+      renderer.drawText(line, x, y);
+      y += lineHeight;
     }
-    // full traversal within the 5 s slot: the text enters at the right
-    // edge and leaves at the left, speed scaled to its length
-    const speed = Math.max(
-      MIN_SCROLL_SPEED,
-      Math.ceil((textWidth + area.width) / FRAMES_PER_HEADLINE)
-    );
-    const x = Math.round(area.x + area.width - frameInSlot * speed);
-    renderer.drawText(headline, x, y);
+  }
+
+  /** 1 while held; fades 1 -> 0 (out) then 0 -> 1 (in) between headlines. */
+  private advancePhase(): number {
+    if (this.phase === "hold") {
+      this.holdDraws++;
+      if (this.holdDraws >= HOLD_DRAWS) {
+        this.phase = "out";
+        this.fadeFrame = 0;
+      }
+      return 1;
+    }
+    if (this.phase === "out") {
+      const alpha = 1 - this.fadeFrame / FADE_FRAMES;
+      this.fadeFrame++;
+      if (this.fadeFrame >= FADE_FRAMES) {
+        this.index++;
+        this.phase = "in";
+        this.fadeFrame = 0;
+      }
+      return alpha;
+    }
+    const alpha = this.fadeFrame / FADE_FRAMES;
+    this.fadeFrame++;
+    if (this.fadeFrame >= FADE_FRAMES) {
+      this.phase = "hold";
+      this.holdDraws = 0;
+    }
+    return alpha;
   }
 }
 

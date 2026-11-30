@@ -70,31 +70,53 @@ describe("NewstickerModule", () => {
     module.draw(renderer, area as any);
     expect(renderer.textOps.map((op) => op.text)).toContain("tagesschau");
     expect(renderer.textOps.map((op) => op.text)).toContain("Erste & wichtige Schlagzeile");
+    // starts in the fade-in phase at the fast frame rate
+    expect(module.preferredFrameMs()).toBe(20);
   });
 
-  it("switches to the next headline every 50 draws (5s at 100ms)", async () => {
-    const module = await startModule(async () => FEED);
-    const renderer = new MemoryRenderer();
-    for (let i = 0; i < 50; i++) {
-      module.draw(renderer, area as any);
-    }
-    expect(renderer.textOps.map((op) => op.text)).not.toContain(
-      "Zweite <b>fette</b> Schlagzeile"
-    );
-    const next = new MemoryRenderer();
-    module.draw(next, area as any);
-    expect(next.textOps.map((op) => op.text)).toContain("Zweite <b>fette</b> Schlagzeile");
-  });
-
-  it("scrolls headlines that do not fit, one step per frame", async () => {
-    const longFeed = "<rss><channel><item><title>" + "x".repeat(60) + "</title></item></channel></rss>";
+  it("wraps long headlines into centered flow text", async () => {
+    const longFeed =
+      "<rss><channel><item><title>Die Bundeskanzlerin besucht heute die Stadt um eine wichtige Vereinbarung zu unterzeichnen</title></item></channel></rss>";
     const module = await startModule(async () => longFeed);
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
-    const first = renderer.textOps[renderer.textOps.length - 1].x;
-    module.draw(renderer, area as any);
-    const second = renderer.textOps[renderer.textOps.length - 1].x;
-    expect(second).toBeLessThan(first);
+    const textOps = renderer.textOps.slice(1); // drop the source label
+    expect(textOps.length).toBeGreaterThan(1); // wrapped, not one long line
+    expect(textOps.map((op) => op.text).join(" ")).toBe(
+      "Die Bundeskanzlerin besucht heute die Stadt um eine wichtige Vereinbarung zu unterzeichnen"
+    );
+    // centered: lines do not start at the left edge
+    for (const op of textOps) {
+      expect(op.x).toBeGreaterThan(area.x);
+    }
+    // vertical: the block sits inside the content area
+    const last = textOps[textOps.length - 1];
+    expect(last.y).toBeLessThan(area.y + area.height);
+  });
+
+  it("holds a headline, fades out, then fades the next one in", async () => {
+    const module = await startModule(async () => FEED);
+    // initial fade-in (25) + hold (5) + fade-out (25): all show headline 1
+    const holdAndOut = new MemoryRenderer();
+    for (let i = 0; i < 55; i++) {
+      module.draw(holdAndOut, area as any);
+    }
+    expect(holdAndOut.textOps.map((op) => op.text)).not.toContain(
+      "Zweite <b>fette</b> Schlagzeile"
+    );
+    const midFade = new MemoryRenderer();
+    for (let i = 0; i < 12; i++) {
+      module.draw(midFade, area as any); // headline 2 fading in, dimmed
+    }
+    expect(midFade.textOps.map((op) => op.text)).toContain("Zweite <b>fette</b> Schlagzeile");
+    expect(midFade.readFgColor()).toBeGreaterThan(0);
+    expect(midFade.readFgColor()).toBeLessThan(0xffffff);
+    const done = new MemoryRenderer();
+    for (let i = 0; i < 14; i++) {
+      module.draw(done, area as any); // fade complete: full white, back to hold
+    }
+    expect(done.readFgColor()).toBe(0xffffff);
+    expect(module.preferredFrameMs()).toBe(1000);
   });
 
   it("shows News offline when no headlines were ever loaded", async () => {

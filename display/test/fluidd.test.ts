@@ -168,6 +168,35 @@ describe("FluiddModule", () => {
     expect(offline.textOps[0].text).toBe("Fluidd offline");
   });
 
+  it("computes the remaining time from the slicer estimate, not from elapsed counters", async () => {
+    // regression: total_duration - print_duration is the accumulated
+    // non-printing time (heat-up), NOT the remaining time; the slicer
+    // estimate from the file metadata is the only real total
+    const client = new FakeClient();
+    client.status = printingStatus();
+    const stats: any = client.status.result!.status!.print_stats;
+    stats.print_duration = 4000; // 01:06 printed
+    stats.total_duration = 4180; // ...plus 3 min heating
+    client.metadataResponse = { result: { estimated_time: 7200 } }; // 02:00 slicer total
+    const module = await startModule(client);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    expect(renderer.textOps.map((op) => op.text)).toContain("01:06 / Rest 00:53");
+  });
+
+  it("clamps the remaining time at zero when the print overruns the estimate", async () => {
+    const client = new FakeClient();
+    client.status = printingStatus();
+    const stats: any = client.status.result!.status!.print_stats;
+    stats.print_duration = 5000;
+    stats.total_duration = 5100;
+    client.metadataResponse = { result: { estimated_time: 4800 } };
+    const module = await startModule(client);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    expect(renderer.textOps.map((op) => op.text)).toContain("01:23 / Rest 00:00");
+  });
+
   it("shows Fehler when klippy is not ready or print_stats reports error", async () => {
     const client = new FakeClient();
     client.klippyState = "error";

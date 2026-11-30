@@ -38,6 +38,7 @@ export interface StatusResponse {
 
 export interface FileMetadata {
   result?: {
+    estimated_time?: number;
     thumbnails?: Array<{ width?: number; height?: number; relative_path?: string }>;
   };
 }
@@ -116,6 +117,13 @@ export class FluiddModule implements Module {
   private printDuration = 0;
   private totalDuration = 0;
   private layer: { current_layer?: number; total_layer?: number } = {};
+  /**
+   * Slicer total time for the current file, from the file metadata.
+   * NOT total_duration: in Moonraker both durations are elapsed counters,
+   * so total_duration - print_duration is accumulated non-printing time
+   * (heat-up, pauses), never the remaining time.
+   */
+  private estimatedTime: number | null = null;
   private thumbnailPixels: Pixel[][] = [];
   private thumbnailFile = "";
   private scrollFrame = 0;
@@ -205,8 +213,10 @@ export class FluiddModule implements Module {
     // printer that is off or has no thumbnails
     this.thumbnailFile = filename;
     this.thumbnailPixels = [];
+    this.estimatedTime = null;
     try {
       const metadata = await this.client.metadata(filename);
+      this.estimatedTime = metadata?.result?.estimated_time ?? null;
       const thumbs = metadata?.result?.thumbnails ?? [];
       const best = thumbs
         .filter((t) => t.relative_path)
@@ -291,17 +301,17 @@ export class FluiddModule implements Module {
     }
   }
 
-  /** Elapsed time plus the remaining estimate (Slicer, with a
-   * progress-based fallback); only while a job is active. */
+  /** Elapsed time plus the remaining estimate: slicer total from the
+   * metadata, with a progress-based fallback; only while a job is active. */
   private timeText(): string | null {
     if (this.state !== "printing" && this.state !== "paused") {
       return null;
     }
     let remaining = 0;
-    if (this.totalDuration > this.printDuration) {
-      remaining = this.totalDuration - this.printDuration;
+    if (this.estimatedTime !== null) {
+      remaining = Math.max(0, this.estimatedTime - this.printDuration);
     } else if (this.progress > 0) {
-      remaining = this.printDuration / this.progress - this.printDuration;
+      remaining = Math.max(0, this.printDuration / this.progress - this.printDuration);
     }
     return `${formatDuration(this.printDuration)} / Rest ${formatDuration(remaining)}`;
   }

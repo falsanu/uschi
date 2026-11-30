@@ -17,8 +17,8 @@ export class SchoolModule implements Module {
   private kids: LessonPlan[];
   private titleFont: FontInstance;
   private smallFont: FontInstance;
-  private drawCount = 0;
-  private readonly drawsPerKid: number;
+  private startedAt: number | null = null;
+  private readonly switchAfterMs: number;
 
   constructor(
     kids: LessonPlan[],
@@ -31,17 +31,21 @@ export class SchoolModule implements Module {
     this.kids = kids;
     this.titleFont = fonts.titleFont;
     this.smallFont = fonts.smallFont;
-    this.drawsPerKid = secondsPerKid;
+    this.switchAfterMs = secondsPerKid * 1000;
   }
 
   async start(): Promise<void> {
-    this.drawCount = 0;
+    this.startedAt = null;
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
-    this.drawCount++;
+    // wall-clock switching (modules run at different frame rates)
+    const now = Date.now();
+    if (this.startedAt === null) {
+      this.startedAt = now;
+    }
     const kidIndex =
-      Math.floor((this.drawCount - 1) / this.drawsPerKid) % this.kids.length;
+      Math.floor((now - this.startedAt) / this.switchAfterMs) % this.kids.length;
     const kid = this.kids[kidIndex];
 
     renderer.font(this.titleFont);

@@ -17,7 +17,7 @@ export const DEFAULT_NEWS_RSS_URL = "https://www.tagesschau.de/xml/rss2/";
 const FETCH_MS = 15 * 60 * 1000; // headlines do not change faster
 const FADE_FRAME_MS = 20;
 const FADE_FRAMES = 25; // ~500 ms fade at FADE_FRAME_MS
-const HOLD_DRAWS = 5; // 5 s hold per headline at the 1 Hz clock
+const HOLD_MS = 5000; // wall-clock hold per headline, frame-rate independent
 
 /** Every <item> title of an RSS document, entities decoded. */
 export function parseRssTitles(xml: string): string[] {
@@ -70,7 +70,7 @@ export class NewstickerModule implements Module {
   private headlines: string[] = [];
   private index = 0;
   private phase: "hold" | "out" | "in" = "in";
-  private holdDraws = 0;
+  private holdStartedAt: number | null = null;
   private fadeFrame = 0;
   private updater: NodeJS.Timeout | null = null;
   private fetcher: () => Promise<string>;
@@ -159,8 +159,11 @@ export class NewstickerModule implements Module {
   /** 1 while held; fades 1 -> 0 (out) then 0 -> 1 (in) between headlines. */
   private advancePhase(): number {
     if (this.phase === "hold") {
-      this.holdDraws++;
-      if (this.holdDraws >= HOLD_DRAWS) {
+      // wall-clock hold: frames are not a time unit (see RotationModule)
+      const now = Date.now();
+      if (this.holdStartedAt === null) {
+        this.holdStartedAt = now;
+      } else if (now - this.holdStartedAt >= HOLD_MS) {
         this.phase = "out";
         this.fadeFrame = 0;
       }
@@ -180,7 +183,7 @@ export class NewstickerModule implements Module {
     this.fadeFrame++;
     if (this.fadeFrame >= FADE_FRAMES) {
       this.phase = "hold";
-      this.holdDraws = 0;
+      this.holdStartedAt = null;
     }
     return alpha;
   }

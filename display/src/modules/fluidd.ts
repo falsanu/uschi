@@ -17,6 +17,7 @@ const THUMB_SIZE = 60; // square thumbnail, fits the ~82px content height
 const LINE = 10; // line pitch for the 5x8 text font
 const BAR_HEIGHT = 7;
 const BAR_GAP = 2; // extra pixels between the progress bar and the line below
+const SCROLL_MS = 1000; // one filename character per second of wall clock
 
 export type Pixel = { r: number; g: number; b: number; a: number };
 
@@ -128,6 +129,7 @@ export class FluiddModule implements Module {
   private thumbnailPixels: Pixel[][] = [];
   private thumbnailFile = "";
   private scrollFrame = 0;
+  private lastScrollAt: number | null = null;
   private updater: NodeJS.Timeout | null = null;
 
   constructor(
@@ -352,14 +354,21 @@ export class FluiddModule implements Module {
     return BAR_HEIGHT;
   }
 
-  /** Static when it fits, a one-char-per-frame ticker when it doesn't. */
+  /** Static when it fits, a wall-clock ticker (one char per second) when not. */
   private drawScrolling(renderer: Renderer, text: string, x: number, y: number, maxWidth: number): void {
     if (this.font.stringWidth(text) <= maxWidth) {
       renderer.drawText(text, x, y);
       return;
     }
-    this.scrollFrame++;
-    const pos = this.scrollFrame % (text.length + 8); // 8 blank frames as gap
+    // one char per second of wall clock, independent of the frame rate
+    const now = Date.now();
+    if (this.lastScrollAt === null) {
+      this.lastScrollAt = now;
+    } else if (now - this.lastScrollAt >= SCROLL_MS) {
+      this.scrollFrame++;
+      this.lastScrollAt = now;
+    }
+    const pos = this.scrollFrame % (text.length + 8); // 8 blank chars as gap
     let visible = "";
     for (const ch of text.slice(pos)) {
       if (this.font.stringWidth(visible + ch) > maxWidth) {

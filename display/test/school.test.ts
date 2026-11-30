@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
 import { SchoolModule, LessonPlan } from "../src/modules/school";
 
@@ -45,16 +45,23 @@ describe("SchoolModule", () => {
     }
   });
 
-  it("alternates kids every 15 draws", async () => {
+  it("alternates kids after the configured seconds of wall clock", async () => {
     const r = new MemoryRenderer(192, 128);
     const m = new SchoolModule(kids, fonts, 15);
     await m.start();
-    for (let i = 0; i < 15; i++) {
-      m.draw(r, { x: 3, y: 27, width: 186, height: 82 });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let t = 0; t < 15000; t += 1000) {
+        vi.setSystemTime(t);
+        m.draw(r, { x: 3, y: 27, width: 186, height: 82 });
+      }
+      expect(r.textOps.some((t) => t.text === "Mathilda")).toBe(false);
+      vi.setSystemTime(15000);
+      m.draw(r, { x: 3, y: 27, width: 186, height: 82 }); // after 15 s
+      expect(r.textOps.some((t) => t.text === "Mathilda")).toBe(true);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(r.textOps.some((t) => t.text === "Mathilda")).toBe(false);
-    m.draw(r, { x: 3, y: 27, width: 186, height: 82 }); // draw 16
-    expect(r.textOps.some((t) => t.text === "Mathilda")).toBe(true);
   });
 
   it("throws without kids", () => {

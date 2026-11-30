@@ -9,7 +9,7 @@ import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
  * only the swear lines.
  */
 
-const DRAWS_PER_SWEAR = 5; // new swear every 5s at the 1Hz frame clock
+const SWEAR_MS = 5000; // wall-clock, frame-rate independent
 
 export type Swear = { first: string; second: string };
 
@@ -48,7 +48,7 @@ export class SchimpfolinoModule implements Module {
   private words: Record<string, string[]>;
   private font: FontInstance;
   private swear: Swear = { first: "", second: "" };
-  private drawCount = 0;
+  private lastSwearAt: number | null = null;
 
   constructor(dictionaryPath: string, font: FontInstance) {
     this.words = loadDictionary(dictionaryPath);
@@ -98,10 +98,14 @@ export class SchimpfolinoModule implements Module {
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
-    if (this.drawCount > 0 && this.drawCount % DRAWS_PER_SWEAR === 0) {
+    // wall-clock regeneration: frames are not a time unit (see RotationModule)
+    const now = Date.now();
+    if (this.lastSwearAt === null) {
+      this.lastSwearAt = now;
+    } else if (now - this.lastSwearAt >= SWEAR_MS) {
       this.swear = this.generateSwear();
+      this.lastSwearAt = now;
     }
-    this.drawCount++;
 
     const oldColor = renderer.readFgColor();
     renderer.fgColor(0xffffff).font(this.font);

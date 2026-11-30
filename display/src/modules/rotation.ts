@@ -8,8 +8,8 @@ import { Module, Renderer, DrawArea } from "@uschi/renderer";
 export class RotationModule implements Module {
   readonly name: string;
   private children: Module[];
-  private drawCount = 0;
-  private readonly drawsPerModule: number;
+  private startedAt: number | null = null;
+  private readonly switchAfterMs: number;
 
   constructor(name: string, children: Module[], secondsPerModule = 5) {
     if (!children.length) {
@@ -17,10 +17,11 @@ export class RotationModule implements Module {
     }
     this.name = name;
     this.children = children;
-    this.drawsPerModule = secondsPerModule;
+    this.switchAfterMs = secondsPerModule * 1000;
   }
 
   async start(): Promise<void> {
+    this.startedAt = null;
     for (const child of this.children) {
       try {
         await child.start();
@@ -42,9 +43,15 @@ export class RotationModule implements Module {
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
-    this.drawCount++;
+    // wall-clock switching: modules draw at different frame rates (the
+    // footer ticker lifts a module to 100 ms), so frames cannot be the
+    // unit of time
+    const now = Date.now();
+    if (this.startedAt === null) {
+      this.startedAt = now;
+    }
     const index =
-      Math.floor((this.drawCount - 1) / this.drawsPerModule) % this.children.length;
+      Math.floor((now - this.startedAt) / this.switchAfterMs) % this.children.length;
     this.children[index].draw(renderer, area);
   }
 }

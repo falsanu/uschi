@@ -13,7 +13,7 @@ import { ImageToIcon } from "@uschi/shared";
  * returns to the 1Hz hold rate afterwards (preferredFrameMs).
  */
 
-const DRAWS_PER_HOLD = 5; // 5s hold at the 1Hz frame clock
+const HOLD_MS = 5000; // wall-clock hold, frame-rate independent
 const FADE_FRAMES = 25; // ~500ms fade at 20ms
 const FADE_FRAME_MS = 20;
 
@@ -34,7 +34,7 @@ export class ImageSliderModule implements Module {
   private images: Pixel[][][] = [];
   private index = 0;
   private fadeFrame = 0;
-  private holdDraws = 0;
+  private holdStartedAt: number | null = null;
   private loading = false;
   private loadError: string | null = null;
 
@@ -73,7 +73,7 @@ export class ImageSliderModule implements Module {
     );
     this.loadError = null;
     this.fadeFrame = 0;
-    this.holdDraws = 0;
+    this.holdStartedAt = null;
   }
 
   /** Fast loop while fading, the 1Hz hold rate otherwise. */
@@ -126,9 +126,13 @@ export class ImageSliderModule implements Module {
       this.fadeFrame++;
       return;
     }
-    this.holdDraws++;
-    if (this.holdDraws >= DRAWS_PER_HOLD) {
-      this.holdDraws = 0;
+    // wall-clock hold: frames are not a time unit (see RotationModule)
+    if (this.holdStartedAt === null) {
+      this.holdStartedAt = Date.now();
+      return;
+    }
+    if (Date.now() - this.holdStartedAt >= HOLD_MS) {
+      this.holdStartedAt = null;
       this.fadeFrame = 0;
       this.index++;
     }

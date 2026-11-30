@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
 import {
   NewstickerModule,
@@ -94,29 +94,56 @@ describe("NewstickerModule", () => {
     expect(last.y).toBeLessThan(area.y + area.height);
   });
 
-  it("holds a headline, fades out, then fades the next one in", async () => {
+  it("holds a headline for 5 s, fades out, then fades the next one in", async () => {
     const module = await startModule(async () => FEED);
-    // initial fade-in (25) + hold (5) + fade-out (25): all show headline 1
-    const holdAndOut = new MemoryRenderer();
-    for (let i = 0; i < 55; i++) {
-      module.draw(holdAndOut, area as any);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(0);
+      // initial fade-in (25 frame-based draws): all show headline 1
+      const initial = new MemoryRenderer();
+      for (let i = 0; i < 25; i++) {
+        module.draw(initial, area as any);
+      }
+      expect(initial.textOps.map((op) => op.text)).not.toContain(
+        "Zweite <b>fette</b> Schlagzeile"
+      );
+      // hold: wall clock, headline 1 until 5 s have passed
+      const hold = new MemoryRenderer();
+      module.draw(hold, area as any); // starts the hold clock
+      vi.setSystemTime(4999);
+      module.draw(hold, area as any);
+      expect(hold.textOps.map((op) => op.text)).not.toContain(
+        "Zweite <b>fette</b> Schlagzeile"
+      );
+      // the draw at t=5000 is the hold -> out transition (alpha 1, no
+      // out frame); the 25 out frames follow on the old headline
+      vi.setSystemTime(5000);
+      module.draw(new MemoryRenderer(), area as any);
+      const out = new MemoryRenderer();
+      for (let i = 0; i < 25; i++) {
+        module.draw(out, area as any);
+      }
+      expect(out.textOps.map((op) => op.text)).not.toContain(
+        "Zweite <b>fette</b> Schlagzeile"
+      );
+      // fade in (25 frames) on the new headline, dimmed mid-way
+      const midFade = new MemoryRenderer();
+      for (let i = 0; i < 12; i++) {
+        module.draw(midFade, area as any);
+      }
+      expect(midFade.textOps.map((op) => op.text)).toContain("Zweite <b>fette</b> Schlagzeile");
+      expect(midFade.readFgColor()).toBeGreaterThan(0);
+      expect(midFade.readFgColor()).toBeLessThan(0xffffff);
+      // fade complete: full white, back to hold
+      const done = new MemoryRenderer();
+      for (let i = 0; i < 14; i++) {
+        module.draw(done, area as any);
+      }
+      expect(done.readFgColor()).toBe(0xffffff);
+      expect(module.preferredFrameMs()).toBe(1000);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(holdAndOut.textOps.map((op) => op.text)).not.toContain(
-      "Zweite <b>fette</b> Schlagzeile"
-    );
-    const midFade = new MemoryRenderer();
-    for (let i = 0; i < 12; i++) {
-      module.draw(midFade, area as any); // headline 2 fading in, dimmed
-    }
-    expect(midFade.textOps.map((op) => op.text)).toContain("Zweite <b>fette</b> Schlagzeile");
-    expect(midFade.readFgColor()).toBeGreaterThan(0);
-    expect(midFade.readFgColor()).toBeLessThan(0xffffff);
-    const done = new MemoryRenderer();
-    for (let i = 0; i < 14; i++) {
-      module.draw(done, area as any); // fade complete: full white, back to hold
-    }
-    expect(done.readFgColor()).toBe(0xffffff);
-    expect(module.preferredFrameMs()).toBe(1000);
   });
 
   it("shows News offline when no headlines were ever loaded", async () => {

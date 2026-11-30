@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
 import {
   FluiddModule,
@@ -268,19 +268,29 @@ describe("FluiddModule", () => {
     expect(renderer.textOps[0].text).toBe("Druckt…");
   });
 
-  it("scrolls long filenames one char per draw", async () => {
+  it("scrolls long filenames one char per second of wall clock", async () => {
     const client = new FakeClient();
     client.status = printingStatus();
     (client.status.result!.status!.print_stats as any).filename =
       "very-long-filename-that-does-not-fit-on-the-display.gcode";
     const module = await startModule(client);
-    const renderer = new MemoryRenderer();
-    module.draw(renderer, area as any);
-    const first = renderer.textOps.map((op) => op.text)[1];
-    const secondRenderer = new MemoryRenderer();
-    module.draw(secondRenderer, area as any);
-    const second = secondRenderer.textOps.map((op) => op.text)[1];
-    expect(first.length).toBeLessThanOrEqual(37); // 186px / 5px per char
-    expect(second).not.toBe(first);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const drawn = () => {
+        const renderer = new MemoryRenderer();
+        module.draw(renderer, area as any);
+        return renderer.textOps.map((op) => op.text)[1];
+      };
+      vi.setSystemTime(0);
+      const first = drawn();
+      expect(first.length).toBeLessThanOrEqual(37); // 186px / 5px per char
+      vi.setSystemTime(500);
+      expect(drawn()).toBe(first); // no step yet
+      vi.setSystemTime(1000);
+      const second = drawn();
+      expect(second).not.toBe(first); // one second: one char further
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

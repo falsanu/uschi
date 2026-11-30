@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
 import { RotationModule } from "../src/modules/rotation";
 import { weatherIconFor } from "../src/modules/weather";
@@ -8,7 +8,7 @@ const font = { stringWidth: (t: string) => t.length * 5, height: () => 8 };
 const area = { x: 3, y: 27, width: 186, height: 82 };
 
 describe("RotationModule", () => {
-  it("cycles through children every drawsPerModule", async () => {
+  it("switches to the next child after the configured seconds of wall clock", async () => {
     const a = new (class implements any {
       name = "a";
       drawn = 0;
@@ -25,16 +25,23 @@ describe("RotationModule", () => {
         this.drawn++;
       }
     })();
-    const rot = new RotationModule("test", [a, b], 2);
-    await rot.start();
-    const r = new MemoryRenderer();
-    rot.draw(r, area as any);
-    rot.draw(r, area as any);
-    expect(a.drawn).toBe(2);
-    expect(b.drawn).toBe(0);
-    rot.draw(r, area as any); // third draw switches to b
-    expect(a.drawn).toBe(2);
-    expect(b.drawn).toBe(1);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(0);
+      const rot = new RotationModule("test", [a, b], 2);
+      await rot.start();
+      const r = new MemoryRenderer();
+      rot.draw(r, area as any);
+      rot.draw(r, area as any);
+      expect(a.drawn).toBe(2);
+      expect(b.drawn).toBe(0);
+      vi.setSystemTime(2000); // 2 s per child
+      rot.draw(r, area as any); // next draw switches to b
+      expect(a.drawn).toBe(2);
+      expect(b.drawn).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("starts all children but survives a failing one", async () => {

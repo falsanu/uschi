@@ -33,3 +33,11 @@ _Avoid_: glitch, tearing, jank
 **Frontend**:
 The web GUI humans use to control Uschi: switching Modules and sending messages or draw input to the Core.
 _Avoid_: GUI, web interface, web app
+
+**Rotation**:
+The automatic sequence that shows one Module after another in the content area, each for a fixed number of seconds. The hud route is a Rotation over all available modules.
+_Avoid_: slideshow, carousel, loop
+
+**Footer**:
+The news strip at the bottom edge of the matrix, below every Module's content area. Which feed it scrolls is configured per module.
+_Avoid_: ticker (that is the scrolling movement), status bar

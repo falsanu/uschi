@@ -105,7 +105,12 @@ function buildRegistry(): Record<string, () => Module> {
       const children: Module[] = [
         new SchoolModule(kids, fonts),
         // the weekly chores screen rides along in the school rotation
-        new TasksModule("schoolchores", runtimeDataFile("tasks.json"), fonts, {
+        new TasksModule("schoolchores", runtimeDataFile("tasks.json"), {
+          titleFont: fonts.titleFont,
+          textFont: fonts.textFont,
+          smallFont: fonts.smallFont,
+          nameFont: fonts.swearFont, // spleen-6x12: the middle size
+        }, {
           choresOnly: true,
         }),
       ];
@@ -152,7 +157,13 @@ function buildRegistry(): Record<string, () => Module> {
       fonts.smallFont
     );
   // family tasks: weekly chores + personal todo lists (JSON from the API)
-  registry["tasks"] = () => new TasksModule("tasks", runtimeDataFile("tasks.json"), fonts);
+  registry["tasks"] = () =>
+    new TasksModule("tasks", runtimeDataFile("tasks.json"), {
+      titleFont: fonts.titleFont,
+      textFont: fonts.textFont,
+      smallFont: fonts.smallFont,
+      nameFont: fonts.swearFont, // spleen-6x12: the middle size
+    });
 
   // the three original standalone children, now display modules
   registry["screensaver"] = () => new ScreensaverModule();

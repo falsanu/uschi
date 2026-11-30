@@ -56,7 +56,7 @@ export interface TasksData {
 export class TasksModule implements Module {
   readonly name: string;
   private dataFile: string;
-  private fonts: { titleFont: FontInstance; textFont: FontInstance; smallFont: FontInstance };
+  private fonts: { titleFont: FontInstance; textFont: FontInstance; smallFont: FontInstance; nameFont: FontInstance };
   private choresOnly: boolean;
   private data: TasksData | null = null;
   private lastMtimeMs = 0;
@@ -66,7 +66,7 @@ export class TasksModule implements Module {
   constructor(
     name: string,
     dataFile: string,
-    fonts: { titleFont: FontInstance; textFont: FontInstance; smallFont: FontInstance },
+    fonts: { titleFont: FontInstance; textFont: FontInstance; smallFont: FontInstance; nameFont: FontInstance },
     options: { choresOnly?: boolean } = {}
   ) {
     this.name = name;
@@ -167,15 +167,15 @@ export class TasksModule implements Module {
     width: number,
     y: number
   ): void {
-    // kid names in the smaller text font - the 8x16 title font made
-    // them visually clash with the "Wochenaufgaben" heading
-    renderer.font(this.fonts.textFont).fgColor(0xffffff);
+    // kid names in the 6x12 middle font - between the 5x8 text font and
+    // the 8x16 heading, same Spleen family as the heading
+    renderer.font(this.fonts.nameFont).fgColor(0xffffff);
     renderer.drawText(
       kid,
-      x + Math.max(0, Math.floor((width - this.fonts.textFont.stringWidth(kid)) / 2)),
+      x + Math.max(0, Math.floor((width - this.fonts.nameFont.stringWidth(kid)) / 2)),
       y
     );
-    y += this.fonts.textFont.height() + 2;
+    y += this.fonts.nameFont.height() + 2;
 
     const set = this.data?.chores?.[kid];
     const sections: Array<{ color: number; entries: string[] }> = [

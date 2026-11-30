@@ -9,6 +9,7 @@ const fonts = {
   titleFont: { stringWidth: (t: string) => t.length * 8, height: () => 16 },
   textFont: { stringWidth: (t: string) => t.length * 5, height: () => 8 },
   smallFont: { stringWidth: (t: string) => t.length * 4, height: () => 6 },
+  nameFont: { stringWidth: (t: string) => t.length * 6, height: () => 12 },
 };
 const area = { x: 3, y: 27, width: 186, height: 82 };
 
@@ -83,10 +84,10 @@ describe("TasksModule", () => {
     const mathilda = renderer.textOps.find((op) => op.text === "Mathilda");
     const helena = renderer.textOps.find((op) => op.text === "Helena");
     expect(mathilda?.x).toBe(
-      area.x + Math.floor((halfWidth - fonts.textFont.stringWidth("Mathilda")) / 2)
+      area.x + Math.floor((halfWidth - fonts.nameFont.stringWidth("Mathilda")) / 2)
     );
     expect(helena?.x).toBe(
-      area.x + halfWidth + 4 + Math.floor((halfWidth - fonts.textFont.stringWidth("Helena")) / 2)
+      area.x + halfWidth + 4 + Math.floor((halfWidth - fonts.nameFont.stringWidth("Helena")) / 2)
     );
     // vertical separator between the halves, below the title
     const midX = area.x + Math.floor(area.width / 2);

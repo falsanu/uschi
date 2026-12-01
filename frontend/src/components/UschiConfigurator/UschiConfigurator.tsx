@@ -157,6 +157,7 @@ export function UschiConfigurator() {
             <Button onClick={() => activateService('screensaver')}>Screensaver </Button>
             <Button onClick={() => activateService('video')}>Video</Button>
             <Button onClick={() => activateService('schimpfolino')}>Schimpfolino</Button>
+            <Button onClick={() => activateService('jokeoftheday')}>Witz des Tages</Button>
             <Button onClick={() => activateService('draw')}>Draw</Button>
 
             <Button onClick={() => activateService('off')}>aus</Button>

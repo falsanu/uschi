@@ -34,6 +34,12 @@ const ALIGN_DATA = [
   { label: 'Rechts', value: 'right' },
 ];
 
+const WATCHFACE_DATA = [
+  { label: 'Digital', value: 'digital' },
+  { label: 'Analog', value: 'analog' },
+  { label: 'Binär', value: 'binary' },
+];
+
 const COLOR_SWATCHES = [
   '#FFFFFF',
   '#FF0000',
@@ -53,6 +59,8 @@ export function UschiConfigurator() {
   // bumped by the clear-drawing button; the Canvas wipes itself on change
   const [drawingClearSignal, setDrawingClearSignal] = useState(0);
   const [gifQuery, setGifQuery] = useState('');
+  // the last persisted watch face as the selection's starting point
+  const [watchface, setWatchface] = useState('digital');
 
   // the last searched gif query as the input's starting point
   useEffect(() => {
@@ -60,6 +68,13 @@ export function UschiConfigurator() {
       .get('/pixelgifs/query')
       .then((response) => setGifQuery(response.data?.query ?? ''))
       .catch((error) => console.error('gif query GET failed:', error));
+  }, []);
+
+  useEffect(() => {
+    client
+      .get('/watchface')
+      .then((response) => setWatchface(response.data?.watchface ?? 'digital'))
+      .catch((error) => console.error('watchface GET failed:', error));
   }, []);
 
   const activateService = async (service: string) => {
@@ -80,6 +95,16 @@ export function UschiConfigurator() {
       console.log(response);
     } catch (error) {
       console.error('gif query POST failed:', error);
+    }
+  };
+
+  // persisting the face also starts the watchfaces module: choosing means showing
+  const showWatchface = async () => {
+    try {
+      const response = await client.post('/watchface', { watchface });
+      console.log(response);
+    } catch (error) {
+      console.error('watchface POST failed:', error);
     }
   };
 
@@ -202,6 +227,17 @@ export function UschiConfigurator() {
               <Button disabled={!gifQuery.trim()} onClick={searchGifs}>
                 Suchen
               </Button>
+            </Group>
+          </Box>
+
+          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+            <Title order={4}>Watch Faces</Title>
+            <Text size="sm" mb={5}>
+              Uhr-Face auf der Matrix: Auswahl startet das Modul
+            </Text>
+            <Group gap="xs">
+              <SegmentedControl data={WATCHFACE_DATA} value={watchface} onChange={setWatchface} />
+              <Button onClick={showWatchface}>Anzeigen</Button>
             </Group>
           </Box>
 

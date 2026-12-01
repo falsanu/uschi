@@ -17,6 +17,7 @@ import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
 import { PixelGifsModule } from "./modules/pixelgifs";
+import { WatchfacesModule } from "./modules/watchfaces";
 import { SchimpfolinoModule } from "./modules/schimpfolino";
 import { DrawModule } from "./modules/draw";
 
@@ -125,6 +126,24 @@ function pixelGifQuery(): string {
     // no override file: fall back to the env default
   }
   return (process.env.GIPHY_QUERY ?? "pixel art").trim() || "pixel art";
+}
+
+/**
+ * The watchfaces module's face: the frontend-persisted choice (data/
+ * watchface.json, written by the webserver) wins, then WATCHFACE, then
+ * digital. Guarded like pixelGifQuery; the module itself normalizes an
+ * unknown face back to digital.
+ */
+function watchface(): string {
+  try {
+    const face = JSON.parse(fs.readFileSync(runtimeDataFile("watchface.json"), "utf8"))?.watchface;
+    if (typeof face === "string" && face.trim()) {
+      return face.trim();
+    }
+  } catch {
+    // no override file: fall back to the env default
+  }
+  return process.env.WATCHFACE ?? "digital";
 }
 
 function buildRegistry(): Record<string, () => Module> {
@@ -252,6 +271,12 @@ function buildRegistry(): Record<string, () => Module> {
   // pixel art gifs: local folder playback, optionally filled from giphy
   // (the folder is deploy-excluded, so the module creates and owns it)
   registry["pixelgifs"] = pixelGifs;
+  // watch faces (issue #28): digital, analog or binary clock in the full
+  // content area; the face comes from data/watchface.json or WATCHFACE.
+  // Font: 10x20.bdf (Markus Kuhn's Unicode Fixed 10x20, the 5x8.bdf
+  // family - the assets ship no spleen-10x20, and spleen-12x24 at 24 px
+  // never fits the ~24 px content area of a 64 px panel)
+  registry["watchfaces"] = () => new WatchfacesModule(watchface(), loadFont("10x20.bdf"));
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
   registry["draw"] = () =>

@@ -10,6 +10,7 @@ import { SoccerModule } from "./modules/soccer";
 import { BvgModule } from "./modules/bvg";
 import { FluiddModule } from "./modules/fluidd";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker";
+import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews";
 import { FooterTickerWidget } from "./modules/footer";
 import { TasksModule } from "./modules/tasks";
 import { RotationModule } from "./modules/rotation";
@@ -41,13 +42,19 @@ const PADDING = 3;
 
 /**
  * Modules that never get a footer ticker: draw owns the full panel and
- * newsticker already shows the same headlines in its content area.
+ * newsticker and kidsnews already show the same headlines in their
+ * content area.
  */
-const FOOTER_EXCLUDED = new Set(["draw", "newsticker"]);
+const FOOTER_EXCLUDED = new Set(["draw", "newsticker", "kidsnews"]);
 
 /** The footer feed for a module: NEWS_FOOTER_<MODULE>=<rss-url>. */
 function footerFeedFor(moduleName: string): string | undefined {
   return process.env[`NEWS_FOOTER_${moduleName.toUpperCase()}`];
+}
+
+/** Kids news as the footer band of a module: KIDSNEWS_FOOTER_<MODULE>=true. */
+function kidsFooterFor(moduleName: string): string | undefined {
+  return process.env[`KIDSNEWS_FOOTER_${moduleName.toUpperCase()}`];
 }
 
 /** Per-module frame interval; the screensaver keeps its original 20ms loop. */
@@ -55,6 +62,7 @@ const FRAME_MS: Record<string, number> = {
   screensaver: 20,
   draw: 100, // responsive drawing without flooding the panel
   newsticker: 100, // smooth ticker scrolling
+  kidsnews: 100, // smooth entry fades
 };
 
 /**
@@ -87,6 +95,19 @@ function loadLessonPlans(): LessonPlan[] {
     throw new Error(`No kids in ${file}`);
   }
   return data.kids;
+}
+
+/**
+ * Kids news service (issue #35): one instance per consumer - the
+ * standalone module and a kids footer never share a display child
+ * (ADR-0001). The translation cache is deploy-excluded, it lives only
+ * on the Pi.
+ */
+function kidsNewsService(): KidsNewsService {
+  return new KidsNewsService({
+    rssUrl: process.env.KIDSNEWS_URL ?? DEFAULT_KIDSNEWS_RSS_URL,
+    cacheFile: dataDir("kidsnews.json"),
+  });
 }
 
 /**
@@ -137,6 +158,15 @@ function buildRegistry(): Record<string, () => Module> {
         ? { giphy: { apiKey: process.env.GIPHY_API_KEY, query: pixelGifQuery(), limit: 12 } }
         : undefined
     );
+
+  // kids news (issue #35): one service per factory call - the standalone
+  // module and a kids footer never run in the same display child. The
+  // translation cache is deploy-excluded, it lives only on the Pi.
+  const kidsNewsService = () =>
+    new KidsNewsService({
+      rssUrl: process.env.KIDSNEWS_URL ?? DEFAULT_KIDSNEWS_RSS_URL,
+      cacheFile: dataDir("kidsnews.json"),
+    });
 
   const registry: Record<string, () => Module> = {
     // the school display: lesson plans, alternating with the calendar
@@ -198,6 +228,13 @@ function buildRegistry(): Record<string, () => Module> {
       fonts.textFont,
       fonts.smallFont
     );
+  // kids news: BBC Newsround articles, translated to German via Mistral
+  registry["kidsnews"] = () =>
+    new KidsNewsModule(kidsNewsService(), {
+      titleFont: fonts.titleFont,
+      smallFont: fonts.smallFont,
+    });
+
   // family tasks: weekly chores + personal todo lists (JSON from the API)
   registry["tasks"] = () =>
     new TasksModule("tasks", runtimeDataFile("tasks.json"), {
@@ -270,9 +307,25 @@ async function main(): Promise<void> {
   }
 
   const renderer = new RealRenderer();
-  // a footer ticker needs smooth frames: it lifts the module's rate
-  const footerFeed = FOOTER_EXCLUDED.has(moduleName) ? undefined : footerFeedFor(moduleName);
-  const footer = footerFeed ? new FooterTickerWidget(loadFont("4x6.bdf")) : null;
+  // a footer ticker needs smooth frames: it lifts the module's rate.
+  // Kids news headlines (KIDSNEWS_FOOTER_<MODULE>) win over an RSS feed
+  // (NEWS_FOOTER_<MODULE>) when both are configured.
+  const kidsFooter = FOOTER_EXCLUDED.has(moduleName) ? undefined : kidsFooterFor(moduleName);
+  const footerFeed = kidsFooter
+    ? undefined
+    : FOOTER_EXCLUDED.has(moduleName)
+      ? undefined
+      : footerFeedFor(moduleName);
+  if (kidsFooter && footerFeedFor(moduleName)) {
+    console.warn(
+      `[display] KIDSNEWS_FOOTER_${moduleName.toUpperCase()} and NEWS_FOOTER_${moduleName.toUpperCase()} both set: showing kids news in the footer`
+    );
+  }
+  let kidsFooterService: KidsNewsService | null = null;
+  const footer = kidsFooter || footerFeed ? new FooterTickerWidget(loadFont("4x6.bdf")) : null;
+  if (footer && kidsFooter) {
+    kidsFooterService = kidsNewsService();
+  }
   const clock = new RealClock(
     renderer,
     footer ? Math.min(FRAME_MS[moduleName] ?? 1000, footer.preferredFrameMs()) : FRAME_MS[moduleName] ?? 1000
@@ -288,8 +341,14 @@ async function main(): Promise<void> {
   const module = factory();
   await module.start();
   await weather.start();
-  if (footer) {
-    await footer.start(footerFeed as string);
+  if (footer && kidsFooterService) {
+    await kidsFooterService.start();
+    await footer.startWithProvider(async () => ({
+      source: "newsround",
+      headlines: kidsFooterService!.headlines().map((entry) => entry.title),
+    }));
+  } else if (footer && footerFeed) {
+    await footer.start(footerFeed);
   }
 
   // when the parent spawned us with an IPC channel, forward its messages

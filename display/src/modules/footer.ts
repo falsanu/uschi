@@ -4,9 +4,10 @@ import { parseRssTitles, sourceNameFromUrl } from "./newsticker";
 
 /**
  * FooterTicker: the 10 px footer line under the module content - one
- * endless band of the route's top RSS headlines, scrolling at 2 px per
- * frame. One instance per display child; configured per module via
- * NEWS_FOOTER_<MODULE>=<feed-url> (see display/src/index.ts).
+ * endless band of the route's top headlines, scrolling at 2 px per frame.
+ * One instance per display child. Two sources, configured per module in
+ * display/src/index.ts: an RSS feed (NEWS_FOOTER_<MODULE>=<feed-url>)
+ * or translated kids news headlines (KIDSNEWS_FOOTER_<MODULE>=true).
  * Guarded like every fetcher: a failed fetch keeps the last headlines,
  * it can never kill the display child (ADR-0001 / #17).
  */
@@ -16,6 +17,15 @@ const FRAME_MS = 100; // the footer lifts slow modules up to this rate
 const SCROLL_PX = 2; // per frame
 const HEADLINES_IN_BAND = 3;
 const SEPARATOR = " +++ ";
+
+/** A headlines source: a source label plus the headlines to band together. */
+export interface HeadlinesSource {
+  source: string;
+  headlines: string[];
+}
+
+/** Anything that can supply headlines on demand, refreshed on FETCH_MS. */
+export type HeadlinesProvider = () => Promise<HeadlinesSource>;
 
 export class FooterTickerWidget {
   private font: FontInstance;
@@ -31,9 +41,20 @@ export class FooterTickerWidget {
   }
 
   async start(rssUrl: string): Promise<void> {
-    this.source = sourceNameFromUrl(rssUrl);
-    await this.update(rssUrl);
-    this.updater = setInterval(() => void this.update(rssUrl), FETCH_MS);
+    await this.startWithProvider(async () => ({
+      source: sourceNameFromUrl(rssUrl),
+      headlines: parseRssTitles(await this.fetcher(rssUrl)),
+    }));
+  }
+
+  /** Alternative source: translated kids news or any other headlines feed. */
+  async startWithProvider(provider: HeadlinesProvider): Promise<void> {
+    await this.refresh(provider);
+    // idempotent: a second start replaces the old interval
+    if (this.updater) {
+      clearInterval(this.updater);
+    }
+    this.updater = setInterval(() => void this.refresh(provider), FETCH_MS);
   }
 
   stop(): void {
@@ -47,11 +68,14 @@ export class FooterTickerWidget {
     return FRAME_MS;
   }
 
-  private async update(rssUrl: string): Promise<void> {
+  private async refresh(provider: HeadlinesProvider): Promise<void> {
     try {
-      const titles = parseRssTitles(await this.fetcher(rssUrl));
-      if (titles.length) {
-        this.headlines = titles;
+      const { source, headlines } = await provider();
+      if (source) {
+        this.source = source;
+      }
+      if (headlines.length) {
+        this.headlines = headlines;
       }
     } catch (error: any) {
       console.error("[FooterTicker] update failed, keeping last headlines:", error?.message ?? error);

@@ -148,6 +148,7 @@ export function UschiConfigurator() {
             <Button onClick={() => activateService('fluidd')}>Fluidd</Button>
             <Button onClick={() => activateService('newsticker')}>News</Button>
             <Button onClick={() => activateService('kidsnews')}>Kids-News </Button>
+            <Button onClick={() => activateService('wordoftheday')}>Wort des Tages</Button>
             <Button onClick={() => activateService('tasks')}>Tasks</Button>
             <Button onClick={() => activateService('imageslider')}>Images </Button>
             <Button onClick={() => activateService('pixelgifs')}>GIFs </Button>

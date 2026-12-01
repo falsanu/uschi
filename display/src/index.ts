@@ -12,6 +12,7 @@ import { BvgModule } from "./modules/bvg";
 import { FluiddModule } from "./modules/fluidd";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker";
 import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews";
+import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday";
 import { FooterTickerWidget } from "./modules/footer";
 import { TasksModule } from "./modules/tasks";
 import { RotationModule } from "./modules/rotation";
@@ -262,6 +263,21 @@ function buildRegistry(): Record<string, () => Module> {
       smallFont: fonts.smallFont,
     });
 
+  // word of the day (issue #24): DWDS "Artikel des Tages"; the cache is
+  // deploy-excluded like kidsnews.json, the fallback seed is committed
+  registry["wordoftheday"] = () =>
+    new WordOfTheDayModule(
+      new WordOfTheDayService({
+        url: process.env.WORD_OF_THE_DAY_URL ?? DEFAULT_WORD_OF_THE_DAY_URL,
+        cacheFile: dataDir("wordoftheday-cache.json"),
+        fallbackFile: dataDir("wordoftheday.json"),
+      }),
+      {
+        wordFont: fonts.swearFont, // spleen-6x12: the middle size
+        textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+      }
+    );
+
   // family tasks: weekly chores + personal todo lists (JSON from the API)
   registry["tasks"] = () =>
     new TasksModule("tasks", runtimeDataFile("tasks.json"), {
@@ -383,13 +399,18 @@ async function main(): Promise<void> {
   await module.start();
   await weather.start();
   if (footer && kidsFooterService) {
-    await kidsFooterService.start();
-    await footer.startWithProvider(async () => ({
-      source: "newsround",
-      headlines: kidsFooterService!.headlines().map((entry) => entry.title),
-    }));
+    // non-blocking on purpose: the footer stays dark until the first
+    // headlines arrive - a slow kidsnews translation batch (Mistral,
+    // tens of seconds on new articles) must not hold back first light.
+    // Both starts are guarded (ADR-0001), they can never reject fatally.
+    void kidsFooterService.start().then(() =>
+      footer.startWithProvider(async () => ({
+        source: "newsround",
+        headlines: kidsFooterService!.headlines().map((entry) => entry.title),
+      }))
+    );
   } else if (footer && footerFeed) {
-    await footer.start(footerFeed);
+    void footer.start(footerFeed);
   }
 
   // when the parent spawned us with an IPC channel, forward its messages

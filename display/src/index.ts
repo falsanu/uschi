@@ -356,13 +356,18 @@ async function main(): Promise<void> {
   await module.start();
   await weather.start();
   if (footer && kidsFooterService) {
-    await kidsFooterService.start();
-    await footer.startWithProvider(async () => ({
-      source: "newsround",
-      headlines: kidsFooterService!.headlines().map((entry) => entry.title),
-    }));
+    // non-blocking on purpose: the footer stays dark until the first
+    // headlines arrive - a slow kidsnews translation batch (Mistral,
+    // tens of seconds on new articles) must not hold back first light.
+    // Both starts are guarded (ADR-0001), they can never reject fatally.
+    void kidsFooterService.start().then(() =>
+      footer.startWithProvider(async () => ({
+        source: "newsround",
+        headlines: kidsFooterService!.headlines().map((entry) => entry.title),
+      }))
+    );
   } else if (footer && footerFeed) {
-    await footer.start(footerFeed);
+    void footer.start(footerFeed);
   }
 
   // when the parent spawned us with an IPC channel, forward its messages

@@ -30,14 +30,23 @@ SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p ${REMOTE_PO
 # key, published calendar URL) and must be pushed as a deliberate manual step.
 # data/ is runtime-mutated state on the Pi (tasks/todos via the web API):
 # a sync must never overwrite or delete it.
+# data/ is runtime-mutated state on the Pi (tasks/todos via the web API):
+# a sync must never overwrite or delete it. Anchored to the install root -
+# an unanchored "data/" also swallowed display/data (lesson-plans.json,
+# dictionary, the wordoftheday seed). The Pi's runtime caches in
+# display/data (kidsnews.json, wordoftheday-cache.json, pixelgifs/) are
+# safe without extra excludes: they exist only on the Pi, and rsync runs
+# without --delete. ".git" matches both a checkout's .git directory and
+# a worktree's .git file, so worktree deploys never leak it either.
 RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
 --include=frontend/dist/ \
 --include=frontend/dist/*** \
 --exclude=.git/ \
+--exclude=.git \
 --exclude=node_modules/ \
 --exclude=dist/ \
 --exclude=tmp/ \
---exclude=data/ \
+--exclude=/data/ \
 --exclude=.env \
 --exclude=*.log \
 --exclude=.DS_Store \

@@ -1,6 +1,6 @@
 import { Args, Command, Flags } from "@oclif/core";
 import select, { Separator } from "@inquirer/select";
-import { ServiceManager } from "../../ServiceManager/ServiceManager";
+import { ServiceManager } from "../../ServiceManager/ServiceManager.js";
 import dotenv from "dotenv";
 dotenv.config();
 export default class Spawn extends Command {

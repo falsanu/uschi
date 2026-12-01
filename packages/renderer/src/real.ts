@@ -1,7 +1,8 @@
 import { LedMatrix, LedMatrixInstance, Font } from "rpi-led-matrix";
-import { matrixOptions, runtimeOptions } from "@uschi/shared/dist/config";
-import { FontInstance, FrameClock, Renderer } from "./index";
-import { BdfMetrics } from "./bdf";
+import { fileURLToPath } from "node:url";
+import { matrixOptions, runtimeOptions } from "@uschi/shared/config";
+import { FontInstance, FrameClock, Renderer } from "./index.js";
+import { BdfMetrics } from "./bdf.js";
 
 /**
  * The real Renderer: wraps the rpi-led-matrix native driver. Everything
@@ -153,8 +154,7 @@ export function loadFont(fileName: string): FontInstance {
 
 export function fontPath(fileName: string): string {
   // assets live in @uschi/shared; resolve without depending on cwd
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const shared = require.resolve("@uschi/shared/dist/config");
+  const shared = fileURLToPath(import.meta.resolve("@uschi/shared/config"));
   const sharedDir = shared.substring(0, shared.lastIndexOf("/dist/"));
   return `${sharedDir}/assets/fonts/${fileName}`;
 }

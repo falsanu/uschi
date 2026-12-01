@@ -1,6 +1,6 @@
 import axios from "axios";
 import { Renderer, FontInstance } from "@uschi/renderer";
-import { parseRssTitles, sourceNameFromUrl } from "./newsticker";
+import { parseRssTitles, sourceNameFromUrl } from "./newsticker.js";
 
 /**
  * FooterTicker: the 10 px footer line under the module content - one

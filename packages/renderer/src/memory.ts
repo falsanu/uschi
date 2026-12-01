@@ -1,4 +1,4 @@
-import { FontInstance, Renderer } from "./index";
+import { FontInstance, Renderer } from "./index.js";
 
 /**
  * In-memory Renderer for tests: rasterizes the primitives into a pixel

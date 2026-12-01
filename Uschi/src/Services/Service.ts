@@ -1,5 +1,5 @@
 import { spawn } from "child_process";
-import { Service as IService } from "./ServiceInterface";
+import { Service as IService } from "./ServiceInterface.js";
 
 export class Service implements IService {
   name: string;

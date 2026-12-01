@@ -2,15 +2,15 @@ import * as path from "path";
 import { Renderer } from "@uschi/renderer";
 import { FontInstance } from "@uschi/renderer";
 
-export * from "./utils";
+export * from "./utils.js";
 
 /** Resolve an asset inside this package (fonts, weather-icons) without depending on cwd. */
 export function assetPath(relative: string): string {
-  return path.join(__dirname, "..", "assets", relative);
+  return path.join(import.meta.dirname, "..", "assets", relative);
 }
 
-export * from "./ImageToIcon";
-export * from "./GifToFrames";
+export * from "./ImageToIcon.js";
+export * from "./GifToFrames.js";
 
 /**
  * Draws wrapped text with a font, left-aligned. Pure replacement for the

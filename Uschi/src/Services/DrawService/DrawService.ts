@@ -1,4 +1,4 @@
-import { Service } from "../Service";
+import { Service } from "../Service.js";
 
 /**
  * The drawer's host-side half: spawns the display child with the draw

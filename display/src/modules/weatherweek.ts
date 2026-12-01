@@ -1,7 +1,7 @@
 import axios from "axios";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 import { ImageToIcon, assetPath } from "@uschi/shared";
-import { weatherIconFor } from "./weather";
+import { weatherIconFor } from "./weather.js";
 
 /** A pixel array as produced by ImageToIcon, drawable with setPixel. */
 export type IconPixels = Array<Array<{ r: number; g: number; b: number; a: number }>>;

@@ -2,8 +2,19 @@
   "name": "@uschi/shared",
   "version": "0.1.0",
   "description": "Shared uschi code and assets: matrix config, text utils, image decoding, fonts",
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run"

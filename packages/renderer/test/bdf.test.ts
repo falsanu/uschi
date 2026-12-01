@@ -3,7 +3,7 @@ import * as path from "path";
 import { BdfMetrics, parseBdf } from "../src/bdf";
 
 function fontPath(name: string): string {
-  return path.resolve(__dirname, "../../../packages/shared/assets/fonts", name);
+  return path.resolve(import.meta.dirname, "../../../packages/shared/assets/fonts", name);
 }
 
 // explicit codepoints so the test source cannot drift into NFD

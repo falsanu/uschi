@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 
-const oclif = require('@oclif/core')
+import { run } from '@oclif/core'
+import { flush } from '@oclif/core/flush'
+import { handle } from '@oclif/core/handle'
 
-oclif.run().then(require('@oclif/core/flush')).catch(require('@oclif/core/handle'))
+// import.meta.url tells oclif where this CLI's package root is
+// (under ESM there is no require.main to derive it from).
+run(process.argv.slice(2), import.meta.url).then(flush).catch(handle)

@@ -143,7 +143,7 @@ export class FluiddModule implements Module {
     this.font = font;
     this.client = client ?? new MoonrakerClient(baseUrl, apiKey);
     this.cachePath =
-      cachePath ?? path.resolve(__dirname, "..", "..", "data", "fluidd-thumbnail.png");
+      cachePath ?? path.resolve(import.meta.dirname, "..", "..", "data", "fluidd-thumbnail.png");
     this.thumbnailLoader = thumbnailLoader ?? ((buffer) => this.renderThumbnail(buffer));
   }
 

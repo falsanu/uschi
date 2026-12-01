@@ -2,8 +2,8 @@ import * as fs from "fs";
 import axios from "axios";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 import { wrapText } from "@uschi/shared";
-import { decodeXmlEntities } from "./newsticker";
-import { MistralClient } from "../mistral";
+import { decodeXmlEntities } from "./newsticker.js";
+import { MistralClient } from "../mistral.js";
 
 /**
  * KidsNews (issue #35): international kids news from BBC Newsround,

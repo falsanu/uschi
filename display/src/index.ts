@@ -5,6 +5,7 @@ import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/dist/real";
 import { DisplayHeader } from "./header";
 import { SchoolModule, LessonPlan } from "./modules/school";
 import { WeatherWidget, WeatherModule } from "./modules/weather";
+import { WeatherWeekModule } from "./modules/weatherweek";
 import { CalendarModule } from "./modules/calendar";
 import { SoccerModule } from "./modules/soccer";
 import { BvgModule } from "./modules/bvg";
@@ -18,7 +19,9 @@ import { RotationModule } from "./modules/rotation";
 import { ScreensaverModule } from "./modules/screensaver";
 import { ImageSliderModule } from "./modules/imageslider";
 import { PixelGifsModule } from "./modules/pixelgifs";
+import { WatchfacesModule } from "./modules/watchfaces";
 import { SchimpfolinoModule } from "./modules/schimpfolino";
+import { JokeOfTheDayModule } from "./modules/jokeoftheday";
 import { DrawModule } from "./modules/draw";
 
 /**
@@ -64,6 +67,7 @@ const FRAME_MS: Record<string, number> = {
   draw: 100, // responsive drawing without flooding the panel
   newsticker: 100, // smooth ticker scrolling
   kidsnews: 100, // smooth entry fades
+  jokeoftheday: 100, // smooth scrolling of long jokes
 };
 
 /**
@@ -74,6 +78,9 @@ const FRAME_MS: Record<string, number> = {
  */
 const CONTENT_PADDING: Record<string, { top: number; bottom: number }> = {
   pixelgifs: { top: 1, bottom: 0 },
+  // watchfaces is a full-area module like pixelgifs: the binary clock
+  // needs every pixel of height for its 4 bit rows (6 px cells)
+  watchfaces: { top: 1, bottom: 0 },
 };
 
 function dataDir(...parts: string[]): string {
@@ -126,6 +133,26 @@ function pixelGifQuery(): string {
     // no override file: fall back to the env default
   }
   return (process.env.GIPHY_QUERY ?? "pixel art").trim() || "pixel art";
+}
+
+/**
+ * The watchfaces module's face: the frontend-persisted choice (data/
+ * watchface.json, written by the webserver) wins, then WATCHFACE, then
+ * digital. Read per frame (the module evaluates it every second), so a
+ * face switch takes effect on the next frame - no respawn needed.
+ * Guarded like pixelGifQuery; the module normalizes an unknown face
+ * back to digital.
+ */
+function watchface(): string {
+  try {
+    const face = JSON.parse(fs.readFileSync(runtimeDataFile("watchface.json"), "utf8"))?.watchface;
+    if (typeof face === "string" && face.trim()) {
+      return face.trim();
+    }
+  } catch {
+    // no override file: fall back to the env default
+  }
+  return process.env.WATCHFACE ?? "digital";
 }
 
 function buildRegistry(): Record<string, () => Module> {
@@ -194,6 +221,8 @@ function buildRegistry(): Record<string, () => Module> {
       return new RotationModule("school", children);
     },
     weather: () => new WeatherModule(),
+    // the 7-day forecast as one compact frame (issue #21)
+    weatherweek: () => new WeatherWeekModule(fonts.smallFont),
   };
 
   if (process.env.CALENDAR_URL) {
@@ -268,8 +297,22 @@ function buildRegistry(): Record<string, () => Module> {
   // pixel art gifs: local folder playback, optionally filled from giphy
   // (the folder is deploy-excluded, so the module creates and owns it)
   registry["pixelgifs"] = pixelGifs;
+  // watch faces (issue #28): digital, analog or binary clock in the full
+  // content area; the face comes from data/watchface.json or WATCHFACE,
+  // re-read per frame for seamless switches.
+  // Font: 10x20.bdf (Markus Kuhn's Unicode Fixed 10x20, the 5x8.bdf
+  // family - the assets ship no spleen-10x20, and spleen-12x24 at 24 px
+  // never fits the ~24 px content area of a 64 px panel)
+  registry["watchfaces"] = () => new WatchfacesModule(() => watchface(), loadFont("10x20.bdf"));
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
+  // joke of the day (issue #25): always registered - the default endpoint
+  // needs no configuration, the local fallback file sits next to the others
+  registry["jokeoftheday"] = () =>
+    new JokeOfTheDayModule(fonts.textFont, {
+      url: process.env.JOKE_URL,
+      fallbackFile: dataDir("jokes.json"),
+    });
   registry["draw"] = () =>
     new DrawModule({
       "5x8": fonts.textFont, // Markus Kuhn's Unicode Fixed

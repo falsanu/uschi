@@ -22,6 +22,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Feature | Route | Config |
 |---|---|---|
 | Weather (current temp + icon, header widget) | everywhere | – |
+| Weather week: 7-day forecast as one compact frame | `weatherweek` | optional `WEATHER_LAT`, `WEATHER_LON` (defaults to Berlin) |
 | School: kids' lesson plans | `hudschool` | – |
 | Calendar | in `hud` / `hudschool` rotation | `CALENDAR_URL` |
 | BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
@@ -33,21 +34,20 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |
 | Animated pixel-art GIFs (local folder, optionally filled from Giphy) | `pixelgifs`, one gif slot in the `hudschool` rotation | `PIXEL_GIF_FOLDER`, optional `GIPHY_API_KEY`, `GIPHY_QUERY` |
 | Word of the day (DWDS „Artikel des Tages") | `wordoftheday` | optional `WORD_OF_THE_DAY_URL` (defaults to DWDS) |
+| Watch faces: pixel clocks (digital, analog, binary) in the full content area | `watchfaces` | optional `WATCHFACE`, or the face picker in the web UI |
 | Video | `video` | `VIDEO_FILE` |
 | Screensaver | `screensaver` | – |
 | Schimpfolino insults | `schimpfolino` | – |
+| Joke of the day (witzapi.de, local fallback `display/data/jokes.json`) | `jokeoftheday` | optional `JOKE_URL` |
 | Drawing & text via web interface | `draw` | – |
 
 ## Planned Features
 
 Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/issues):
 [Snake](https://github.com/falsanu/uschi/issues/23),
-[Weather week](https://github.com/falsanu/uschi/issues/21),
-[Watch faces](https://github.com/falsanu/uschi/issues/28),
 [Spotify now playing](https://github.com/falsanu/uschi/issues/30),
 [Untis timetable](https://github.com/falsanu/uschi/issues/26),
 [UniFi network status](https://github.com/falsanu/uschi/issues/29),
-[Joke of the day](https://github.com/falsanu/uschi/issues/25),
 [Footer news ticker](https://github.com/falsanu/uschi/issues/32),
 [text to speech](https://github.com/falsanu/uschi/issues/2),
 and the [migration map](https://github.com/falsanu/uschi/issues/5).

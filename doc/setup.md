@@ -109,14 +109,18 @@ PIXEL_GIF_FOLDER="/absolute/path/on/raspberry/with/trailing/slash/"
 # GIPHY_QUERY=pixel art
 CALENDAR_URL=url_to_ical
 VIDEO_FILE="/absolute/path/to/video.mp4"
+# Joke of the day (optional; without JOKE_URL the module uses the free
+# witzapi.de API, with display/data/jokes.json as the local fallback):
+# JOKE_URL=https://witzapi.de/api/joke/?limit=10
 # Footer ticker, one per module (NEWS_FOOTER_<MODULE>=<feed-url>):
 # NEWS_FOOTER_HUD=https://www.tagesschau.de/xml/rss2/
 # NEWS_FOOTER_SOCCER=https://newsfeed.kicker.de/news/bundesliga
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
-# (hud, hudschool, soccer, bvg, fluidd, newsticker, imageslider, pixelgifs,
-# screensaver, schimpfolino, draw, video). Default: draw
+# (hud, hudschool, soccer, bvg, fluidd, newsticker, kidsnews, imageslider,
+# pixelgifs, screensaver, schimpfolino, jokeoftheday, draw, video).
+# Default: draw
 # START_SERVICE=hudschool
 ```
 
@@ -171,6 +175,12 @@ Modules and their frontend routes:
   change removes the old query's downloads, hand-picked GIFs stay. The
   frontend search field persists its query to `data/pixelgifs-query.json`
   and starts the module. See ADR-0003 for the download-to-cache decision.
+- `jokeoftheday` — one joke per day (issue #25), always registered. The
+  pool comes from `JOKE_URL` (default: the free witzapi.de API) with
+  `display/data/jokes.json` (array of strings, edit + re-switch, no
+  rebuild) as the fallback; the joke is picked deterministically per date
+  and stays stable for the whole day. Short jokes sit as a static
+  centered block, long ones scroll horizontally.
 - `screensaver` — drifting bubbles; the one module with a fast (20 ms) frame
   loop, like the original standalone ScreenSaver
 - `schimpfolino` — the swear generator; dictionary in

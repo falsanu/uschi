@@ -121,8 +121,10 @@ export class WatchfacesModule implements Module {
 
   /**
    * Binary clock: 6 columns (hour/minute/second, tens and ones each),
-   * 4 bit rows (8/4/2/1, most significant on top). Each cell is a
-   * filled square: lit in its group color, unlit dim gray.
+   * 4 bit rows (8/4/2/1, most significant on top). Each cell is an
+   * outlined square: lit in its group color, unlit dim gray. 7 px cells
+   * are the maximum that fits the ~29 px content area (4 bit rows);
+   * hollow squares read better than filled ones at this size.
    */
   private drawBinary(renderer: Renderer, area: DrawArea, now: Date): void {
     const values = [
@@ -134,14 +136,14 @@ export class WatchfacesModule implements Module {
       now.getSeconds() % 10,
     ];
     const bits = 4;
-    const rowsGap = 1;
-    const columnsGap = 4;
+    const rowsGap = 0;
+    const columnsGap = 3;
     const columns = values.length;
-    // as big as fits, capped at 6 px (chunky pixels), at least 1 px
+    // as big as fits, capped at 7 px (chunky pixels), at least 1 px
     const cell = Math.max(
       1,
       Math.min(
-        6,
+        7,
         Math.floor((area.height - (bits - 1) * rowsGap) / bits),
         Math.floor((area.width - (columns - 1) * columnsGap) / columns)
       )
@@ -158,9 +160,7 @@ export class WatchfacesModule implements Module {
         const left = x0 + column * (cell + columnsGap);
         const top = y0 + row * (cell + rowsGap);
         renderer.fgColor(values[column] & bit ? color : CELL_OFF_COLOR);
-        for (let y = top; y < top + cell; y++) {
-          renderer.drawLine(left, y, left + cell - 1, y);
-        }
+        renderer.drawRect(left, top, cell, cell);
       }
     }
   }

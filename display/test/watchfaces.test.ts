@@ -88,11 +88,11 @@ describe("analog face", () => {
 
 describe("binary face", () => {
   it("draws 12:34:56 as lit and unlit bit cells in group colors", () => {
-    // grid: 6 columns of 6 px filled cells (gap 4), 4 rows (gap 1), origin (4, 26)
+    // grid: 6 columns of 7 px outlined cells (gap 3), 4 rows (gap 0), origin (3, 25)
     const module = new WatchfacesModule("binary", font, { time: at(12, 34, 56) });
     const r = renderer();
     module.draw(r, area);
-    const cell = (column: number, row: number) => r.pixel(4 + column * 10, 26 + row * 7);
+    const cell = (column: number, row: number) => r.pixel(3 + column * 10, 25 + row * 7);
     // 12 -> hour tens 1 (bit 1, bottom row), hour ones 2 (bit 2, third row)
     expect(cell(0, 3)).toBe(0xff0000);
     expect(cell(1, 2)).toBe(0xff0000);
@@ -115,9 +115,9 @@ describe("binary face", () => {
     const module = new WatchfacesModule("binary", font, { time: { now: () => now } });
     const r = renderer();
     module.draw(r, area);
-    expect(r.pixel(4 + 5 * 10, 26 + 3 * 7)).toBe(0x202020); // second ones 0: bit 1 off
+    expect(r.pixel(3 + 5 * 10, 25 + 3 * 7)).toBe(0x202020); // second ones 0: bit 1 off
     now = new Date(2026, 11, 1, 10, 0, 1);
     module.draw(r, area);
-    expect(r.pixel(4 + 5 * 10, 26 + 3 * 7)).toBe(0x0000ff); // second ones 1: bit 1 on
+    expect(r.pixel(3 + 5 * 10, 25 + 3 * 7)).toBe(0x0000ff); // second ones 1: bit 1 on
   });
 });

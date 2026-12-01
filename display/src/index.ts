@@ -20,6 +20,7 @@ import { ImageSliderModule } from "./modules/imageslider";
 import { PixelGifsModule } from "./modules/pixelgifs";
 import { WatchfacesModule } from "./modules/watchfaces";
 import { SchimpfolinoModule } from "./modules/schimpfolino";
+import { JokeOfTheDayModule } from "./modules/jokeoftheday";
 import { DrawModule } from "./modules/draw";
 
 /**
@@ -65,6 +66,7 @@ const FRAME_MS: Record<string, number> = {
   draw: 100, // responsive drawing without flooding the panel
   newsticker: 100, // smooth ticker scrolling
   kidsnews: 100, // smooth entry fades
+  jokeoftheday: 100, // smooth scrolling of long jokes
 };
 
 /**
@@ -288,6 +290,13 @@ function buildRegistry(): Record<string, () => Module> {
   registry["watchfaces"] = () => new WatchfacesModule(() => watchface(), loadFont("10x20.bdf"));
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
+  // joke of the day (issue #25): always registered - the default endpoint
+  // needs no configuration, the local fallback file sits next to the others
+  registry["jokeoftheday"] = () =>
+    new JokeOfTheDayModule(fonts.textFont, {
+      url: process.env.JOKE_URL,
+      fallbackFile: dataDir("jokes.json"),
+    });
   registry["draw"] = () =>
     new DrawModule({
       "5x8": fonts.textFont, // Markus Kuhn's Unicode Fixed

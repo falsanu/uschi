@@ -33,6 +33,7 @@ const SERVICES: Record<string, string> = {
   video: "VideoService",
   screensaver: "DisplayService:screensaver",
   schimpfolino: "DisplayService:schimpfolino",
+  jokeoftheday: "DisplayService:jokeoftheday",
   draw: "DrawService",
 };
 

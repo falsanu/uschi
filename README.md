@@ -37,6 +37,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Video | `video` | `VIDEO_FILE` |
 | Screensaver | `screensaver` | – |
 | Schimpfolino insults | `schimpfolino` | – |
+| Joke of the day (witzapi.de, local fallback `display/data/jokes.json`) | `jokeoftheday` | optional `JOKE_URL` |
 | Drawing & text via web interface | `draw` | – |
 
 ## Planned Features
@@ -47,7 +48,6 @@ Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/iss
 [Untis timetable](https://github.com/falsanu/uschi/issues/26),
 [UniFi network status](https://github.com/falsanu/uschi/issues/29),
 [Word of the day](https://github.com/falsanu/uschi/issues/24),
-[Joke of the day](https://github.com/falsanu/uschi/issues/25),
 [Footer news ticker](https://github.com/falsanu/uschi/issues/32),
 [text to speech](https://github.com/falsanu/uschi/issues/2),
 and the [migration map](https://github.com/falsanu/uschi/issues/5).

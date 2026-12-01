@@ -1,15 +1,16 @@
 import * as fs from "fs";
 import axios from "axios";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
+import { wrapText } from "@uschi/shared";
 import { decodeXmlEntities } from "./newsticker";
 import { sanitizeForDisplay } from "./kidsnews";
 
 /**
  * WordOfTheDay (issue #24): the DWDS "Artikel des Tages" word of the day
- * on the LED matrix. The word in spleen-6x12 (the middle size), below it
- * the definition line (first paragraph of the feed entry) in 5x8 - static
- * and centered while it fits, scrolling like the footer ticker when it
- * does not.
+ * on the LED matrix. The word centered in spleen-6x12 (the middle size),
+ * below it the definition (first paragraph of the feed entry) as static
+ * wrapped flow text in 5x8 - no ticker, the text just stands there, the
+ * lines that do not fit the area are clipped.
  *
  * The Atom feed is fetched once a day and parsed locally (plain regex, no
  * XML dependency). The current word is cached in a JSON file (the KidsNews
@@ -24,8 +25,7 @@ import { sanitizeForDisplay } from "./kidsnews";
 export const DEFAULT_WORD_OF_THE_DAY_URL = "https://www.dwds.de/api/feed/adt";
 
 const FETCH_MS = 24 * 60 * 60 * 1000; // the word of the day changes once a day
-const MEANING_GAP = 2; // px between the word line and the meaning line
-const HOLD_FRAMES = 30; // frames held at each end of a scroll pass
+const BLOCK_GAP = 3; // px between the word block and the meaning block
 
 /** What the display shows: one word plus its definition line. */
 export interface WordOfTheDayEntry {
@@ -211,21 +211,16 @@ export class WordOfTheDayService {
 }
 
 /**
- * WordOfTheDayModule: the standalone display route. The word on top in
- * spleen-6x12 (the middle size), the definition line below in 5x8 -
- * centered while it fits, scrolling like the footer ticker when it does
- * not. Scrolling runs on 100 ms frames via preferredFrameMs (the
- * newsticker pattern), the static word on the 1 Hz clock - no FRAME_MS
- * entry needed in the registry.
+ * WordOfTheDayModule: the standalone display route. The word centered on
+ * top in spleen-6x12 (the middle size), below it the definition as static
+ * wrapped flow text in 5x8 (the kidsnews teaser pattern) - everything is
+ * static, the default 1 Hz clock drives it, no FRAME_MS entry needed.
  */
 export class WordOfTheDayModule implements Module {
   readonly name = "wordoftheday";
   private service: WordOfTheDayService;
   private wordFont: FontInstance;
   private textFont: FontInstance;
-  private offset = 0; // px the meaning line is shifted left
-  private hold = HOLD_FRAMES; // frames still held at the current scroll position
-  private scrolling = false; // meaning longer than the area width
 
   constructor(
     service: WordOfTheDayService,
@@ -244,57 +239,38 @@ export class WordOfTheDayModule implements Module {
     this.service.stop();
   }
 
-  preferredFrameMs(): number {
-    // 100 ms only while the meaning line scrolls, the 1 Hz clock otherwise
-    return this.scrolling ? 100 : 1000;
-  }
-
   draw(renderer: Renderer, area: DrawArea): void {
     renderer.fgColor(0xffffff);
     const entry = this.service.entry();
     if (!entry) {
-      this.scrolling = false;
       renderer.font(this.textFont).drawText("Wort des Tages offline", area.x + 2, area.y + 2);
       return;
     }
 
     const maxWidth = area.width - 4;
     // a word that outgrows the 6x12 line degrades to the 5x8 line instead
-    // of being clipped - the area height fits one meaning line either way
+    // of overflowing the panel - wrapText keeps long tokens intact
     const font =
       this.wordFont.stringWidth(entry.word) <= maxWidth ? this.wordFont : this.textFont;
-    const wordX =
-      area.x + 2 + Math.max(0, Math.floor((maxWidth - font.stringWidth(entry.word)) / 2));
-    renderer.font(font).drawText(entry.word, wordX, area.y);
 
-    const meaningY = area.y + font.height() + MEANING_GAP;
-    this.scrolling = this.textFont.stringWidth(entry.meaning) > maxWidth;
-    if (!this.scrolling) {
-      this.resetScroll();
+    // the word block: centered wrapped lines (the kidsnews headline pattern)
+    let y = area.y;
+    for (const line of wrapText(entry.word, font, maxWidth)) {
       const x =
-        area.x +
-        2 +
-        Math.max(0, Math.floor((maxWidth - this.textFont.stringWidth(entry.meaning)) / 2));
-      renderer.font(this.textFont).drawText(entry.meaning, x, meaningY);
-      return;
+        area.x + 2 + Math.max(0, Math.floor((maxWidth - font.stringWidth(line)) / 2));
+      renderer.font(font).drawText(line, x, y);
+      y += font.height() + 1;
     }
 
-    // the scrolling definition line: hold, then shift left one px per
-    // frame until the text left the area, then start over from a hold
-    if (this.hold > 0) {
-      this.hold--;
-    } else {
-      this.offset++;
-      if (this.offset > this.textFont.stringWidth(entry.meaning) + maxWidth) {
-        this.resetScroll();
-      }
+    // the meaning block: static left-aligned flow text (the kidsnews
+    // teaser pattern), clipped to whatever height remains
+    y += BLOCK_GAP;
+    const lineHeight = this.textFont.height() + 2;
+    const maxLines = Math.max(0, Math.floor((area.y + area.height - y) / lineHeight));
+    for (const line of wrapText(entry.meaning, this.textFont, maxWidth).slice(0, maxLines)) {
+      renderer.font(this.textFont).drawText(line, area.x + 2, y);
+      y += lineHeight;
     }
-    renderer.font(this.textFont).drawText(entry.meaning, area.x + 2 - this.offset, meaningY);
-  }
-
-  private resetScroll(): void {
-    this.offset = 0;
-    this.hold = HOLD_FRAMES;
   }
 }
 

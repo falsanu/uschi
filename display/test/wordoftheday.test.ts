@@ -13,7 +13,8 @@ import {
 
 const wordFont = { stringWidth: (t: string) => t.length * 7, height: () => 12 };
 const textFont = { stringWidth: (t: string) => t.length * 6, height: () => 8 };
-const area = { x: 3, y: 27, width: 186, height: 24 };
+// the 192x128 rig: 128 px minus header, footer and padding leave 88 px
+const area = { x: 3, y: 27, width: 186, height: 88 };
 
 /** A DWDS-shaped Atom document around the given entries. */
 function atomXml(entries: Array<{ word: string; meaning: string }>): string {
@@ -208,40 +209,50 @@ describe("WordOfTheDayModule", () => {
     const texts = renderer.textOps.map((op) => op.text);
     expect(texts).toContain("Türchen, das");
     expect(texts).toContain("kleine Tür");
-    // the meaning line sits below the 12 px word line
+    // the meaning line sits below the 12 px word line plus the block gap
     const meaning = renderer.textOps.find((op) => op.text === "kleine Tür")!;
-    expect(meaning.y).toBe(area.y + 12 + 2);
-    // static content stays on the 1 Hz clock
-    expect(module.preferredFrameMs()).toBe(1000);
+    expect(meaning.y).toBe(area.y + 12 + 1 + 3);
+    expect(meaning.x).toBe(area.x + 2);
   });
 
-  it("scrolls a meaning that outgrows the area width on 100 ms frames", async () => {
-    const longMeaning = "eine sehr lange Bedeutungszeile die ueber die Breite des Panels hinauslaeuft";
+  it("wraps a long meaning into static flow text lines, no ticker", async () => {
+    const words = Array.from({ length: 5 }, (_, i) => `bedeutungswort${i}x`);
     const service = await startService(
       new WordOfTheDayService({
         url: DEFAULT_WORD_OF_THE_DAY_URL,
         cacheFile: path.join(tmpDir, "cache.json"),
-        fetcher: async () => atomXml([{ word: "Bandwurmwort, das", meaning: longMeaning }]),
+        fetcher: async () => atomXml([{ word: "Bandwurmwort, das", meaning: words.join(" ") }]),
       })
     );
     const module = makeModule(service);
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
-    expect(module.preferredFrameMs()).toBe(100);
+    // 20-char words at 6 px each: one word per line, never off the area
+    const meaningOps = renderer.textOps.filter((op) => op.y >= area.y + 16);
+    expect(meaningOps.map((op) => op.text)).toEqual(words);
+    meaningOps.forEach((op, i) => {
+      expect(op.x).toBe(area.x + 2);
+      expect(op.y).toBe(area.y + 16 + i * 10);
+    });
+  });
 
-    const lastX = (): number => renderer.textOps[renderer.textOps.length - 1].x;
-    const startX = lastX();
-    // the hold frames keep the line in place, then it moves left 1 px/frame
-    for (let i = 0; i < 28; i++) {
-      module.draw(renderer, area as any);
-    }
-    expect(lastX()).toBe(startX);
-    module.draw(renderer, area as any); // the last hold frame
-    expect(lastX()).toBe(startX);
+  it("clips meaning lines that do not fit the area", async () => {
+    const words = Array.from({ length: 20 }, (_, i) => `bedeutungswort${i}x`);
+    const service = await startService(
+      new WordOfTheDayService({
+        url: DEFAULT_WORD_OF_THE_DAY_URL,
+        cacheFile: path.join(tmpDir, "cache.json"),
+        fetcher: async () => atomXml([{ word: "Wort, das", meaning: words.join(" ") }]),
+      })
+    );
+    const module = makeModule(service);
+    const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
-    expect(lastX()).toBe(startX - 1);
-    module.draw(renderer, area as any);
-    expect(lastX()).toBe(startX - 2);
+    // 88 px area: 16 px word block + gap leave room for 7 meaning lines
+    const meaningOps = renderer.textOps.filter((op) => op.y >= area.y + 16);
+    expect(meaningOps).toHaveLength(7);
+    const last = meaningOps[meaningOps.length - 1];
+    expect(last.y + 8).toBeLessThanOrEqual(area.y + area.height);
   });
 
   it("falls back to the 5x8 line when the word outgrows the 6x12 line", async () => {
@@ -258,9 +269,9 @@ describe("WordOfTheDayModule", () => {
     module.draw(renderer, area as any);
     const word = renderer.textOps.find((op) => op.text.startsWith("Donaudampfschifffahrt"))!;
     const meaning = renderer.textOps.find((op) => op.text === "kurz")!;
-    // the word line shrank to 8 px: the meaning baseline sits right below it
+    // the word line shrank to 8 px: the meaning sits right below the block
     expect(word.y).toBe(area.y);
-    expect(meaning.y).toBe(area.y + 8 + 2);
+    expect(meaning.y).toBe(area.y + 2 * (8 + 1) + 3);
   });
 
   it("shows its offline note when there is no word at all", () => {
@@ -273,6 +284,5 @@ describe("WordOfTheDayModule", () => {
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
     expect(renderer.textOps.map((op) => op.text)).toContain("Wort des Tages offline");
-    expect(module.preferredFrameMs()).toBe(1000);
   });
 });

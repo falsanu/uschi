@@ -43,6 +43,7 @@ RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
 --include=frontend/dist/*** \
 --exclude=.git/ \
 --exclude=.git \
+--exclude=.worktrees/ \
 --exclude=node_modules/ \
 --exclude=dist/ \
 --exclude=tmp/ \

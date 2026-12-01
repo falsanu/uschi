@@ -108,13 +108,17 @@ export class WeatherWeekModule implements Module {
     const count = Math.min(7, days.time.length);
     const columnWidth = Math.floor(area.width / count);
     const abbrHeight = this.smallFont.height();
+    // the week block (weekday, icon, max, min) is centered vertically
+    // in the module's content area instead of hanging at its top
+    const contentHeight = 3 * abbrHeight + ICON_SIZE + 5;
+    const topOffset = Math.max(0, Math.floor((area.height - contentHeight) / 2));
     for (let i = 0; i < count; i++) {
       const columnX = area.x + i * columnWidth;
-      const iconTop = area.y + abbrHeight + 2;
+      const iconTop = area.y + topOffset + abbrHeight + 2;
       const tempsTop = iconTop + ICON_SIZE + 2;
 
       const abbr = weekdayAbbr(days.time[i]);
-      this.drawCentered(renderer, abbr, columnX, columnWidth, area.y);
+      this.drawCentered(renderer, abbr, columnX, columnWidth, area.y + topOffset);
       this.drawIcon(
         renderer,
         weatherIconFor(days.weathercode[i]),

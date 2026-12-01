@@ -72,13 +72,30 @@ describe("WeatherWeekModule", () => {
     expect(renderer.textOps.find((op) => op.text === "Fr")?.x).toBeGreaterThanOrEqual(fourth);
     expect(renderer.textOps.find((op) => op.text === "Fr")?.x).toBeLessThan(fourth + 26);
 
-    // every column got icon pixels drawn: the icon's top-left sits at
-    // columnX + floor((26-20)/2) = columnX + 3, 8 px below the area top
+    // every column got icon pixels drawn: content is vertically centered
+    // (43 px block in the 82 px area: offset floor((82-43)/2) = 19), the
+    // icon's top-left sits at columnX + 3, 8 px below the block top
     const red = 255 << 16;
     for (let column = 0; column < 7; column++) {
       const x = 3 + column * Math.floor(186 / 7);
-      expect(renderer.pixel(x + 3, 27 + 6 + 2)).toBe(red);
+      expect(renderer.pixel(x + 3, 27 + 19 + 6 + 2)).toBe(red);
     }
+  });
+
+  it("centers the week block vertically in the content area", async () => {
+    const module = await startModule(async () => forecast());
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+
+    // block height: 3 lines of 6 px + 20 px icon + 5 px gaps = 43
+    // offset: floor((82 - 43) / 2) = 19 -> weekday y = 27 + 19
+    const blockTop = area.y + Math.floor((area.height - 43) / 2);
+    expect(blockTop).toBe(46);
+    expect(renderer.textOps.find((op) => op.text === "Di")?.y).toBe(blockTop);
+    // min line ends at blockTop + 43 - 1, still inside the area
+    const minLine = renderer.textOps.find((op) => op.text === "-2°");
+    expect(minLine?.y).toBe(blockTop + 6 + 2 + 20 + 2 + 6 + 1);
+    expect(minLine.y + 6 - 1).toBeLessThanOrEqual(area.y + area.height - 1);
   });
 
   it("shares one icon pixel array per distinct weather code", async () => {

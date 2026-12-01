@@ -135,13 +135,13 @@ export class WatchfacesModule implements Module {
     ];
     const bits = 4;
     const rowsGap = 1;
-    const columnsGap = 3;
+    const columnsGap = 4;
     const columns = values.length;
-    // as big as fits, capped at 4 px (chunky pixels), at least 1 px
+    // as big as fits, capped at 5 px (chunky pixels), at least 1 px
     const cell = Math.max(
       1,
       Math.min(
-        4,
+        5,
         Math.floor((area.height - (bits - 1) * rowsGap) / bits),
         Math.floor((area.width - (columns - 1) * columnsGap) / columns)
       )

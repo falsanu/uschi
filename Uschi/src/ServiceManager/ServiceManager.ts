@@ -33,9 +33,11 @@ import { DisplayService } from "../Services/DisplayService/DisplayService";expor
   /**
    * Switch to a service. Kills the active one and waits for its exit before
    * spawning the next, so two children never hold the matrix at once.
-   * Re-requesting the active service is a no-op.
+   * Re-requesting the active service is a no-op unless force is set: force
+   * respawns the same service+module, for endpoints whose effect lives in
+   * a config file the child reads on start (e.g. the watchface picker).
    */
-  public async runService(service: string, module?: string): Promise<boolean> {
+  public async runService(service: string, module?: string, options: { force?: boolean } = {}): Promise<boolean> {
     const nextService = this.pickService(service);
 
     if (!nextService) {
@@ -43,7 +45,7 @@ import { DisplayService } from "../Services/DisplayService/DisplayService";expor
       return false;
     }
 
-    if (this.activeService === nextService && this.activeModule === module) {
+    if (!options.force && this.activeService === nextService && this.activeModule === module) {
       console.log(`Service ${service} is already active`);
       return true;
     }

@@ -122,9 +122,10 @@ export class WatchfacesModule implements Module {
   /**
    * Binary clock: 6 columns (hour/minute/second, tens and ones each),
    * 4 bit rows (8/4/2/1, most significant on top). Each cell is an
-   * outlined square: lit in its group color, unlit dim gray. 7 px cells
-   * are the maximum that fits the ~29 px content area (4 bit rows);
-   * hollow squares read better than filled ones at this size.
+   * outlined square: lit in its group color, unlit dim gray. 6 px cells
+   * with a 1 px row gap are the panel's pick: hollow squares that never
+   * touch (7 px would need zero gap and the boxes would sit on each
+   * other - rejected on the panel).
    */
   private drawBinary(renderer: Renderer, area: DrawArea, now: Date): void {
     const values = [
@@ -136,14 +137,14 @@ export class WatchfacesModule implements Module {
       now.getSeconds() % 10,
     ];
     const bits = 4;
-    const rowsGap = 0;
+    const rowsGap = 1;
     const columnsGap = 3;
     const columns = values.length;
-    // as big as fits, capped at 7 px (chunky pixels), at least 1 px
+    // as big as fits with a visible gap, capped at 6 px, at least 1 px
     const cell = Math.max(
       1,
       Math.min(
-        7,
+        6,
         Math.floor((area.height - (bits - 1) * rowsGap) / bits),
         Math.floor((area.width - (columns - 1) * columnsGap) / columns)
       )

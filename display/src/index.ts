@@ -231,7 +231,7 @@ function buildRegistry(): Record<string, () => Module> {
   // kids news: BBC Newsround articles, translated to German via Mistral
   registry["kidsnews"] = () =>
     new KidsNewsModule(kidsNewsService(), {
-      titleFont: fonts.titleFont,
+      headlineFont: fonts.swearFont, // spleen-6x12: the middle size
       smallFont: fonts.smallFont,
     });
 

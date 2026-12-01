@@ -8,10 +8,10 @@ import { MistralClient } from "../mistral";
 /**
  * KidsNews (issue #35): international kids news from BBC Newsround,
  * headlines and teasers translated to German by the Mistral API, shown on
- * the LED matrix. One screen per entry: translated headline (spleen-8x16)
- * above the translated teaser (4x6), held for HOLD_MS, then a fade to the
- * next entry - the render rhythm is the newsticker's, on 20 ms fade frames
- * and a wall-clock hold.
+ * the LED matrix. One screen per entry: translated headline (spleen-6x12,
+ * the middle size) above the translated teaser (4x6), held for HOLD_MS,
+ * then a fade to the next entry - the render rhythm is the newsticker's,
+ * on 20 ms fade frames and a wall-clock hold.
  *
  * The feed mixes articles and videos: only /articles/ items are shown, the
  * recurring "Watch Newsround" stream and /videos/ items are skipped (a
@@ -325,7 +325,7 @@ export class KidsNewsService {
 export class KidsNewsModule implements Module {
   readonly name = "kidsnews";
   private service: KidsNewsService;
-  private titleFont: FontInstance;
+  private headlineFont: FontInstance;
   private smallFont: FontInstance;
   private index = 0;
   private phase: "hold" | "out" | "in" = "in";
@@ -334,10 +334,10 @@ export class KidsNewsModule implements Module {
 
   constructor(
     service: KidsNewsService,
-    fonts: { titleFont: FontInstance; smallFont: FontInstance }
+    fonts: { headlineFont: FontInstance; smallFont: FontInstance }
   ) {
     this.service = service;
-    this.titleFont = fonts.titleFont;
+    this.headlineFont = fonts.headlineFont;
     this.smallFont = fonts.smallFont;
   }
 
@@ -366,18 +366,19 @@ export class KidsNewsModule implements Module {
     renderer.fgColor((gray << 16) | (gray << 8) | gray);
 
     const maxWidth = area.width - 4;
-    const titleLines = wrapText(entry.title, this.titleFont, maxWidth).slice(0, MAX_TITLE_LINES);
-    const titleLineHeight = this.titleFont.height() + 1;
+    const titleLines = wrapText(entry.title, this.headlineFont, maxWidth).slice(0, MAX_TITLE_LINES);
+    const titleLineHeight = this.headlineFont.height() + 1;
     let y = area.y;
     for (const line of titleLines) {
-      const x = area.x + Math.max(0, Math.floor((maxWidth - this.titleFont.stringWidth(line)) / 2));
-      renderer.font(this.titleFont).drawText(line, x, y);
+      const x = area.x + Math.max(0, Math.floor((maxWidth - this.headlineFont.stringWidth(line)) / 2));
+      renderer.font(this.headlineFont).drawText(line, x, y);
       y += titleLineHeight;
     }
 
     y += TITLE_GAP;
     const teaserLines = wrapText(entry.teaser, this.smallFont, maxWidth);
-    const teaserLineHeight = this.smallFont.height() + 1;
+    // one px more than the glyph height: the 4x6 lines read cramped at +0
+    const teaserLineHeight = this.smallFont.height() + 2;
     const maxTeaserLines = Math.max(0, Math.floor((area.y + area.height - y) / teaserLineHeight));
     for (const line of teaserLines.slice(0, maxTeaserLines)) {
       renderer.font(this.smallFont).drawText(line, area.x, y);

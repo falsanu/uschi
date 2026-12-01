@@ -151,6 +151,7 @@ export function UschiConfigurator() {
             <Button onClick={() => activateService('tasks')}>Tasks</Button>
             <Button onClick={() => activateService('imageslider')}>Images </Button>
             <Button onClick={() => activateService('pixelgifs')}>GIFs </Button>
+            <Button onClick={() => activateService('weatherweek')}>Wetterwoche</Button>
             <Button onClick={() => activateService('watchfaces')}>Uhr</Button>
 
             <Button onClick={() => activateService('screensaver')}>Screensaver </Button>

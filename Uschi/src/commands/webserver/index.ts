@@ -29,6 +29,7 @@ const SERVICES: Record<string, string> = {
   imageslider: "DisplayService:imageslider",
   pixelgifs: "DisplayService:pixelgifs",
   watchfaces: "DisplayService:watchfaces",
+  weatherweek: "DisplayService:weatherweek",
   video: "VideoService",
   screensaver: "DisplayService:screensaver",
   schimpfolino: "DisplayService:schimpfolino",

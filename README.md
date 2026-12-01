@@ -22,6 +22,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Feature | Route | Config |
 |---|---|---|
 | Weather (current temp + icon, header widget) | everywhere | – |
+| Weather week: 7-day forecast as one compact frame | `weatherweek` | optional `WEATHER_LAT`, `WEATHER_LON` (defaults to Berlin) |
 | School: kids' lesson plans | `hudschool` | – |
 | Calendar | in `hud` / `hudschool` rotation | `CALENDAR_URL` |
 | BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
@@ -42,7 +43,6 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 
 Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/issues):
 [Snake](https://github.com/falsanu/uschi/issues/23),
-[Weather week](https://github.com/falsanu/uschi/issues/21),
 [Spotify now playing](https://github.com/falsanu/uschi/issues/30),
 [Untis timetable](https://github.com/falsanu/uschi/issues/26),
 [UniFi network status](https://github.com/falsanu/uschi/issues/29),

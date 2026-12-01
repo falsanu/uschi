@@ -32,6 +32,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Soccer results bl1/bl2 (openligaDB) | `soccer`, in `hud` | – |
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |
 | Animated pixel-art GIFs (local folder, optionally filled from Giphy) | `pixelgifs`, one gif slot in the `hudschool` rotation | `PIXEL_GIF_FOLDER`, optional `GIPHY_API_KEY`, `GIPHY_QUERY` |
+| Word of the day (DWDS „Artikel des Tages") | `wordoftheday` | optional `WORD_OF_THE_DAY_URL` (defaults to DWDS) |
 | Video | `video` | `VIDEO_FILE` |
 | Screensaver | `screensaver` | – |
 | Schimpfolino insults | `schimpfolino` | – |
@@ -46,7 +47,6 @@ Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/iss
 [Spotify now playing](https://github.com/falsanu/uschi/issues/30),
 [Untis timetable](https://github.com/falsanu/uschi/issues/26),
 [UniFi network status](https://github.com/falsanu/uschi/issues/29),
-[Word of the day](https://github.com/falsanu/uschi/issues/24),
 [Joke of the day](https://github.com/falsanu/uschi/issues/25),
 [Footer news ticker](https://github.com/falsanu/uschi/issues/32),
 [text to speech](https://github.com/falsanu/uschi/issues/2),

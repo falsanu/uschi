@@ -11,6 +11,7 @@ import { BvgModule } from "./modules/bvg";
 import { FluiddModule } from "./modules/fluidd";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker";
 import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews";
+import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday";
 import { FooterTickerWidget } from "./modules/footer";
 import { TasksModule } from "./modules/tasks";
 import { RotationModule } from "./modules/rotation";
@@ -232,6 +233,21 @@ function buildRegistry(): Record<string, () => Module> {
       headlineFont: fonts.swearFont, // spleen-6x12: the middle size
       smallFont: fonts.smallFont,
     });
+
+  // word of the day (issue #24): DWDS "Artikel des Tages"; the cache is
+  // deploy-excluded like kidsnews.json, the fallback seed is committed
+  registry["wordoftheday"] = () =>
+    new WordOfTheDayModule(
+      new WordOfTheDayService({
+        url: process.env.WORD_OF_THE_DAY_URL ?? DEFAULT_WORD_OF_THE_DAY_URL,
+        cacheFile: dataDir("wordoftheday-cache.json"),
+        fallbackFile: dataDir("wordoftheday.json"),
+      }),
+      {
+        wordFont: fonts.swearFont, // spleen-6x12: the middle size
+        textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+      }
+    );
 
   // family tasks: weekly chores + personal todo lists (JSON from the API)
   registry["tasks"] = () =>

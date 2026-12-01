@@ -5,6 +5,7 @@ import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/dist/real";
 import { DisplayHeader } from "./header";
 import { SchoolModule, LessonPlan } from "./modules/school";
 import { WeatherWidget, WeatherModule } from "./modules/weather";
+import { WeatherWeekModule } from "./modules/weatherweek";
 import { CalendarModule } from "./modules/calendar";
 import { SoccerModule } from "./modules/soccer";
 import { BvgModule } from "./modules/bvg";
@@ -217,6 +218,8 @@ function buildRegistry(): Record<string, () => Module> {
       return new RotationModule("school", children);
     },
     weather: () => new WeatherModule(),
+    // the 7-day forecast as one compact frame (issue #21)
+    weatherweek: () => new WeatherWeekModule(fonts.smallFont),
   };
 
   if (process.env.CALENDAR_URL) {

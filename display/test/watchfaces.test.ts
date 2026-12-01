@@ -10,8 +10,9 @@ import {
 // the 10x20 font: 10 px per glyph column, 20 px tall
 const font = { stringWidth: (text: string) => text.length * 10, height: () => 20 };
 
-// the content area of a 64 px panel: header 24 + padding 3, footer 10
-const area = { x: 3, y: 27, width: 58, height: 24 };
+// the content area of a 64 px panel with the watchfaces CONTENT_PADDING
+// exception ({ top: 1, bottom: 0 }, like pixelgifs): header 24 + 1, footer 10
+const area = { x: 3, y: 25, width: 58, height: 29 };
 
 /** A TimeSource frozen at one local time. */
 function at(hour: number, minute: number, second = 0): TimeSource {
@@ -46,8 +47,8 @@ describe("digital face", () => {
     const module = new WatchfacesModule("digital", font, { time: at(13, 5) });
     const r = renderer();
     module.draw(r, area);
-    // 5 glyphs = 50 px wide in a 58 px area, 20 px tall in 24 px
-    expect(r.textOps).toEqual([{ text: "13:05", x: 3 + 4, y: 27 + 2 }]);
+    // 5 glyphs = 50 px wide in a 58 px area, 20 px tall in 29 px
+    expect(r.textOps).toEqual([{ text: "13:05", x: 3 + 4, y: 25 + 4 }]);
   });
 
   it("pads single digits, also across midnight", () => {
@@ -60,18 +61,18 @@ describe("digital face", () => {
 
 describe("analog face", () => {
   it("draws dial, ticks and hands for 15:00:00", () => {
-    // center (32, 39), radius 11 in the 58x24 content area
+    // center (32, 39), radius 13 in the 58x29 content area
     const module = new WatchfacesModule("analog", font, { time: at(15, 0, 0) });
     const r = renderer();
     module.draw(r, area);
     // dial: a circle pixel between the hour ticks, in the uschi blue
-    expect(r.pixel(32 + 8, 39 - 7)).toBe(0x075078);
+    expect(r.pixel(40, 29)).toBe(0x075078);
     // 12 o'clock tick: white, beyond the second hand's reach
-    expect(r.pixel(32, 39 - 11)).toBe(0xffffff);
+    expect(r.pixel(32, 39 - 13)).toBe(0xffffff);
     // hour hand: 3 o'clock direction, half the radius, white
-    expect(r.pixel(32 + 6, 39)).toBe(0xffffff);
+    expect(r.pixel(32 + 7, 39)).toBe(0xffffff);
     // second hand: 12 o'clock, red, over the tick pixel it crosses
-    expect(r.pixel(32, 39 - 10)).toBe(0xff0000);
+    expect(r.pixel(32, 39 - 12)).toBe(0xff0000);
     // center pixel: white hub over all hands
     expect(r.pixel(32, 39)).toBe(0xffffff);
   });
@@ -81,17 +82,17 @@ describe("analog face", () => {
     const module = new WatchfacesModule("analog", font, { time: at(15, 42, 0) });
     const r = renderer();
     module.draw(r, area);
-    expect(r.pixel(23, 42)).toBe(0xffffff);
+    expect(r.pixel(22, 42)).toBe(0xffffff);
   });
 });
 
 describe("binary face", () => {
   it("draws 12:34:56 as lit and unlit bit cells in group colors", () => {
-    // grid: 6 columns of 5 px cells (gap 4), 4 rows (gap 1), origin (7, 27)
+    // grid: 6 columns of 6 px filled cells (gap 4), 4 rows (gap 1), origin (4, 26)
     const module = new WatchfacesModule("binary", font, { time: at(12, 34, 56) });
     const r = renderer();
     module.draw(r, area);
-    const cell = (column: number, row: number) => r.pixel(7 + column * 9, 27 + row * 6);
+    const cell = (column: number, row: number) => r.pixel(4 + column * 10, 26 + row * 7);
     // 12 -> hour tens 1 (bit 1, bottom row), hour ones 2 (bit 2, third row)
     expect(cell(0, 3)).toBe(0xff0000);
     expect(cell(1, 2)).toBe(0xff0000);
@@ -114,9 +115,9 @@ describe("binary face", () => {
     const module = new WatchfacesModule("binary", font, { time: { now: () => now } });
     const r = renderer();
     module.draw(r, area);
-    expect(r.pixel(7 + 5 * 9, 27 + 3 * 6)).toBe(0x202020); // second ones 0: bit 1 off
+    expect(r.pixel(4 + 5 * 10, 26 + 3 * 7)).toBe(0x202020); // second ones 0: bit 1 off
     now = new Date(2026, 11, 1, 10, 0, 1);
     module.draw(r, area);
-    expect(r.pixel(7 + 5 * 9, 27 + 3 * 6)).toBe(0x0000ff); // second ones 1: bit 1 on
+    expect(r.pixel(4 + 5 * 10, 26 + 3 * 7)).toBe(0x0000ff); // second ones 1: bit 1 on
   });
 });

@@ -121,8 +121,8 @@ export class WatchfacesModule implements Module {
 
   /**
    * Binary clock: 6 columns (hour/minute/second, tens and ones each),
-   * 4 bit rows (8/4/2/1, most significant on top). Each cell is drawn
-   * as an outlined square: lit in its group color, unlit dim gray.
+   * 4 bit rows (8/4/2/1, most significant on top). Each cell is a
+   * filled square: lit in its group color, unlit dim gray.
    */
   private drawBinary(renderer: Renderer, area: DrawArea, now: Date): void {
     const values = [
@@ -137,11 +137,11 @@ export class WatchfacesModule implements Module {
     const rowsGap = 1;
     const columnsGap = 4;
     const columns = values.length;
-    // as big as fits, capped at 5 px (chunky pixels), at least 1 px
+    // as big as fits, capped at 6 px (chunky pixels), at least 1 px
     const cell = Math.max(
       1,
       Math.min(
-        5,
+        6,
         Math.floor((area.height - (bits - 1) * rowsGap) / bits),
         Math.floor((area.width - (columns - 1) * columnsGap) / columns)
       )
@@ -158,7 +158,9 @@ export class WatchfacesModule implements Module {
         const left = x0 + column * (cell + columnsGap);
         const top = y0 + row * (cell + rowsGap);
         renderer.fgColor(values[column] & bit ? color : CELL_OFF_COLOR);
-        renderer.drawRect(left, top, cell, cell);
+        for (let y = top; y < top + cell; y++) {
+          renderer.drawLine(left, y, left + cell - 1, y);
+        }
       }
     }
   }

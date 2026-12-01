@@ -74,6 +74,9 @@ const FRAME_MS: Record<string, number> = {
  */
 const CONTENT_PADDING: Record<string, { top: number; bottom: number }> = {
   pixelgifs: { top: 1, bottom: 0 },
+  // watchfaces is a full-area module like pixelgifs: the binary clock
+  // needs every pixel of height for its 4 bit rows (6 px cells)
+  watchfaces: { top: 1, bottom: 0 },
 };
 
 function dataDir(...parts: string[]): string {

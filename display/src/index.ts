@@ -190,8 +190,6 @@ function buildRegistry(): Record<string, () => Module> {
       if (process.env.BVG_STATIONS) {
           children.push(new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont));
       }
-      // a gif slot in the school rotation: one animated gif per pass
-      children.push(pixelGifs());
       return new RotationModule("school", children);
     },
     weather: () => new WeatherModule(),

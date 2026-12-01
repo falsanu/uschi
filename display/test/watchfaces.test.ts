@@ -40,6 +40,19 @@ describe("normalizeWatchface", () => {
     expect(new WatchfacesModule("quartz", font).face).toBe("digital");
     expect(new WatchfacesModule("analog", font).face).toBe("analog");
   });
+
+  it("a face provider is re-read per frame: switches without a respawn", () => {
+    let face = "digital";
+    const module = new WatchfacesModule(() => face, font, { time: at(13, 5) });
+    const r = renderer();
+    module.draw(r, area);
+    expect(r.textOps[0]?.text).toBe("13:05");
+    face = "analog";
+    const after = renderer(); // clear() does not wipe textOps: a fresh surface
+    module.draw(after, area);
+    expect(after.textOps.length).toBe(0); // the analog face draws pixels, no text
+    expect(after.pixel(32, 39)).toBe(0xffffff); // white hub of the analog dial
+  });
 });
 
 describe("digital face", () => {

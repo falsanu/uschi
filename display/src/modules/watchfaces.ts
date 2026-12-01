@@ -23,6 +23,13 @@ export function normalizeWatchface(value: string | undefined | null): Watchface 
 }
 
 /**
+ * The face to show: a fixed name (env) or a source that is re-evaluated
+ * every frame (the config file), so a face switch takes effect on the
+ * next frame - no respawn, no dark panel.
+ */
+export type FaceSource = string | (() => string);
+
+/**
  * Injectable time source so the faces are deterministically testable;
  * the default reads the Pi's local clock like the header clock does.
  */
@@ -55,18 +62,25 @@ function hand(cx: number, cy: number, fraction: number, length: number): [number
 
 export class WatchfacesModule implements Module {
   readonly name = "watchfaces";
-  readonly face: Watchface;
+  private faceSource: FaceSource;
   private font: FontInstance;
   private time: TimeSource;
 
-  constructor(face: string, font: FontInstance, options: { time?: TimeSource } = {}) {
-    this.face = normalizeWatchface(face);
+  constructor(face: FaceSource, font: FontInstance, options: { time?: TimeSource } = {}) {
+    this.faceSource = face;
     this.font = font;
     this.time = options.time ?? new SystemTimeSource();
   }
 
+  /** The current face: a provider source is re-read per frame (config
+   * file), a fixed string is normalized once. Unknown -> digital. */
+  get face(): Watchface {
+    const value = typeof this.faceSource === "function" ? this.faceSource() : this.faceSource;
+    return normalizeWatchface(value);
+  }
+
   start(): void {
-    // nothing to start: the face reads the local clock on every frame
+    // nothing to start: the face is read per frame, the clock on every draw
   }
 
   draw(renderer: Renderer, area: DrawArea): void {

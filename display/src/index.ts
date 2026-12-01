@@ -134,8 +134,10 @@ function pixelGifQuery(): string {
 /**
  * The watchfaces module's face: the frontend-persisted choice (data/
  * watchface.json, written by the webserver) wins, then WATCHFACE, then
- * digital. Guarded like pixelGifQuery; the module itself normalizes an
- * unknown face back to digital.
+ * digital. Read per frame (the module evaluates it every second), so a
+ * face switch takes effect on the next frame - no respawn needed.
+ * Guarded like pixelGifQuery; the module normalizes an unknown face
+ * back to digital.
  */
 function watchface(): string {
   try {
@@ -275,11 +277,12 @@ function buildRegistry(): Record<string, () => Module> {
   // (the folder is deploy-excluded, so the module creates and owns it)
   registry["pixelgifs"] = pixelGifs;
   // watch faces (issue #28): digital, analog or binary clock in the full
-  // content area; the face comes from data/watchface.json or WATCHFACE.
+  // content area; the face comes from data/watchface.json or WATCHFACE,
+  // re-read per frame for seamless switches.
   // Font: 10x20.bdf (Markus Kuhn's Unicode Fixed 10x20, the 5x8.bdf
   // family - the assets ship no spleen-10x20, and spleen-12x24 at 24 px
   // never fits the ~24 px content area of a 64 px panel)
-  registry["watchfaces"] = () => new WatchfacesModule(watchface(), loadFont("10x20.bdf"));
+  registry["watchfaces"] = () => new WatchfacesModule(() => watchface(), loadFont("10x20.bdf"));
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
   registry["draw"] = () =>

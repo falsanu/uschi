@@ -170,10 +170,10 @@ export default class Webserver extends Command {
           .status(500)
           .json({ error: `could not persist watchface: ${error?.message ?? error}` });
       }
-      // choosing a face means showing it: force a respawn even when
-      // watchfaces is already the active module - the child reads the
-      // fresh watchface.json on start (runService would no-op otherwise)
-      const ok = await this.serviceManager.runService("DisplayService", "watchfaces", { force: true });
+      // choosing a face means showing it: a running watchfaces module
+      // re-reads the file on its next frame (seamless switch), runService
+      // starts it when another module is active
+      const ok = await this.serviceManager.runService("DisplayService", "watchfaces");
       if (!ok) {
         return res.status(500).json({ error: "failed to start service: watchfaces" });
       }

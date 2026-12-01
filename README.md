@@ -32,6 +32,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Soccer results bl1/bl2 (openligaDB) | `soccer`, in `hud` | – |
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |
 | Animated pixel-art GIFs (local folder, optionally filled from Giphy) | `pixelgifs`, one gif slot in the `hudschool` rotation | `PIXEL_GIF_FOLDER`, optional `GIPHY_API_KEY`, `GIPHY_QUERY` |
+| Watch faces: pixel clocks (digital, analog, binary) in the full content area | `watchfaces` | optional `WATCHFACE`, or the face picker in the web UI |
 | Video | `video` | `VIDEO_FILE` |
 | Screensaver | `screensaver` | – |
 | Schimpfolino insults | `schimpfolino` | – |
@@ -42,7 +43,6 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/issues):
 [Snake](https://github.com/falsanu/uschi/issues/23),
 [Weather week](https://github.com/falsanu/uschi/issues/21),
-[Watch faces](https://github.com/falsanu/uschi/issues/28),
 [Spotify now playing](https://github.com/falsanu/uschi/issues/30),
 [Untis timetable](https://github.com/falsanu/uschi/issues/26),
 [UniFi network status](https://github.com/falsanu/uschi/issues/29),

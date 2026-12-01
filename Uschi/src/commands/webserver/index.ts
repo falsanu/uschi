@@ -28,6 +28,7 @@ const SERVICES: Record<string, string> = {
   tasks: "DisplayService:tasks",
   imageslider: "DisplayService:imageslider",
   pixelgifs: "DisplayService:pixelgifs",
+  watchfaces: "DisplayService:watchfaces",
   video: "VideoService",
   screensaver: "DisplayService:screensaver",
   schimpfolino: "DisplayService:schimpfolino",
@@ -135,6 +136,48 @@ export default class Webserver extends Command {
         return res.status(500).json({ error: "failed to start service: pixelgifs" });
       }
       res.json({ query, started: true });
+    });
+
+    // ---- watchfaces: the clock face (issue #28) ----
+    // Same pattern as the gif query: persisted in data/ (deploy-excluded),
+    // the display child reads the file on start; choosing a face shows it.
+    const watchfaceFile = path.resolve(__dirname, "..", "..", "..", "..", "data", "watchface.json");
+    const WATCHFACES = ["digital", "analog", "binary"];
+    const readWatchface = (): string | null => {
+      try {
+        const face = JSON.parse(fs.readFileSync(watchfaceFile, "utf8"))?.watchface;
+        const value = typeof face === "string" ? face.trim().toLowerCase() : "";
+        return WATCHFACES.includes(value) ? value : null;
+      } catch {
+        return null;
+      }
+    };
+
+    app.get("/watchface", (req: Request, res: Response) => {
+      res.json({ watchface: readWatchface() ?? process.env.WATCHFACE ?? "digital" });
+    });
+
+    app.post("/watchface", async (req: Request, res: Response): Promise<any> => {
+      const face = String(req.body?.watchface ?? "").trim().toLowerCase();
+      if (!WATCHFACES.includes(face)) {
+        return res.status(400).json({ error: `unknown watchface: ${face}` });
+      }
+      try {
+        fs.mkdirSync(path.dirname(watchfaceFile), { recursive: true });
+        fs.writeFileSync(watchfaceFile, JSON.stringify({ watchface: face }, null, 2));
+      } catch (error: any) {
+        return res
+          .status(500)
+          .json({ error: `could not persist watchface: ${error?.message ?? error}` });
+      }
+      // choosing a face means showing it: a running watchfaces module
+      // re-reads the file on its next frame (seamless switch), runService
+      // starts it when another module is active
+      const ok = await this.serviceManager.runService("DisplayService", "watchfaces");
+      if (!ok) {
+        return res.status(500).json({ error: "failed to start service: watchfaces" });
+      }
+      res.json({ watchface: face, started: true });
     });
 
     // ---- tasks: family chores + personal todo lists (JSON file, no DB) ----

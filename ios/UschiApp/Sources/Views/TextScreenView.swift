@@ -24,25 +24,7 @@ struct TextScreenView: View {
                 } header: {
                     Text("Text")
                 } footer: {
-                    Text("Wird nach 500 ms ohne weiteres Tippen an Uschi gesendet.")
-                }
-
-                Section("Schrift") {
-                    Picker("Font", selection: $font) {
-                        ForEach(DrawFont.allCases) { font in
-                            Text(font.rawValue).tag(font)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: font) { scheduleSend() }
-
-                    Picker("Ausrichtung", selection: $align) {
-                        Text("Links").tag(TextAlign.left)
-                        Text("Mitte").tag(TextAlign.center)
-                        Text("Rechts").tag(TextAlign.right)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: align) { scheduleSend() }
+                    Text("Wird nach 500 ms ohne weiteres Tippen an Uschi gesendet. Schrift und Ausrichtung stehen in der Werkzeugleiste.")
                 }
 
                 Section("Farbe") {
@@ -66,7 +48,45 @@ struct TextScreenView: View {
                 }
             }
             .navigationTitle("Text")
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    alignmentPicker
+                    fontMenu
+                }
+            }
         }
+    }
+
+    /// Alignment as icon-only segmented control: a small set of peer
+    /// choices that benefit from remaining visible (spec: commands).
+    private var alignmentPicker: some View {
+        Picker("Ausrichtung", selection: $align) {
+            Image(systemName: "text.alignleft").tag(TextAlign.left)
+            Image(systemName: "text.aligncenter").tag(TextAlign.center)
+            Image(systemName: "text.alignright").tag(TextAlign.right)
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 132)
+        .onChange(of: align) { scheduleSend() }
+        .accessibilityLabel("Ausrichtung")
+        .accessibilityValue(align.label)
+    }
+
+    /// Font as a menu with a checkmark on the current size; icon-only
+    /// label carries a localized accessibility name (spec).
+    private var fontMenu: some View {
+        Menu {
+            Picker("Schrift", selection: $font) {
+                ForEach(DrawFont.allCases) { font in
+                    Text(font.rawValue).tag(font)
+                }
+            }
+        } label: {
+            Image(systemName: "textformat.size")
+        }
+        .onChange(of: font) { scheduleSend() }
+        .accessibilityLabel("Schriftgröße")
+        .accessibilityValue(font.rawValue)
     }
 
     private func scheduleSend() {

@@ -48,7 +48,16 @@ enum TextAlign: String, CaseIterable, Identifiable {
     case left
     case center
     case right
+
     var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .left: return "Links"
+        case .center: return "Mitte"
+        case .right: return "Rechts"
+        }
+    }
 }
 
 /// The fixed swatch palette from the web frontend.

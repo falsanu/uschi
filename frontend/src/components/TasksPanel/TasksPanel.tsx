@@ -41,8 +41,8 @@ interface TasksData {
 const emptyChores = (): ChoreSet => ({ required: ['', ''], optional: ['', ''] });
 
 export function TasksPanel() {
-  // Same-origin: the frontend is served by the uschi webserver itself
-  const client = axios.create();
+  // same-origin by default; VITE_API_BASE retargets for local development
+  const client = axios.create({ baseURL: import.meta.env.VITE_API_BASE });
   const [data, setData] = useState<TasksData | null>(null);
   const [choreForm, setChoreForm] = useState<Record<string, ChoreSet>>({});
   const [todoPerson, setTodoPerson] = useState<string | null>(null);

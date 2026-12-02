@@ -38,8 +38,9 @@ At Uschis Frontdoor, you can decide which Content to show on Uschi.
 
 - clone the repo
 - `cd frontend/`
+- copy `.env.sample` to `.env.local` and point `VITE_API_BASE` at your Pi's webserver (unset = same-origin)
 - `npm run dev` to start dev server
-- `npm run build:uschi` to build frontend und copy to uschi
+- `npm run build` to build the production bundle (its dist ships with every deploy sync)
 
 
 ## npm scripts
@@ -49,7 +50,6 @@ At Uschis Frontdoor, you can decide which Content to show on Uschi.
 - `dev` – start development server
 - `build` – build production version of the app
 - `preview` – locally preview production build
-- `build:uschi` – build production version and copy to uschi
 
 ### Testing scripts
 

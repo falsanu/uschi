@@ -16,8 +16,10 @@ import {
 import { DrawComponent } from '../DrawComponent/DrawComponent';
 import { TasksPanel } from '../TasksPanel/TasksPanel';
 
-// same-origin: the frontend is served by the uschi webserver itself
-const client = axios.create();
+// same-origin by default: the frontend is served by the uschi webserver
+// itself; VITE_API_BASE (e.g. http://klaus.local:3000) retargets every
+// request for local development against a deployed Pi
+const client = axios.create({ baseURL: import.meta.env.VITE_API_BASE });
 
 // debounce: one POST after typing paused, not one per keystroke
 const MESSAGE_DEBOUNCE_MS = 500;

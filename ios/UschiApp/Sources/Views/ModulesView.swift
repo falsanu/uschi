@@ -88,6 +88,8 @@ struct ActionCardButton: View {
     var busy = false
     let action: () -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 10) {
@@ -104,9 +106,11 @@ struct ActionCardButton: View {
             .padding(EdgeInsets(top: 12, leading: 12, bottom: 16, trailing: 12))
         }
         .buttonStyle(ActionCardStyle(busy: busy))
-        // every tile is a square: equal width (from the grid) and
-        // equal height (from the aspect ratio), one line per title
-        .aspectRatio(1, contentMode: .fit)
+        // iPad: squares; iPhone: equal-width rectangles with one fixed
+        // height (the grid supplies equal widths, one-line titles make
+        // every tile the same height)
+        .aspectRatio(sizeClass == .regular ? 1 : nil, contentMode: .fit)
+        .frame(height: sizeClass == .compact ? 88 : nil)
         .accessibilityLabel(title)
         .accessibilityAddTraits(busy ? .isSelected : [])
     }

@@ -3,16 +3,18 @@
 # Connection and deploy settings for the target Raspberry Pi "klaus".
 # Used by setup-remote.sh and test-connection.sh; source it for custom commands.
 
-# Raspberry Pi connection details
-REMOTE_USER="janfanslau"
-REMOTE_HOST="klaus.local"
-REMOTE_PORT="22"
+# Raspberry Pi connection details (env-overridable defaults: export
+# REMOTE_USER / REMOTE_HOST / REMOTE_PORT to target another device)
+REMOTE_USER="${REMOTE_USER:-janfanslau}"
+REMOTE_HOST="${REMOTE_HOST:-klaus.local}"
+REMOTE_PORT="${REMOTE_PORT:-22}"
 
 # Uschi installation directory on the Raspberry Pi
-REMOTE_INSTALL_DIR="/opt/uschi2026"
+REMOTE_INSTALL_DIR="${REMOTE_INSTALL_DIR:-/opt/uschi2026}"
 
-# Local project directory
-LOCAL_PROJECT_DIR="/Users/janfanslau/Documents/Code/Projekte/uschi"
+# Local project directory (default: the main checkout; override when
+# deploying from a git worktree)
+LOCAL_PROJECT_DIR="${LOCAL_PROJECT_DIR:-/Users/janfanslau/Documents/Code/Projekte/uschi}"
 
 # SSH options: key auth only, fail fast, no prompts.
 # Host keys go into the regular known_hosts (accepted once on first connect),

@@ -54,7 +54,12 @@ export default class Webserver extends Command {
 
     const app: Express = express();
     const port = process.env.PORT || 3000;
-    app.use(cors());
+    // CORS: same-origin in production - the webserver serves the frontend
+    // itself, so no cross-origin requests happen. CORS_ORIGIN lets one
+    // explicit origin through for development (e.g. the vite dev server
+    // at http://localhost:5173 talking to a remote webserver).
+    const corsOrigin = process.env.CORS_ORIGIN;
+    app.use(cors(corsOrigin ? { origin: corsOrigin } : { origin: false }));
     app.use(express.json());
     app.use(express.urlencoded({ extended: true }));
     // The built frontend lives inside the deploy tree (one root on the Pi);
@@ -256,9 +261,8 @@ export default class Webserver extends Command {
 
     const io = new Server(server, {
       cors: {
-        // same policy as the express cors() middleware above: the
-        // served frontend (dev: localhost:5173) is always allowed
-        origin: true,
+        // same policy as the express cors middleware above
+        origin: corsOrigin ?? false,
         methods: ["GET", "POST"],
       },
     });

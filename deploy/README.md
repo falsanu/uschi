@@ -27,7 +27,7 @@ device, and 64-bit flicker behavior is unproven.
 
 ## Files
 
-- `config.sh` — all settings. Source it for custom SSH/rsync commands.
+- `config.sh` — all settings, env-overridable defaults (`REMOTE_HOST`, `REMOTE_USER`, `REMOTE_PORT`, `REMOTE_INSTALL_DIR`, `LOCAL_PROJECT_DIR`). Source it for custom SSH/rsync commands.
 - `setup-remote.sh` — one-time: creates `/opt/uschi2026` on klaus (idempotent).
 - `bootstrap-pi.sh` — full fresh-Pi setup: Node 26, apt deps (incl. libavdevice-dev),
   install root, sync + build, video-viewer from source, systemd unit. The

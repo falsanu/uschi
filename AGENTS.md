@@ -15,3 +15,7 @@ The five canonical triage labels are used as-is: `needs-triage`, `needs-info`, `
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### iOS app design
+
+The native iOS app follows the interface specification `docs/Uschi-Design/USCHI_IOS_DESIGN.md` (dark-only visual language, navigation, layout rules; original reference captures under `docs/Uschi-Design/references/`). Read it before building or reviewing SwiftUI screens in `ios/UschiApp`.

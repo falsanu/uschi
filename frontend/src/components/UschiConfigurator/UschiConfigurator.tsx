@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   IconActivity,
-  IconBabyCarriage,
+  IconBackpack,
   IconBallFootball,
   IconBook,
   IconBrush,
@@ -92,7 +92,7 @@ const SERVICE_BUTTONS: Array<{
   { service: 'bvg', label: 'BVG', icon: IconBus },
   { service: 'fluidd', label: 'Fluidd', icon: IconPrinter },
   { service: 'newsticker', label: 'News', icon: IconNews },
-  { service: 'kidsnews', label: 'Kids-News', icon: IconBabyCarriage },
+  { service: 'kidsnews', label: 'Kids-News', icon: IconBackpack },
   { service: 'wordoftheday', label: 'Wort des Tages', icon: IconBook },
   { service: 'tasks', label: 'Tasks', icon: IconListCheck },
   { service: 'imageslider', label: 'Images', icon: IconPhoto },
@@ -103,8 +103,8 @@ const SERVICE_BUTTONS: Array<{
   { service: 'video', label: 'Video', icon: IconMovie },
   { service: 'schimpfolino', label: 'Schimpfolino', icon: IconMoodAngry },
   { service: 'jokeoftheday', label: 'Witz des Tages', icon: IconMoodSmile },
-  { service: 'status', label: 'Status', icon: IconActivity },
   { service: 'draw', label: 'Draw', icon: IconBrush },
+  { service: 'status', label: 'Status', icon: IconActivity },
   { service: 'off', label: 'aus', icon: IconPower, color: 'red' },
 ];
 

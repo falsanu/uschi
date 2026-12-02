@@ -16,55 +16,78 @@ struct TextScreenView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextEditor(text: $text)
-                        .frame(minHeight: 100)
-                        .onChange(of: text) { scheduleSend() }
-                } header: {
-                    Text("Text")
-                } footer: {
-                    Text("Wird automatisch nach 500 ms an Uschi gesendet.")
-                }
+            ZStack {
+                UschiTheme.background.ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 12) {
+                        panel("Text") {
+                            TextEditor(text: $text)
+                                .scrollContentBackground(.hidden)
+                                .background(UschiTheme.panelHighlight)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .frame(minHeight: 100)
+                                .onChange(of: text) { scheduleSend() }
+                                .overlay(alignment: .bottom) {
+                                    Text("Automatischer Versand nach 500 ms")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 10)
+                                        .padding(.bottom, 6)
+                                }
+                        }
 
-                Section("Schrift") {
-                    Picker("Font", selection: $font) {
-                        ForEach(DrawFont.allCases) { font in
-                            Text(font.rawValue).tag(font)
+                        panel("Schrift") {
+                            VStack(spacing: 12) {
+                                Picker("Font", selection: $font) {
+                                    ForEach(DrawFont.allCases) { font in
+                                        Text(font.rawValue).tag(font)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                                .onChange(of: font) { scheduleSend() }
+
+                                Picker("Ausrichtung", selection: $align) {
+                                    Text("Links").tag(TextAlign.left)
+                                    Text("Mitte").tag(TextAlign.center)
+                                    Text("Rechts").tag(TextAlign.right)
+                                }
+                                .pickerStyle(.segmented)
+                                .onChange(of: align) { scheduleSend() }
+                            }
+                        }
+
+                        panel("Farbe") {
+                            ColorSwatches(selection: $colorHex)
+                                .onChange(of: colorHex) { scheduleSend() }
+                        }
+
+                        Button(role: .destructive) {
+                            clearText()
+                        } label: {
+                            Label("Text löschen", systemImage: "eraser")
+                        }
+                        .buttonStyle(PanelButtonStyle(destructive: true))
+                        .padding(.horizontal, 14)
+
+                        if let sendError {
+                            StatusChip(text: sendError, state: .warning)
+                                .padding(.horizontal, 14)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .onChange(of: font) { scheduleSend() }
-
-                    Picker("Ausrichtung", selection: $align) {
-                        Text("Links").tag(TextAlign.left)
-                        Text("Mitte").tag(TextAlign.center)
-                        Text("Rechts").tag(TextAlign.right)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: align) { scheduleSend() }
-                }
-
-                Section("Farbe") {
-                    ColorSwatches(selection: $colorHex)
-                        .onChange(of: colorHex) { scheduleSend() }
-                }
-
-                Section {
-                    Button("Text löschen", role: .destructive) {
-                        clearText()
-                    }
-                }
-
-                if let sendError {
-                    Section {
-                        Label(sendError, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.red)
-                    }
+                    .padding(.bottom, 24)
                 }
             }
             .navigationTitle("Text")
         }
+    }
+
+    private func panel(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PanelTitle(title)
+            content()
+        }
+        .panel()
+        .padding(.horizontal, 14)
     }
 
     private func scheduleSend() {
@@ -107,7 +130,7 @@ struct ColorSwatches: View {
     @Binding var selection: String
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             ColorPicker(
                 "Farbe",
                 selection: Binding(
@@ -115,19 +138,19 @@ struct ColorSwatches: View {
                     set: { selection = $0.hexString }
                 )
             )
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 ForEach(colorSwatches, id: \.self) { hex in
                     Button {
                         selection = hex
                     } label: {
-                        RoundedRectangle(cornerRadius: 6)
+                        RoundedRectangle(cornerRadius: 8)
                             .fill(Color(hex: hex) ?? .white)
                             .aspectRatio(1, contentMode: .fit)
                             .overlay {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .stroke(
-                                        selection == hex ? Color.primary : Color.clear,
-                                        lineWidth: 2
+                                RoundedRectangle(cornerRadius: 8)
+                                    .strokeBorder(
+                                        selection == hex ? UschiTheme.accent : UschiTheme.panelStroke,
+                                        lineWidth: selection == hex ? 2 : 1
                                     )
                             }
                     }

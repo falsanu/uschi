@@ -18,49 +18,63 @@ struct SettingsScreenView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("http://klaus.local:3000", text: $settings.baseURLString)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .onSubmit(normalize)
-                    Button("Normalisieren", action: normalize)
-                        .font(.footnote)
-                } header: {
-                    Text("Server")
-                } footer: {
-                    Text("Basis-URL des Uschi-Webservers auf dem Raspberry Pi. Wird beim Tippen gespeichert.")
-                }
-
-                Section("Verbindungsstatus") {
-                    Button {
-                        testConnection()
-                    } label: {
-                        if case .running = testState {
-                            HStack {
-                                Text("Verbindung testen")
-                                Spacer()
-                                ProgressView()
+            ZStack {
+                UschiTheme.background.ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 12) {
+                        panel("Server") {
+                            VStack(alignment: .leading, spacing: 10) {
+                                TextField("http://klaus.local:3000", text: $settings.baseURLString)
+                                    .keyboardType(.URL)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .textFieldStyle(.roundedBorder)
+                                    .onSubmit(normalize)
+                                Text("Basis-URL des Uschi-Webservers auf dem Raspberry Pi. Wird beim Tippen gespeichert.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
-                        } else {
-                            Text("Verbindung testen")
+                        }
+
+                        panel("Verbindungsstatus") {
+                            VStack(spacing: 12) {
+                                Button {
+                                    testConnection()
+                                } label: {
+                                    if case .running = testState {
+                                        HStack {
+                                            Text("Verbindung testen")
+                                            Spacer()
+                                            ProgressView()
+                                        }
+                                    } else {
+                                        Text("Verbindung testen")
+                                    }
+                                }
+                                .buttonStyle(AccentButtonStyle())
+                                .disabled(isRunning)
+
+                                statusRow
+                            }
+                        }
+
+                        panel("Über") {
+                            HStack(spacing: 8) {
+                                Image(systemName: "info.circle")
+                                    .foregroundStyle(.secondary)
+                                Text("Uschi v\(uschiVersion ?? "—")")
+                                Spacer()
+                            }
+                            .font(.body)
+                        }
+
+                        panel("Hinweis") {
+                            Text("iPad und Raspberry Pi müssen sich im selben WLAN befinden. Der Pi erreicht die App über die Basis-URL; unsicheres http:// ist für das lokale Netzwerk erlaubt (ATS-Ausnahme in Info.plist).")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
                     }
-                    .disabled(isRunning)
-
-                    statusRow
-                }
-
-                Section("Über") {
-                    Label("Uschi v\(uschiVersion ?? "—")", systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
-                }
-
-                Section {
-                    Text("iPad und Raspberry Pi müssen sich im selben WLAN befinden. Der Pi erreicht die App über die Basis-URL; unsicheres http:// ist für das lokale Netzwerk erlaubt (ATS-Ausnahme in Info.plist).")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    .padding(.bottom, 24)
                 }
             }
             .navigationTitle("Einstellungen")
@@ -72,18 +86,23 @@ struct SettingsScreenView: View {
     private var statusRow: some View {
         switch testState {
         case .idle:
-            Label("Noch nicht getestet", systemImage: "questionmark.circle")
-                .foregroundStyle(.secondary)
+            StatusChip(text: "Noch nicht getestet")
         case .running:
-            Label("Teste Verbindung…", systemImage: "arrow.triangle.2.circlepath")
-                .foregroundStyle(.secondary)
+            StatusChip(text: "Teste Verbindung…")
         case .ok(let millis):
-            Label("Erreichbar (\(millis) ms)", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            StatusChip(text: "Erreichbar (\(millis) ms)", state: .success)
         case .failed(let message):
-            Label(message, systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+            StatusChip(text: message, state: .warning)
         }
+    }
+
+    private func panel(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PanelTitle(title)
+            content()
+        }
+        .panel()
+        .padding(.horizontal, 14)
     }
 
     private var isRunning: Bool {

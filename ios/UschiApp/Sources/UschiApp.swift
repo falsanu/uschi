@@ -16,6 +16,9 @@ struct UschiApp: App {
             RootView(client: client)
                 .environmentObject(settings)
                 .environment(\.uschiClient, client)
+                // Airframe-style: the app is a control tool, dark only
+                .preferredColorScheme(.dark)
+                .tint(UschiTheme.accent)
                 .onAppear { client.baseURL = settings.baseURL }
                 .onChange(of: settings.baseURLString) { _, newValue in
                     client.baseURL = UschiClient.sanitizedBaseURL(newValue) ?? SettingsStore.fallbackURL
@@ -30,21 +33,84 @@ struct UschiApp: App {
     }
 }
 
+/// The five areas of the app, reachable from the tab bar (iPhone) or
+/// the sidebar (iPad, like the reference app's session list).
+enum Destination: String, Hashable, CaseIterable, Identifiable {
+    case modules
+    case text
+    case draw
+    case tasks
+    case settings
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .modules: return "Module"
+        case .text: return "Text"
+        case .draw: return "Zeichnen"
+        case .tasks: return "Tasks"
+        case .settings: return "Einstellungen"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .modules: return "square.grid.2x2"
+        case .text: return "textformat"
+        case .draw: return "scribble.variable"
+        case .tasks: return "checklist"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
 struct RootView: View {
     let client: UschiClient
 
     var body: some View {
+        // iPad (regular width): sidebar like the reference app;
+        // iPhone (compact): tab bar
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            sidebarLayout
+        } else {
+            tabLayout
+        }
+    }
+
+    private var tabLayout: some View {
         TabView {
-            ModulesView()
-                .tabItem { Label("Module", systemImage: "square.grid.2x2") }
-            TextScreenView()
-                .tabItem { Label("Text", systemImage: "textformat") }
-            DrawScreenView()
-                .tabItem { Label("Zeichnen", systemImage: "scribble.variable") }
-            TasksScreenView(client: client)
-                .tabItem { Label("Tasks", systemImage: "checklist") }
-            SettingsScreenView()
-                .tabItem { Label("Einstellungen", systemImage: "gearshape") }
+            ForEach(Destination.allCases) { destination in
+                screen(destination)
+                    .tabItem { Label(destination.label, systemImage: destination.icon) }
+            }
+        }
+    }
+
+    @State private var selectedDestination: Destination? = .modules
+
+    private var sidebarLayout: some View {
+        NavigationSplitView {
+            List(selection: $selectedDestination) {
+                ForEach(Destination.allCases) { destination in
+                    Label(destination.label, systemImage: destination.icon)
+                        .tag(destination)
+                }
+            }
+            .navigationTitle("Uschi")
+        } detail: {
+            screen(selectedDestination ?? .modules)
+        }
+    }
+
+    @ViewBuilder
+    private func screen(_ destination: Destination) -> some View {
+        switch destination {
+        case .modules: ModulesView()
+        case .text: TextScreenView()
+        case .draw: DrawScreenView()
+        case .tasks: TasksScreenView(client: client)
+        case .settings: SettingsScreenView()
         }
     }
 }

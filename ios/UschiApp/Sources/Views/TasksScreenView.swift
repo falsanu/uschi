@@ -23,31 +23,42 @@ struct TasksScreenView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            ProgressView("Lade Aufgaben…")
+            ZStack {
+                UschiTheme.background.ignoresSafeArea()
+                ProgressView("Lade Aufgaben…")
+            }
         case .unreachable:
-            ContentUnavailableView(
-                "Aufgaben nicht erreichbar",
-                systemImage: "wifi.exclamationmark",
-                description: Text("Keine Verbindung zum Uschi-Server. Verbindung in den Einstellungen prüfen.")
-            )
+            ZStack {
+                UschiTheme.background.ignoresSafeArea()
+                ContentUnavailableView(
+                    "Aufgaben nicht erreichbar",
+                    systemImage: "wifi.exclamationmark",
+                    description: Text("Keine Verbindung zum Uschi-Server. Verbindung in den Einstellungen prüfen.")
+                )
+            }
         case .loaded:
             tasksList
         }
     }
 
     private var tasksList: some View {
-        List {
-            if let error = model.actionError {
-                Section {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
-                        .font(.footnote)
+        ZStack {
+            UschiTheme.background.ignoresSafeArea()
+            List {
+                if let error = model.actionError {
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(UschiTheme.warning)
+                            .font(.footnote)
+                    }
                 }
-            }
 
-            choresSection
-            monthlySection
-            todosSection
+                choresSection
+                monthlySection
+                todosSection
+            }
+            .scrollContentBackground(.hidden)
+            .listRowSpacing(10)
         }
     }
 
@@ -57,17 +68,23 @@ struct TasksScreenView: View {
         Section {
             ForEach(model.kids, id: \.self) { kid in
                 choreRow(kid: kid)
+                    .listRowBackground(UschiTheme.panel)
             }
             Button("Speichern") {
                 Task { await model.saveChores() }
             }
+            .listRowBackground(UschiTheme.panel)
             Button("Neue Woche (Aufgaben leeren)", role: .destructive) {
                 Task { await model.newWeek() }
             }
+            .listRowBackground(UschiTheme.panel)
         } header: {
-            Text("Wochenaufgaben")
-        } footer: {
-            Text("2 Pflicht- und 2 freiwillige Aufgaben pro Kind")
+            VStack(alignment: .leading, spacing: 2) {
+                PanelTitle("Wochenaufgaben")
+                Text("2 Pflicht- und 2 freiwillige Aufgaben pro Kind")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
         }
     }
 
@@ -115,13 +132,16 @@ struct TasksScreenView: View {
         Section {
             if let monthly = model.data?.monthly {
                 bottlesRow(monthly)
+                    .listRowBackground(UschiTheme.panel)
                 disneyPlusRow(monthly)
+                    .listRowBackground(UschiTheme.panel)
                 Button("Neuer Monat (Haken zurücksetzen)", role: .destructive) {
                     Task { await model.newMonth() }
                 }
+                .listRowBackground(UschiTheme.panel)
             }
         } header: {
-            Text("Monatliches")
+            PanelTitle("Monatliches")
         }
     }
 
@@ -193,6 +213,7 @@ struct TasksScreenView: View {
                 }
             }
             .pickerStyle(.menu)
+            .listRowBackground(UschiTheme.panel)
 
             ForEach(model.data?.todos[model.todoPerson ?? ""] ?? []) { todo in
                 Button {
@@ -200,7 +221,7 @@ struct TasksScreenView: View {
                 } label: {
                     HStack {
                         Image(systemName: todo.done ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(todo.done ? Color.green : Color.secondary)
+                            .foregroundStyle(todo.done ? UschiTheme.success : Color.secondary)
                         Text(todo.text)
                             .strikethrough(todo.done)
                             .foregroundStyle(todo.done ? Color.secondary : Color.primary)
@@ -208,6 +229,7 @@ struct TasksScreenView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .listRowBackground(UschiTheme.panel)
             }
 
             HStack {
@@ -218,14 +240,19 @@ struct TasksScreenView: View {
                 }
                 .disabled(model.newTodo.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .listRowBackground(UschiTheme.panel)
 
             Button("Erledigte aufräumen") {
                 Task { await model.cleanupTodos() }
             }
+            .listRowBackground(UschiTheme.panel)
         } header: {
-            Text("Todos")
-        } footer: {
-            Text("Deine eigene Liste – hinzufügen, abhaken, aufräumen")
+            VStack(alignment: .leading, spacing: 2) {
+                PanelTitle("Todos")
+                Text("Deine eigene Liste – hinzufügen, abhaken, aufräumen")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
         }
     }
 }

@@ -24,39 +24,44 @@ struct DrawScreenView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    connectionStatus
+            ZStack {
+                UschiTheme.background.ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 12) {
+                        connectionStatus
 
-                    drawSurface
-
-                    ColorSwatches(selection: $penColorHex)
-
-                    HStack(spacing: 12) {
-                        Button {
-                            startDrawModule()
-                        } label: {
-                            Label("Draw starten", systemImage: "play")
-                                .frame(maxWidth: .infinity)
+                        panel("Matrix 192 × 128") {
+                            drawSurface
                         }
-                        .buttonStyle(.borderedProminent)
 
-                        Button(role: .destructive) {
-                            clearDrawing()
-                        } label: {
-                            Label("Zeichnung löschen", systemImage: "eraser")
-                                .frame(maxWidth: .infinity)
+                        panel("Stiftfarbe") {
+                            ColorSwatches(selection: $penColorHex)
                         }
-                        .buttonStyle(.bordered)
-                    }
 
-                    if let moduleError {
-                        Label(moduleError, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.red)
-                            .font(.footnote)
+                        HStack(spacing: 12) {
+                            Button {
+                                startDrawModule()
+                            } label: {
+                                Label("Draw starten", systemImage: "play.fill")
+                            }
+                            .buttonStyle(AccentButtonStyle())
+
+                            Button(role: .destructive) {
+                                clearDrawing()
+                            } label: {
+                                Label("Zeichnung löschen", systemImage: "eraser")
+                            }
+                            .buttonStyle(PanelButtonStyle(destructive: true))
+                        }
+                        .padding(.horizontal, 14)
+
+                        if let moduleError {
+                            StatusChip(text: moduleError, state: .warning)
+                                .padding(.horizontal, 14)
+                        }
                     }
+                    .padding(.bottom, 24)
                 }
-                .padding()
             }
             .navigationTitle("Zeichnen")
             .onAppear { reconnect() }
@@ -66,13 +71,13 @@ struct DrawScreenView: View {
 
     private var connectionStatus: some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(socket.status == .connected ? Color.green : Color.orange)
-                .frame(width: 10, height: 10)
-            Text(socket.status.label)
-                .foregroundStyle(.secondary)
+            StatusChip(
+                text: "Socket: \(socket.status.label)",
+                state: socket.status == .connected ? .success : .warning
+            )
             Spacer()
         }
+        .padding(.horizontal, 14)
     }
 
     private var drawSurface: some View {
@@ -99,7 +104,20 @@ struct DrawScreenView: View {
             .onChange(of: proxy.size) { canvasSize = proxy.size }
         }
         .aspectRatio(CGFloat(DrawGeometry.matrixWidth) / CGFloat(DrawGeometry.matrixHeight), contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(UschiTheme.panelStroke, lineWidth: 1)
+        )
+    }
+
+    private func panel(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PanelTitle(title)
+            content()
+        }
+        .panel()
+        .padding(.horizontal, 14)
     }
 
     private func render(stroke: Stroke, in context: inout GraphicsContext, scaleX: CGFloat, scaleY: CGFloat) {

@@ -1,10 +1,12 @@
 import Foundation
 
 /// One module button: the route segment hit on GET /startservice/<route>
-/// (lowercase) and the label shown like in the web frontend.
+/// (lowercase), the label shown like in the web frontend, and the SF
+/// Symbol on the button tile.
 struct ServiceEntry: Identifiable, Hashable {
     let route: String
     let label: String
+    var icon: String = "square.grid.2x2"
     var id: String { route }
 }
 
@@ -12,27 +14,27 @@ struct ServiceEntry: Identifiable, Hashable {
 /// (decision in issue #41): no SERVICES aliases, lowercase routes.
 /// `off` is separate; draw is started from the Zeichnen screen.
 let serviceCatalog: [ServiceEntry] = [
-    ServiceEntry(route: "hud", label: "HUD"),
-    ServiceEntry(route: "hudschool", label: "School"),
-    ServiceEntry(route: "soccer", label: "Soccer"),
-    ServiceEntry(route: "bvg", label: "BVG"),
-    ServiceEntry(route: "fluidd", label: "Fluidd"),
-    ServiceEntry(route: "newsticker", label: "News"),
-    ServiceEntry(route: "kidsnews", label: "Kids-News"),
-    ServiceEntry(route: "wordoftheday", label: "Wort des Tages"),
-    ServiceEntry(route: "tasks", label: "Tasks"),
-    ServiceEntry(route: "imageslider", label: "Images"),
-    ServiceEntry(route: "pixelgifs", label: "GIFs"),
-    ServiceEntry(route: "weatherweek", label: "Wetterwoche"),
-    ServiceEntry(route: "watchfaces", label: "Uhr"),
-    ServiceEntry(route: "screensaver", label: "Screensaver"),
-    ServiceEntry(route: "video", label: "Video"),
-    ServiceEntry(route: "schimpfolino", label: "Schimpfolino"),
-    ServiceEntry(route: "jokeoftheday", label: "Witz des Tages"),
+    ServiceEntry(route: "hud", label: "HUD", icon: "gauge.with.dots.needle.bottom.50percent"),
+    ServiceEntry(route: "hudschool", label: "School", icon: "book"),
+    ServiceEntry(route: "soccer", label: "Soccer", icon: "sportscourt"),
+    ServiceEntry(route: "bvg", label: "BVG", icon: "bus.doubledecker"),
+    ServiceEntry(route: "fluidd", label: "Fluidd", icon: "printer"),
+    ServiceEntry(route: "newsticker", label: "News", icon: "newspaper"),
+    ServiceEntry(route: "kidsnews", label: "Kids-News", icon: "sparkles"),
+    ServiceEntry(route: "wordoftheday", label: "Wort des Tages", icon: "text.book.closed"),
+    ServiceEntry(route: "tasks", label: "Tasks", icon: "checklist"),
+    ServiceEntry(route: "imageslider", label: "Images", icon: "photo.on.rectangle.angled"),
+    ServiceEntry(route: "pixelgifs", label: "GIFs", icon: "film"),
+    ServiceEntry(route: "weatherweek", label: "Wetterwoche", icon: "cloud.sun"),
+    ServiceEntry(route: "watchfaces", label: "Uhr", icon: "clock"),
+    ServiceEntry(route: "screensaver", label: "Screensaver", icon: "zzz"),
+    ServiceEntry(route: "video", label: "Video", icon: "video"),
+    ServiceEntry(route: "schimpfolino", label: "Schimpfolino", icon: "quote.bubble"),
+    ServiceEntry(route: "jokeoftheday", label: "Witz des Tages", icon: "face.smiling"),
 ]
 
 /// The off button (stops every service on the Pi).
-let offEntry = ServiceEntry(route: "off", label: "Aus")
+let offEntry = ServiceEntry(route: "off", label: "Aus", icon: "power")
 
 /// The three text styles the draw module understands (see display draw.ts).
 enum DrawFont: String, CaseIterable, Identifiable {

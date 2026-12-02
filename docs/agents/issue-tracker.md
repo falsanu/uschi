@@ -19,6 +19,10 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
+## Pull request titles
+
+Title a PR by its issue: short and starting with the issue number — `#41 iOS app`, `#44 Version and status`. Whoever scans the PR list (GitHub, session overviews, terminal) must identify the issue at a glance; a long descriptive title hides the number at the end and the issues blur together.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

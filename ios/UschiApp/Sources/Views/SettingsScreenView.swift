@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Settings screen: the base URL of the uschi webserver (UserDefaults,
-/// default http://klaus.local:3000) plus a tested connection status.
+/// default http://klaus.local:3000) plus a tested connection status
+/// and the uschi version from GET /api/status.
 struct SettingsScreenView: View {
     @EnvironmentObject private var settings: SettingsStore
     @Environment(\.uschiClient) private var client
@@ -14,67 +15,53 @@ struct SettingsScreenView: View {
     }
 
     @State private var testState: TestState = .idle
+    @State private var showProgress = false
     @State private var uschiVersion: String?
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                UschiTheme.background.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 12) {
-                        panel("Server") {
-                            VStack(alignment: .leading, spacing: 10) {
-                                TextField("http://klaus.local:3000", text: $settings.baseURLString)
-                                    .keyboardType(.URL)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .textFieldStyle(.roundedBorder)
-                                    .onSubmit(normalize)
-                                Text("Basis-URL des Uschi-Webservers auf dem Raspberry Pi. Wird beim Tippen gespeichert.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+            Form {
+                Section {
+                    TextField("http://klaus.local:3000", text: $settings.baseURLString)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onSubmit(normalize)
+                } header: {
+                    Text("Server")
+                } footer: {
+                    Text("Basis-URL des Uschi-Webservers auf dem Raspberry Pi. Wird beim Tippen gespeichert.")
+                }
+
+                Section {
+                    Button {
+                        testConnection()
+                    } label: {
+                        HStack {
+                            Text("Verbindung testen")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            if showProgress {
+                                ProgressView()
                             }
-                        }
-
-                        panel("Verbindungsstatus") {
-                            VStack(spacing: 12) {
-                                Button {
-                                    testConnection()
-                                } label: {
-                                    if case .running = testState {
-                                        HStack {
-                                            Text("Verbindung testen")
-                                            Spacer()
-                                            ProgressView()
-                                        }
-                                    } else {
-                                        Text("Verbindung testen")
-                                    }
-                                }
-                                .buttonStyle(AccentButtonStyle())
-                                .disabled(isRunning)
-
-                                statusRow
-                            }
-                        }
-
-                        panel("Über") {
-                            HStack(spacing: 8) {
-                                Image(systemName: "info.circle")
-                                    .foregroundStyle(.secondary)
-                                Text("Uschi v\(uschiVersion ?? "—")")
-                                Spacer()
-                            }
-                            .font(.body)
-                        }
-
-                        panel("Hinweis") {
-                            Text("iPad und Raspberry Pi müssen sich im selben WLAN befinden. Der Pi erreicht die App über die Basis-URL; unsicheres http:// ist für das lokale Netzwerk erlaubt (ATS-Ausnahme in Info.plist).")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
                         }
                     }
-                    .padding(.bottom, 24)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isRunning)
+
+                    statusRow
+                } header: {
+                    Text("Verbindungsstatus")
+                }
+
+                Section {
+                    LabeledContent("Version") {
+                        Text("Uschi v\(uschiVersion ?? "—")")
+                    }
+                } header: {
+                    Text("Über")
+                } footer: {
+                    Text("iPad und Raspberry Pi müssen sich im selben WLAN befinden; unsicheres http:// ist für das lokale Netzwerk erlaubt (ATS-Ausnahme in Info.plist). Die Version liefert GET /api/status (Issue #44).")
                 }
             }
             .navigationTitle("Einstellungen")
@@ -86,23 +73,16 @@ struct SettingsScreenView: View {
     private var statusRow: some View {
         switch testState {
         case .idle:
-            StatusChip(text: "Noch nicht getestet")
+            StatusLine(text: "Noch nicht getestet")
         case .running:
-            StatusChip(text: "Teste Verbindung…")
+            StatusLine(text: "Teste Verbindung…", color: .orange)
         case .ok(let millis):
-            StatusChip(text: "Erreichbar (\(millis) ms)", state: .success)
+            // monospaced digits: the value changes between runs
+            StatusLine(text: "Erreichbar (\(millis) ms)", color: .green)
+                .monospacedDigit()
         case .failed(let message):
-            StatusChip(text: message, state: .warning)
+            StatusLine(text: message, color: .red)
         }
-    }
-
-    private func panel(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            PanelTitle(title)
-            content()
-        }
-        .panel()
-        .padding(.horizontal, 14)
     }
 
     private var isRunning: Bool {
@@ -121,6 +101,13 @@ struct SettingsScreenView: View {
             return
         }
         testState = .running
+        // spec: delay the progress presentation by 500 ms to avoid a
+        // flash during short operations
+        showProgress = false
+        Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if isRunning { showProgress = true }
+        }
         let started = Date()
         let probe = UschiClient(baseURL: base)
         Task {

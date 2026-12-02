@@ -16,9 +16,9 @@ struct UschiApp: App {
             RootView(client: client)
                 .environmentObject(settings)
                 .environment(\.uschiClient, client)
-                // Airframe-style: the app is a control tool, dark only
+                // USCHI_IOS_DESIGN.md: dark-only appearance throughout,
+                // the lime AccentColor comes from the asset catalog
                 .preferredColorScheme(.dark)
-                .tint(UschiTheme.accent)
                 .onAppear { client.baseURL = settings.baseURL }
                 .onChange(of: settings.baseURLString) { _, newValue in
                     client.baseURL = UschiClient.sanitizedBaseURL(newValue) ?? SettingsStore.fallbackURL
@@ -110,9 +110,10 @@ struct RootView: View {
 
     // --screen=<destination> opens a specific screen (headless review)
     @State private var selectedDestination: Destination? = Destination.fromLaunchArguments()
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     private var sidebarLayout: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $selectedDestination) {
                 ForEach(Destination.allCases) { destination in
                     Label(destination.label, systemImage: destination.icon)
@@ -120,6 +121,9 @@ struct RootView: View {
                 }
             }
             .navigationTitle("Uschi")
+            // USCHI_IOS_DESIGN.md "Build an iPad workspace": sidebar
+            // requests 260 pt minimum, 280 ideal and 340 maximum
+            .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 340)
         } detail: {
             screen(selectedDestination ?? .modules)
         }

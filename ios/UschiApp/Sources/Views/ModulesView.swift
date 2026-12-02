@@ -9,27 +9,24 @@ struct ModulesView: View {
     @State private var startedLabel: String?
     @State private var failureText: String?
 
-    private let columns = [GridItem(.adaptive(minimum: 130), spacing: 10)]
+    private let columns = [GridItem(.adaptive(minimum: 130), spacing: 12)]
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                UschiTheme.background.ignoresSafeArea()
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(serviceCatalog) { entry in
-                            moduleTile(entry)
-                        }
-                        offTile
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(serviceCatalog) { entry in
+                        moduleCard(entry)
                     }
-                    .padding()
+                    offCard
                 }
+                .padding()
                 .safeAreaInset(edge: .bottom) {
                     if let startedLabel {
-                        StatusChip(text: "Modul \(startedLabel) gestartet", state: .success)
+                        StatusLine(text: "Modul \(startedLabel) gestartet", color: .green)
                             .padding(.bottom, 8)
                     } else if let failureText {
-                        StatusChip(text: failureText, state: .warning)
+                        StatusLine(text: failureText, color: .red)
                             .padding(.bottom, 8)
                     }
                 }
@@ -38,42 +35,26 @@ struct ModulesView: View {
         }
     }
 
-    private func moduleTile(_ entry: ServiceEntry) -> some View {
-        Button {
+    private func moduleCard(_ entry: ServiceEntry) -> some View {
+        ActionCardButton(
+            icon: entry.icon,
+            title: entry.label,
+            busy: busyRoute == entry.route
+        ) {
             activate(entry)
-        } label: {
-            VStack(spacing: 8) {
-                Image(systemName: entry.icon)
-                    .font(.title2)
-                    .foregroundStyle(busyRoute == entry.route ? UschiTheme.accent : .white)
-                Text(entry.label)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
         }
-        .buttonStyle(TileButtonStyle(highlighted: busyRoute == entry.route))
         .disabled(busyRoute != nil)
     }
 
-    private var offTile: some View {
-        Button {
+    private var offCard: some View {
+        ActionCardButton(
+            icon: offEntry.icon,
+            title: offEntry.label,
+            destructive: true,
+            busy: busyRoute == offEntry.route
+        ) {
             activate(offEntry)
-        } label: {
-            VStack(spacing: 8) {
-                Image(systemName: offEntry.icon)
-                    .font(.title2)
-                    .foregroundStyle(UschiTheme.warning)
-                Text(offEntry.label)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.85))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
         }
-        .buttonStyle(TileButtonStyle(highlighted: busyRoute == offEntry.route))
         .disabled(busyRoute != nil)
     }
 
@@ -94,24 +75,61 @@ struct ModulesView: View {
     }
 }
 
-/// Module tile: the reference app's panel look, with a lime stroke on
-/// the highlighted (busy) tile.
-struct TileButtonStyle: ButtonStyle {
-    var highlighted = false
+/// Spec action card ("Action card construction and state"): one Button
+/// per card, symbol above the text, content insets 12 top / 20 leading /
+/// 16 bottom / 20 trailing, 18 pt rounded rectangle with a 1 pt stroke
+/// covering the whole hit area. Available: primary at 8% fill, accent at
+/// 34% stroke; pressed: primary at 15%, scale 0.985 (honoring Reduce
+/// Motion); the busy card is the active state (accent stroke at 65%).
+struct ActionCardButton: View {
+    let icon: String
+    let title: String
+    var destructive = false
+    var busy = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title.weight(.medium))
+                    .foregroundStyle(destructive ? Color.red : Color.accentColor)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20))
+        }
+        .buttonStyle(ActionCardStyle(busy: busy))
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(busy ? .isSelected : [])
+    }
+}
+
+private struct ActionCardStyle: ButtonStyle {
+    var busy: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let pressed = configuration.isPressed
+        return configuration.label
             .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(highlighted ? UschiTheme.panelHighlight : UschiTheme.panel)
-                    .opacity(configuration.isPressed ? 0.7 : 1)
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(Color.primary.opacity(pressed ? 0.15 : 0.08))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14)
+                RoundedRectangle(cornerRadius: 18)
                     .strokeBorder(
-                        highlighted ? UschiTheme.accent : UschiTheme.panelStroke,
-                        lineWidth: highlighted ? 1.5 : 1
+                        busy ? Color.accentColor.opacity(0.65) : Color.accentColor.opacity(0.34),
+                        lineWidth: 1
                     )
             )
+            .scaleEffect(pressed && !reduceMotion ? 0.985 : 1)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 }

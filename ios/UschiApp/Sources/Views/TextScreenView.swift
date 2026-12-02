@@ -16,78 +16,57 @@ struct TextScreenView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                UschiTheme.background.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 12) {
-                        panel("Text") {
-                            TextEditor(text: $text)
-                                .scrollContentBackground(.hidden)
-                                .background(UschiTheme.panelHighlight)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .frame(minHeight: 100)
-                                .onChange(of: text) { scheduleSend() }
-                                .overlay(alignment: .bottom) {
-                                    Text("Automatischer Versand nach 500 ms")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.bottom, 6)
-                                }
-                        }
+            Form {
+                Section {
+                    TextEditor(text: $text)
+                        .frame(minHeight: 100)
+                        .onChange(of: text) { scheduleSend() }
+                } header: {
+                    Text("Text")
+                } footer: {
+                    Text("Wird nach 500 ms ohne weiteres Tippen an Uschi gesendet.")
+                }
 
-                        panel("Schrift") {
-                            VStack(spacing: 12) {
-                                Picker("Font", selection: $font) {
-                                    ForEach(DrawFont.allCases) { font in
-                                        Text(font.rawValue).tag(font)
-                                    }
-                                }
-                                .pickerStyle(.segmented)
-                                .onChange(of: font) { scheduleSend() }
-
-                                Picker("Ausrichtung", selection: $align) {
-                                    Text("Links").tag(TextAlign.left)
-                                    Text("Mitte").tag(TextAlign.center)
-                                    Text("Rechts").tag(TextAlign.right)
-                                }
-                                .pickerStyle(.segmented)
-                                .onChange(of: align) { scheduleSend() }
-                            }
-                        }
-
-                        panel("Farbe") {
-                            ColorSwatches(selection: $colorHex)
-                                .onChange(of: colorHex) { scheduleSend() }
-                        }
-
-                        Button(role: .destructive) {
-                            clearText()
-                        } label: {
-                            Label("Text löschen", systemImage: "eraser")
-                        }
-                        .buttonStyle(PanelButtonStyle(destructive: true))
-                        .padding(.horizontal, 14)
-
-                        if let sendError {
-                            StatusChip(text: sendError, state: .warning)
-                                .padding(.horizontal, 14)
+                Section("Schrift") {
+                    Picker("Font", selection: $font) {
+                        ForEach(DrawFont.allCases) { font in
+                            Text(font.rawValue).tag(font)
                         }
                     }
-                    .padding(.bottom, 24)
+                    .pickerStyle(.segmented)
+                    .onChange(of: font) { scheduleSend() }
+
+                    Picker("Ausrichtung", selection: $align) {
+                        Text("Links").tag(TextAlign.left)
+                        Text("Mitte").tag(TextAlign.center)
+                        Text("Rechts").tag(TextAlign.right)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: align) { scheduleSend() }
+                }
+
+                Section("Farbe") {
+                    ColorSwatches(selection: $colorHex)
+                        .onChange(of: colorHex) { scheduleSend() }
+                }
+
+                Section {
+                    Button(role: .destructive) {
+                        clearText()
+                    } label: {
+                        Label("Text löschen", systemImage: "eraser")
+                    }
+                }
+
+                if let sendError {
+                    Section {
+                        Label(sendError, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                    }
                 }
             }
             .navigationTitle("Text")
         }
-    }
-
-    private func panel(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            PanelTitle(title)
-            content()
-        }
-        .panel()
-        .padding(.horizontal, 14)
     }
 
     private func scheduleSend() {
@@ -125,7 +104,8 @@ struct TextScreenView: View {
 }
 
 /// The fixed swatch palette plus a free color picker, bound to a
-/// "#rrggbb" string (the wire format).
+/// "#rrggbb" string (the wire format). The selected swatch is the
+/// current selection - accent ring per spec.
 struct ColorSwatches: View {
     @Binding var selection: String
 
@@ -149,12 +129,14 @@ struct ColorSwatches: View {
                             .overlay {
                                 RoundedRectangle(cornerRadius: 8)
                                     .strokeBorder(
-                                        selection == hex ? UschiTheme.accent : UschiTheme.panelStroke,
-                                        lineWidth: selection == hex ? 2 : 1
+                                        selection == hex ? Color.accentColor : Color.clear,
+                                        lineWidth: 2
                                     )
                             }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Farbe \(hex)")
+                    .accessibilityAddTraits(selection == hex ? .isSelected : [])
                 }
             }
             Text(selection)

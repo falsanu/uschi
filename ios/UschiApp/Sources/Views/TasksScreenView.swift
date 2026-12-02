@@ -19,95 +19,85 @@ struct TasksScreenView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            ZStack {
-                UschiTheme.background.ignoresSafeArea()
-                ProgressView("Lade Aufgaben…")
-            }
+            ProgressView("Lade Aufgaben…")
         case .unreachable:
-            ZStack {
-                UschiTheme.background.ignoresSafeArea()
-                ContentUnavailableView(
-                    "Aufgaben nicht erreichbar",
-                    systemImage: "wifi.exclamationmark",
-                    description: Text("Keine Verbindung zum Uschi-Server. Verbindung in den Einstellungen prüfen.")
-                )
-            }
+            ContentUnavailableView(
+                "Aufgaben nicht erreichbar",
+                systemImage: "wifi.exclamationmark",
+                description: Text("Keine Verbindung zum Uschi-Server. Verbindung in den Einstellungen prüfen.")
+            )
         case .loaded:
-            tasksList
+            form
         }
     }
 
-    private var tasksList: some View {
-        ZStack {
-            UschiTheme.background.ignoresSafeArea()
-            List {
-                if let error = model.actionError {
-                    Section {
-                        Label(error, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(UschiTheme.warning)
-                            .font(.footnote)
-                            .listRowBackground(UschiTheme.panel)
+    private var form: some View {
+        Form {
+            if let error = model.actionError {
+                Section {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                }
+            }
+
+            ForEach(model.kids, id: \.self) { kid in
+                Section {
+                    ForEach(0..<2, id: \.self) { index in
+                        choreField(kid: kid, kind: "Pflicht", index: index, required: true)
+                    }
+                    ForEach(0..<2, id: \.self) { index in
+                        choreField(kid: kid, kind: "Freiwillig", index: index, required: false)
+                    }
+                } header: {
+                    Text("Wochenaufgaben · \(kid)")
+                } footer: {
+                    if kid == model.kids.first {
+                        Text("2 Pflicht- und 2 freiwillige Aufgaben pro Kind.")
                     }
                 }
+            }
 
-                choresSection
-                monthlySection
-            }
-            .scrollContentBackground(.hidden)
-            .listRowSpacing(10)
-        }
-    }
-
-    // MARK: - Wochenaufgaben
-
-    private var choresSection: some View {
-        Section {
-            ForEach(model.kids, id: \.self) { kid in
-                choreRow(kid: kid)
-                    .listRowBackground(UschiTheme.panel)
-            }
-            Button("Speichern") {
-                Task { await model.saveChores() }
-            }
-            .listRowBackground(UschiTheme.panel)
-            Button("Neue Woche (Aufgaben leeren)", role: .destructive) {
-                Task { await model.newWeek() }
-            }
-            .listRowBackground(UschiTheme.panel)
-        } header: {
-            VStack(alignment: .leading, spacing: 2) {
-                PanelTitle("Wochenaufgaben")
-                Text("2 Pflicht- und 2 freiwillige Aufgaben pro Kind")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func choreRow(kid: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(kid).font(.headline)
-            // the four fields per kid, stacked: the two required ones
-            // carry a subtle lime bar, the optional ones a gray one
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(0..<2, id: \.self) { index in
-                    choreField(kid: kid, kind: "Pflicht", index: index, required: true)
+            Section {
+                Button {
+                    Task { await model.saveChores() }
+                } label: {
+                    Text("Speichern")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
                 }
-                ForEach(0..<2, id: \.self) { index in
-                    choreField(kid: kid, kind: "Freiwillig", index: index, required: false)
+                .buttonStyle(.borderedProminent)
+
+                Button("Neue Woche (Aufgaben leeren)", role: .destructive) {
+                    Task { await model.newWeek() }
+                }
+            }
+
+            if let monthly = model.data?.monthly {
+                Section {
+                    bottlesRow(monthly)
+                    Toggle("erledigt", isOn: Binding(
+                        get: { monthly.bottles.done },
+                        set: { saveMonthly(bottlesPerson: monthly.bottles.person, done: $0) }
+                    ))
+                    disneyPlusRows(monthly)
+                    Button("Neuer Monat (Haken zurücksetzen)", role: .destructive) {
+                        Task { await model.newMonth() }
+                    }
+                } header: {
+                    Text("Monatliches")
                 }
             }
         }
     }
 
     private func choreField(kid: String, kind: String, index: Int, required: Bool) -> some View {
+        // the required fields carry a subtle accent bar (user decision),
+        // the optional ones a neutral one
         HStack(spacing: 8) {
             Capsule()
-                .fill(required ? UschiTheme.accent : Color.secondary.opacity(0.35))
+                .fill(required ? Color.accentColor : Color.secondary.opacity(0.35))
                 .frame(width: 3, height: 26)
             TextField("\(kind) \(index + 1)", text: choreBinding(kid: kid, kind: kind, index: index))
-                .textFieldStyle(.roundedBorder)
         }
     }
 
@@ -132,31 +122,13 @@ struct TasksScreenView: View {
         )
     }
 
-    // MARK: - Monatliches
-
-    @ViewBuilder
-    private var monthlySection: some View {
-        Section {
-            if let monthly = model.data?.monthly {
-                bottlesRow(monthly)
-                    .listRowBackground(UschiTheme.panel)
-                disneyPlusRow(monthly)
-                    .listRowBackground(UschiTheme.panel)
-                Button("Neuer Monat (Haken zurücksetzen)", role: .destructive) {
-                    Task { await model.newMonth() }
-                }
-                .listRowBackground(UschiTheme.panel)
-            }
-        } header: {
-            PanelTitle("Monatliches")
-        }
-    }
-
-    @ViewBuilder
+    /// Narrow-inspector rule: secondary caption above a full-width
+    /// primary value with a trailing secondary menu chevron.
     private func bottlesRow(_ monthly: MonthlyData) -> some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 5) {
             Text("Flaschen wegbringen")
-            Spacer()
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Menu {
                 Button("— noch offen —") {
                     saveMonthly(bottlesPerson: "", done: monthly.bottles.done)
@@ -167,26 +139,27 @@ struct TasksScreenView: View {
                     }
                 }
             } label: {
-                Text(monthly.bottles.person.isEmpty ? "— noch offen —" : monthly.bottles.person)
-                    .foregroundStyle(monthly.bottles.person.isEmpty ? Color.secondary : Color.primary)
+                HStack {
+                    Text(monthly.bottles.person.isEmpty ? "— noch offen —" : monthly.bottles.person)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .accessibilityLabel("Flaschen wegbringen, Person")
+            .accessibilityValue(monthly.bottles.person.isEmpty ? "noch offen" : monthly.bottles.person)
         }
-        Toggle("erledigt", isOn: Binding(
-            get: { monthly.bottles.done },
-            set: { saveMonthly(bottlesPerson: monthly.bottles.person, done: $0) }
-        ))
     }
 
-    @ViewBuilder
-    private func disneyPlusRow(_ monthly: MonthlyData) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Disney+ bezahlt").font(.headline)
-            ForEach(model.kids, id: \.self) { kid in
-                Toggle(kid, isOn: Binding(
-                    get: { monthly.disneyPlus[kid] ?? false },
-                    set: { saveMonthly(disneyPlus: kid, value: $0) }
-                ))
-            }
+    private func disneyPlusRows(_ monthly: MonthlyData) -> some View {
+        ForEach(model.kids, id: \.self) { kid in
+            Toggle(kid, isOn: Binding(
+                get: { monthly.disneyPlus[kid] ?? false },
+                set: { saveMonthly(disneyPlus: kid, value: $0) }
+            ))
         }
     }
 

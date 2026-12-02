@@ -31,6 +31,7 @@ targets:
     platform: iOS
     sources:
       - path: UschiApp/Sources
+      - path: UschiApp/Resources/Assets.xcassets
     dependencies:
       - package: SocketIO
     settings:
@@ -38,6 +39,8 @@ targets:
         INFOPLIST_FILE: UschiApp/Resources/Info.plist
         ENABLE_PREVIEWS: YES
         DEVELOPMENT_ASSET_PATHS: ""
+        # USCHI_IOS_DESIGN.md: one bright lime AccentColor asset in the catalog
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
       path: UschiApp/Resources/Info.plist
       properties:

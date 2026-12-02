@@ -9,24 +9,26 @@ struct TodosScreenView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                UschiTheme.background.ignoresSafeArea()
-                switch model.state {
-                case .loading:
-                    ProgressView("Lade Todos…")
-                case .unreachable:
-                    ContentUnavailableView(
-                        "Todos nicht erreichbar",
-                        systemImage: "wifi.exclamationmark",
-                        description: Text("Keine Verbindung zum Uschi-Server. Verbindung in den Einstellungen prüfen.")
-                    )
-                case .loaded:
-                    list
-                }
-            }
-            .navigationTitle("Todos")
-            .task { await model.load() }
-            .refreshable { await model.load() }
+            content
+                .navigationTitle("Todos")
+                .task { await model.load() }
+                .refreshable { await model.load() }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .loading:
+            ProgressView("Lade Todos…")
+        case .unreachable:
+            ContentUnavailableView(
+                "Todos nicht erreichbar",
+                systemImage: "wifi.exclamationmark",
+                description: Text("Keine Verbindung zum Uschi-Server. Verbindung in den Einstellungen prüfen.")
+            )
+        case .loaded:
+            list
         }
     }
 
@@ -35,9 +37,7 @@ struct TodosScreenView: View {
             if let error = model.actionError {
                 Section {
                     Label(error, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(UschiTheme.warning)
-                        .font(.footnote)
-                        .listRowBackground(UschiTheme.panel)
+                        .foregroundStyle(.red)
                 }
             }
 
@@ -51,7 +51,6 @@ struct TodosScreenView: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .listRowBackground(UschiTheme.panel)
 
                 ForEach(model.data?.todos[model.todoPerson ?? ""] ?? []) { todo in
                     Button {
@@ -59,7 +58,7 @@ struct TodosScreenView: View {
                     } label: {
                         HStack {
                             Image(systemName: todo.done ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(todo.done ? UschiTheme.success : Color.secondary)
+                                .foregroundStyle(todo.done ? Color.green : Color.secondary)
                             Text(todo.text)
                                 .strikethrough(todo.done)
                                 .foregroundStyle(todo.done ? Color.secondary : Color.primary)
@@ -67,7 +66,8 @@ struct TodosScreenView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(UschiTheme.panel)
+                    .accessibilityLabel(todo.text)
+                    .accessibilityValue(todo.done ? "erledigt" : "offen")
                 }
 
                 HStack {
@@ -78,22 +78,15 @@ struct TodosScreenView: View {
                     }
                     .disabled(model.newTodo.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                .listRowBackground(UschiTheme.panel)
 
                 Button("Erledigte aufräumen") {
                     Task { await model.cleanupTodos() }
                 }
-                .listRowBackground(UschiTheme.panel)
             } header: {
-                VStack(alignment: .leading, spacing: 2) {
-                    PanelTitle("Todos")
-                    Text("Deine eigene Liste – hinzufügen, abhaken, aufräumen")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
+                Text("Todos")
+            } footer: {
+                Text("Deine eigene Liste – hinzufügen, abhaken, aufräumen.")
             }
         }
-        .scrollContentBackground(.hidden)
-        .listRowSpacing(10)
     }
 }

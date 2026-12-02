@@ -24,44 +24,48 @@ struct DrawScreenView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                UschiTheme.background.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 12) {
-                        connectionStatus
+            ScrollView {
+                VStack(spacing: 16) {
+                    StatusLine(
+                        text: "Socket: \(socket.status.label)",
+                        color: socket.status == .connected ? .green : (socket.status == .connecting ? .orange : .red)
+                    )
 
-                        panel("Matrix 192 × 128") {
-                            drawSurface
-                        }
-
-                        panel("Stiftfarbe") {
-                            ColorSwatches(selection: $penColorHex)
-                        }
-
-                        HStack(spacing: 12) {
-                            Button {
-                                startDrawModule()
-                            } label: {
-                                Label("Draw starten", systemImage: "play.fill")
-                            }
-                            .buttonStyle(AccentButtonStyle())
-
-                            Button(role: .destructive) {
-                                clearDrawing()
-                            } label: {
-                                Label("Zeichnung löschen", systemImage: "eraser")
-                            }
-                            .buttonStyle(PanelButtonStyle(destructive: true))
-                        }
-                        .padding(.horizontal, 14)
-
-                        if let moduleError {
-                            StatusChip(text: moduleError, state: .warning)
-                                .padding(.horizontal, 14)
-                        }
+                    VStack(spacing: 14) {
+                        CardHeading(title: "Matrix 192 × 128", icon: "scribble.variable")
+                        drawSurface
                     }
-                    .padding(.bottom, 24)
+                    .specCard()
+
+                    VStack(spacing: 14) {
+                        CardHeading(title: "Stiftfarbe", icon: "paintbrush")
+                        ColorSwatches(selection: $penColorHex)
+                    }
+                    .specCard()
+
+                    HStack(spacing: 12) {
+                        Button {
+                            startDrawModule()
+                        } label: {
+                            Label("Draw starten", systemImage: "play.fill")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        Button(role: .destructive) {
+                            clearDrawing()
+                        } label: {
+                            Label("Zeichnung löschen", systemImage: "eraser")
+                                .font(.subheadline)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    if let moduleError {
+                        StatusLine(text: moduleError, color: .red)
+                    }
                 }
+                .padding()
             }
             .navigationTitle("Zeichnen")
             .onAppear { reconnect() }
@@ -69,23 +73,12 @@ struct DrawScreenView: View {
         }
     }
 
-    private var connectionStatus: some View {
-        HStack(spacing: 8) {
-            StatusChip(
-                text: "Socket: \(socket.status.label)",
-                state: socket.status == .connected ? .success : .warning
-            )
-            Spacer()
-        }
-        .padding(.horizontal, 14)
-    }
-
     private var drawSurface: some View {
         GeometryReader { proxy in
             Canvas { context, size in
                 context.fill(
                     Path(CGRect(origin: .zero, size: size)),
-                    with: .color(.black)
+                    with: .color(UschiTheme.matrix)
                 )
                 let scaleX = size.width / CGFloat(DrawGeometry.matrixWidth)
                 let scaleY = size.height / CGFloat(DrawGeometry.matrixHeight)
@@ -107,17 +100,9 @@ struct DrawScreenView: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(UschiTheme.panelStroke, lineWidth: 1)
+                .strokeBorder(.separator.opacity(0.55), lineWidth: 0.5)
         )
-    }
-
-    private func panel(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            PanelTitle(title)
-            content()
-        }
-        .panel()
-        .padding(.horizontal, 14)
+        .accessibilityLabel("Zeichenfläche 192 mal 128")
     }
 
     private func render(stroke: Stroke, in context: inout GraphicsContext, scaleX: CGFloat, scaleY: CGFloat) {

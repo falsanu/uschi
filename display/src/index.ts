@@ -328,6 +328,7 @@ function buildRegistry(): Record<string, () => Module> {
     new StatusModule({
       versionFont: fonts.swearFont, // spleen-6x12: the middle size
       textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+      smallFont: fonts.smallFont, // 4x6: the signature line
     });
 
 

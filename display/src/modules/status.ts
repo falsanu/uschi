@@ -16,6 +16,7 @@ import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 export interface StatusSnapshot {
   version: string | null;
   hostname: string | null;
+  ip: string | null;
   nodeVersion: string | null;
   osName: string | null;
   osVersion: string | null;
@@ -96,12 +97,34 @@ export function formatRam(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))}M`;
 }
 
+/** The signature line's color for the "mistral" part: warm orange. */
+export const MISTRAL_ORANGE = 0xffa500;
+
+/**
+ * The Pi's LAN IPv4: the first non-internal IPv4 address across all
+ * interfaces (the Pi has exactly one, wired or wifi). null when there
+ * is none - a missing value, not an error.
+ */
+export function readIp(
+  interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces()
+): string | null {
+  for (const infos of Object.values(interfaces ?? {})) {
+    for (const info of infos ?? []) {
+      if (info.family === "IPv4" && !info.internal) {
+        return info.address;
+      }
+    }
+  }
+  return null;
+}
+
 /** The snapshot the module draws; reads the system directly on the Pi. */
 export function readStatusSnapshot(): StatusSnapshot {
   const ramTotal = os.totalmem();
   return {
     version: readVersion(ROOT_PACKAGE_JSON),
     hostname: os.hostname(),
+    ip: readIp(),
     nodeVersion: process.version,
     osName: os.type(),
     osVersion: os.release(),
@@ -114,22 +137,26 @@ export function readStatusSnapshot(): StatusSnapshot {
 
 /**
  * StatusModule: the version centered on top in spleen-6x12 (the middle
- * size), below it the 5x8 lines hostname, node, OS, CPU temperature,
- * RAM and the host process uptime. Static content at the default 1 Hz -
- * no FRAME_MS entry needed.
+ * size), below it the 5x8 lines hostname, IP, node, OS, CPU temperature,
+ * RAM and the host process uptime, and at the bottom edge the signature
+ * "by falsanu with a lot of help by mistral" in 4x6 - the "mistral"
+ * part in warm orange. Static content at the default 1 Hz - no
+ * FRAME_MS entry needed.
  */
 export class StatusModule implements Module {
   readonly name = "status";
   private versionFont: FontInstance;
   private textFont: FontInstance;
+  private smallFont: FontInstance;
   private snapshot: () => StatusSnapshot;
 
   constructor(
-    fonts: { versionFont: FontInstance; textFont: FontInstance },
+    fonts: { versionFont: FontInstance; textFont: FontInstance; smallFont: FontInstance },
     snapshot?: () => StatusSnapshot
   ) {
     this.versionFont = fonts.versionFont;
     this.textFont = fonts.textFont;
+    this.smallFont = fonts.smallFont;
     this.snapshot = snapshot ?? readStatusSnapshot;
   }
 
@@ -151,17 +178,38 @@ export class StatusModule implements Module {
       area.y
     );
 
+    // seven 5x8 lines at 9 px pitch (8 + 1): fits the rig's 88 px content
+    // area next to the version block and the signature line
     let y = area.y + versionFont.height() + 3;
     for (const line of statusLines(status)) {
       renderer.font(this.textFont).drawText(line, area.x + 2, y);
-      y += this.textFont.height() + 2;
+      y += this.textFont.height() + 1;
     }
+
+    this.drawSignature(renderer, area, maxWidth);
+  }
+
+  /** The signature line at the bottom edge; "mistral" in warm orange. */
+  private drawSignature(renderer: Renderer, area: DrawArea, maxWidth: number): void {
+    renderer.font(this.smallFont);
+    const byline = "by falsanu with a lot of help by ";
+    const bylineWidth = this.smallFont.stringWidth(byline);
+    const mistral = "mistral";
+    const totalWidth = bylineWidth + this.smallFont.stringWidth(mistral);
+    const x = area.x + 2 + Math.max(0, Math.floor((maxWidth - totalWidth) / 2));
+    const y = area.y + area.height - this.smallFont.height() - 1;
+    renderer.drawText(byline, x, y);
+    renderer.fgColor(MISTRAL_ORANGE);
+    renderer.drawText(mistral, x + bylineWidth, y);
+    // back to white: the footer ticker below keeps its own color contract
+    renderer.fgColor(0xffffff);
   }
 }
 
 /** The 5x8 lines below the version; "---" wherever a value is missing. */
 export function statusLines(status: StatusSnapshot): string[] {
   const host = status.hostname ?? "---";
+  const ip = status.ip ?? "---";
   const node = status.nodeVersion ?? "---";
   const osText = [status.osName, status.osVersion].every(Boolean)
     ? `${status.osName} ${status.osVersion}`
@@ -173,6 +221,7 @@ export function statusLines(status: StatusSnapshot): string[] {
       : "---";
   return [
     `Host: ${host}`,
+    `IP: ${ip}`,
     `Node: ${node}`,
     `OS: ${osText}`,
     `CPU: ${cpu}`,

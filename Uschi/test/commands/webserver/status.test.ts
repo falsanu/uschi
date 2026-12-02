@@ -89,7 +89,9 @@ describe("readSystemStatus", () => {
       expect(status.uptimeSec).toBeGreaterThanOrEqual(0);
       expect(status.cpuTemp).toBeNull(); // the injected root has no sensor
       expect(status.ramTotal).toBe(os.totalmem());
-      expect(status.ramUsed).toBe(os.totalmem() - os.freemem());
+      // freemem moves between calls: bound, not exact
+      expect(status.ramUsed).toBeGreaterThan(0);
+      expect(status.ramUsed).toBeLessThanOrEqual(status.ramTotal);
     } finally {
       fs.rmSync(packageJsonFile, { force: true });
     }

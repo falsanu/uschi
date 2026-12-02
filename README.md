@@ -39,7 +39,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Screensaver | `screensaver` | – |
 | Schimpfolino insults | `schimpfolino` | – |
 | Joke of the day (witzapi.de, local fallback `display/data/jokes.json`) | `jokeoftheday` | optional `JOKE_URL` |
-| Status: Uschi version + system state (hostname, node, OS, CPU temp, RAM, uptime) | `status`, also `GET /api/status` for frontends | – |
+| Status: Uschi version + system state (hostname, IP, node, OS, CPU temp, RAM, uptime) + signature line | `status`, also `GET /api/status` for frontends | – |
 | Drawing & text via web interface | `draw` | – |
 
 ## Planned Features

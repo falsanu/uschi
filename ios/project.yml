@@ -78,6 +78,17 @@ targets:
     dependencies:
       - target: UschiApp
 
+  UschiAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UschiApp/UITests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: UschiApp
+
 schemes:
   UschiApp:
     build:
@@ -90,3 +101,4 @@ schemes:
       config: Debug
       targets:
         - UschiAppTests
+        - UschiAppUITests

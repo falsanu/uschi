@@ -63,6 +63,16 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .settings: return "gearshape"
         }
     }
+
+    /// The `--screen=<destination>` launch argument, for opening a
+    /// specific screen headlessly (screenshots, review); nil if absent.
+    static func fromLaunchArguments() -> Destination? {
+        let prefix = "--screen="
+        for argument in CommandLine.arguments.dropFirst() where argument.hasPrefix(prefix) {
+            return Destination(rawValue: String(argument.dropFirst(prefix.count)))
+        }
+        return .modules
+    }
 }
 
 struct RootView: View {
@@ -87,7 +97,8 @@ struct RootView: View {
         }
     }
 
-    @State private var selectedDestination: Destination? = .modules
+    // --screen=<destination> opens a specific screen (headless review)
+    @State private var selectedDestination: Destination? = Destination.fromLaunchArguments()
 
     private var sidebarLayout: some View {
         NavigationSplitView {

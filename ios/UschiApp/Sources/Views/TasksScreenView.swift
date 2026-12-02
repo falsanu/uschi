@@ -90,17 +90,28 @@ struct TasksScreenView: View {
 
     @ViewBuilder
     private func choreRow(kid: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(kid).font(.headline)
-            ForEach(Array(["Pflicht", "Freiwillig"].enumerated()), id: \.offset) { pair in
-                let kind = pair.element
-                HStack(spacing: 8) {
-                    ForEach(0..<2, id: \.self) { index in
-                        TextField("\(kind) \(index + 1)", text: choreBinding(kid: kid, kind: kind, index: index))
-                            .textFieldStyle(.roundedBorder)
-                    }
+            // the four fields per kid, stacked: the two required ones
+            // carry a subtle lime bar, the optional ones a gray one
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(0..<2, id: \.self) { index in
+                    choreField(kid: kid, kind: "Pflicht", index: index, required: true)
+                }
+                ForEach(0..<2, id: \.self) { index in
+                    choreField(kid: kid, kind: "Freiwillig", index: index, required: false)
                 }
             }
+        }
+    }
+
+    private func choreField(kid: String, kind: String, index: Int, required: Bool) -> some View {
+        HStack(spacing: 8) {
+            Capsule()
+                .fill(required ? UschiTheme.accent : Color.secondary.opacity(0.35))
+                .frame(width: 3, height: 26)
+            TextField("\(kind) \(index + 1)", text: choreBinding(kid: kid, kind: kind, index: index))
+                .textFieldStyle(.roundedBorder)
         }
     }
 
@@ -172,7 +183,7 @@ struct TasksScreenView: View {
 
     @ViewBuilder
     private func disneyPlusRow(_ monthly: MonthlyData) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Disney+ bezahlt").font(.headline)
             ForEach(model.kids, id: \.self) { kid in
                 Toggle(kid, isOn: Binding(

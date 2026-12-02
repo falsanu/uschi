@@ -33,12 +33,14 @@ struct UschiApp: App {
     }
 }
 
-/// The five areas of the app, reachable from the tab bar (iPhone) or
-/// the sidebar (iPad, like the reference app's session list).
+/// The areas of the app, reachable from the tab bar (iPhone) or the
+/// sidebar (iPad, like the reference app's session list). Todos are the
+/// everyday tool and sit above Tasks.
 enum Destination: String, Hashable, CaseIterable, Identifiable {
     case modules
     case text
     case draw
+    case todos
     case tasks
     case settings
 
@@ -49,6 +51,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .modules: return "Module"
         case .text: return "Text"
         case .draw: return "Zeichnen"
+        case .todos: return "Todos"
         case .tasks: return "Tasks"
         case .settings: return "Einstellungen"
         }
@@ -59,7 +62,8 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .modules: return "square.grid.2x2"
         case .text: return "textformat"
         case .draw: return "scribble.variable"
-        case .tasks: return "checklist"
+        case .todos: return "checklist"
+        case .tasks: return "calendar"
         case .settings: return "gearshape"
         }
     }
@@ -77,6 +81,13 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
 
 struct RootView: View {
     let client: UschiClient
+    // shared by the Todos and Tasks screens: one roster, one load
+    @StateObject private var tasksModel: TasksViewModel
+
+    init(client: UschiClient) {
+        self.client = client
+        _tasksModel = StateObject(wrappedValue: TasksViewModel(client: client))
+    }
 
     var body: some View {
         // iPad (regular width): sidebar like the reference app;
@@ -120,7 +131,8 @@ struct RootView: View {
         case .modules: ModulesView()
         case .text: TextScreenView()
         case .draw: DrawScreenView()
-        case .tasks: TasksScreenView(client: client)
+        case .todos: TodosScreenView(model: tasksModel)
+        case .tasks: TasksScreenView(model: tasksModel)
         case .settings: SettingsScreenView()
         }
     }

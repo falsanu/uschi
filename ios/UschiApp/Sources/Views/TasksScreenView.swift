@@ -1,14 +1,10 @@
 import SwiftUI
 
-/// Tasks screen: full parity with the web TasksPanel - weekly chores per
-/// kid, monthly specials (bottles, Disney+), and personal todos, all
-/// against the dynamic person roster from GET /api/tasks.
+/// Tasks screen: the weekly chores per kid and the monthly specials
+/// (bottle duty, Disney+). The personal todos live on their own
+/// Todos screen; both share the view model and its GET /api/tasks data.
 struct TasksScreenView: View {
-    @StateObject private var model: TasksViewModel
-
-    init(client: UschiClient) {
-        _model = StateObject(wrappedValue: TasksViewModel(client: client))
-    }
+    @ObservedObject var model: TasksViewModel
 
     var body: some View {
         NavigationStack {
@@ -50,12 +46,12 @@ struct TasksScreenView: View {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(UschiTheme.warning)
                             .font(.footnote)
+                            .listRowBackground(UschiTheme.panel)
                     }
                 }
 
                 choresSection
                 monthlySection
-                todosSection
             }
             .scrollContentBackground(.hidden)
             .listRowSpacing(10)
@@ -209,61 +205,5 @@ struct TasksScreenView: View {
             }()
         )
         Task { await model.saveMonthly(monthly) }
-    }
-
-    // MARK: - Todos
-
-    private var todosSection: some View {
-        Section {
-            Picker("Person", selection: Binding(
-                get: { model.todoPerson ?? "" },
-                set: { model.todoPerson = $0 }
-            )) {
-                ForEach(model.data?.persons ?? [], id: \.self) { person in
-                    Text(person).tag(person)
-                }
-            }
-            .pickerStyle(.menu)
-            .listRowBackground(UschiTheme.panel)
-
-            ForEach(model.data?.todos[model.todoPerson ?? ""] ?? []) { todo in
-                Button {
-                    Task { await model.toggleTodo(todo) }
-                } label: {
-                    HStack {
-                        Image(systemName: todo.done ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(todo.done ? UschiTheme.success : Color.secondary)
-                        Text(todo.text)
-                            .strikethrough(todo.done)
-                            .foregroundStyle(todo.done ? Color.secondary : Color.primary)
-                        Spacer()
-                    }
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(UschiTheme.panel)
-            }
-
-            HStack {
-                TextField("Neues Todo…", text: $model.newTodo)
-                    .onSubmit { Task { await model.addTodo() } }
-                Button("Hinzufügen") {
-                    Task { await model.addTodo() }
-                }
-                .disabled(model.newTodo.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-            .listRowBackground(UschiTheme.panel)
-
-            Button("Erledigte aufräumen") {
-                Task { await model.cleanupTodos() }
-            }
-            .listRowBackground(UschiTheme.panel)
-        } header: {
-            VStack(alignment: .leading, spacing: 2) {
-                PanelTitle("Todos")
-                Text("Deine eigene Liste – hinzufügen, abhaken, aufräumen")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-        }
     }
 }

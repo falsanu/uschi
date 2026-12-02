@@ -100,6 +100,9 @@ export function formatRam(bytes: number): string {
 /** The signature line's color for the "mistral" part: warm orange. */
 export const MISTRAL_ORANGE = 0xffa500;
 
+/** The status keys' color: the header's house blue (title, lines). */
+export const KEY_BLUE = 0x075078;
+
 /**
  * The Pi's LAN IPv4: the first non-internal IPv4 address across all
  * interfaces (the Pi has exactly one, wired or wifi). null when there
@@ -138,10 +141,13 @@ export function readStatusSnapshot(): StatusSnapshot {
 /**
  * StatusModule: the version centered on top in spleen-6x12 (the middle
  * size), below it the 5x8 lines hostname, IP, node, OS, CPU temperature,
- * RAM and the host process uptime, and at the bottom edge the signature
- * "by falsanu with a lot of help by mistral" in 4x6 - the "mistral"
- * part in warm orange. Static content at the default 1 Hz - no
- * FRAME_MS entry needed.
+ * RAM and the host process uptime - the keys in the header's house
+ * blue, the values in white. The credits ("by falsanu with a lot of
+ * help by mistral", the mistral part in warm orange) are not part of
+ * the content area: the module draws them into the reserved footer
+ * strip via drawFooter, so the Core hands the strip over when no news
+ * ticker is configured for the route (NEWS_FOOTER_STATUS wins).
+ * Static content at the default 1 Hz - no FRAME_MS entry needed.
  */
 export class StatusModule implements Module {
   readonly name = "status";
@@ -178,36 +184,43 @@ export class StatusModule implements Module {
       area.y
     );
 
-    // seven 5x8 lines at 9 px pitch (8 + 1): fits the rig's 88 px content
-    // area next to the version block and the signature line
+    // the seven 5x8 lines: key segment in house blue, value in white
     let y = area.y + versionFont.height() + 3;
-    for (const line of statusLines(status)) {
-      renderer.font(this.textFont).drawText(line, area.x + 2, y);
-      y += this.textFont.height() + 1;
+    for (const entry of statusEntries(status)) {
+      renderer.font(this.textFont);
+      renderer.fgColor(KEY_BLUE);
+      renderer.drawText(entry.key, area.x + 2, y);
+      renderer.fgColor(0xffffff);
+      renderer.drawText(entry.value, area.x + 2 + this.textFont.stringWidth(entry.key), y);
+      y += this.textFont.height() + 2;
     }
-
-    this.drawSignature(renderer, area, maxWidth);
   }
 
-  /** The signature line at the bottom edge; "mistral" in warm orange. */
-  private drawSignature(renderer: Renderer, area: DrawArea, maxWidth: number): void {
+  /** The credits in the reserved footer strip; "mistral" in warm orange. */
+  drawFooter(renderer: Renderer, x: number, y: number, width: number): void {
     renderer.font(this.smallFont);
     const byline = "by falsanu with a lot of help by ";
     const bylineWidth = this.smallFont.stringWidth(byline);
     const mistral = "mistral";
     const totalWidth = bylineWidth + this.smallFont.stringWidth(mistral);
-    const x = area.x + 2 + Math.max(0, Math.floor((maxWidth - totalWidth) / 2));
-    const y = area.y + area.height - this.smallFont.height() - 1;
-    renderer.drawText(byline, x, y);
+    const startX = x + Math.max(0, Math.floor((width - totalWidth) / 2));
+    renderer.fgColor(0xffffff);
+    renderer.drawText(byline, startX, y);
     renderer.fgColor(MISTRAL_ORANGE);
-    renderer.drawText(mistral, x + bylineWidth, y);
-    // back to white: the footer ticker below keeps its own color contract
+    renderer.drawText(mistral, startX + bylineWidth, y);
+    // back to white: whatever draws next keeps its color contract
     renderer.fgColor(0xffffff);
   }
 }
 
-/** The 5x8 lines below the version; "---" wherever a value is missing. */
-export function statusLines(status: StatusSnapshot): string[] {
+/** One status line as its two color segments: key ("Host: ") and value. */
+export interface StatusEntry {
+  key: string;
+  value: string;
+}
+
+/** The seven 5x8 lines below the version; "---" wherever a value is missing. */
+export function statusEntries(status: StatusSnapshot): StatusEntry[] {
   const host = status.hostname ?? "---";
   const ip = status.ip ?? "---";
   const node = status.nodeVersion ?? "---";
@@ -220,12 +233,17 @@ export function statusLines(status: StatusSnapshot): string[] {
       ? `${formatRam(status.ramUsed)}/${formatRam(status.ramTotal)}`
       : "---";
   return [
-    `Host: ${host}`,
-    `IP: ${ip}`,
-    `Node: ${node}`,
-    `OS: ${osText}`,
-    `CPU: ${cpu}`,
-    `RAM: ${ram}`,
-    `Up: ${formatUptime(status.uptimeSec)}`,
+    { key: "Host: ", value: host },
+    { key: "IP: ", value: ip },
+    { key: "Node: ", value: node },
+    { key: "OS: ", value: osText },
+    { key: "CPU: ", value: cpu },
+    { key: "RAM: ", value: ram },
+    { key: "Up: ", value: formatUptime(status.uptimeSec) },
   ];
+}
+
+/** The status lines as plain strings (key + value), for logging and tests. */
+export function statusLines(status: StatusSnapshot): string[] {
+  return statusEntries(status).map((entry) => entry.key + entry.value);
 }

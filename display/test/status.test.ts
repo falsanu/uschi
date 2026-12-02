@@ -12,6 +12,7 @@ import {
   formatUptime,
   formatRam,
   MISTRAL_ORANGE,
+  KEY_BLUE,
   StatusSnapshot,
 } from "../src/modules/status";
 
@@ -148,7 +149,7 @@ describe("readIp", () => {
 });
 
 describe("StatusModule layout", () => {
-  it("draws the version centered on top, the seven 5x8 lines and the signature", () => {
+  it("draws the version centered on top, the seven key/value lines below", () => {
     const module = new StatusModule(
       { versionFont, textFont, smallFont },
       () => snapshot()
@@ -159,36 +160,57 @@ describe("StatusModule layout", () => {
     // the version line: "Uschi v1.0.0" = 12 chars * 6 px = 72 px,
     // centered in the 182 px content width: x = 3 + 2 + (182 - 72) / 2 = 60
     expect(renderer.textOps[0]).toEqual({ text: "Uschi v1.0.0", x: 60, y: 27 });
-    // the seven status lines start below the 12 px version line, 9 px pitch
-    const lines = renderer.textOps.slice(1, 8);
-    expect(lines.map((op) => op.text)).toEqual(statusLines(snapshot()));
-    expect(lines[0]?.y).toBe(42);
-    expect(lines[1]?.y).toBe(51);
-    expect(lines[6]?.y).toBe(96);
-    // the signature sits at the bottom edge, centered
-    expect(renderer.textOps[8]).toEqual({
-      text: "by falsanu with a lot of help by ",
-      x: 16, // 3 + 2 + (182 - 160) / 2
-      y: 108, // 27 + 88 - 6 - 1
-    });
-    expect(renderer.textOps[9]).toEqual({ text: "mistral", x: 148, y: 108 });
+    // the seven status lines as key/value segments, 10 px pitch
+    const segments = renderer.textOps.slice(1);
+    expect(segments.length).toBe(14); // 7 lines * 2 segments
+    const lines = statusLines(snapshot());
+    for (let i = 0; i < 7; i++) {
+      const key = segments[2 * i];
+      const value = segments[2 * i + 1];
+      expect(key.y).toBe(42 + 10 * i);
+      expect(key.x).toBe(5); // area.x + 2
+      expect(`${key.text}${value.text}`).toBe(lines[i]);
+      expect(value.x).toBe(5 + key.text.length * 5); // 5 px per char
+    }
   });
 
-  it("draws the signature's mistral part in warm orange, everything else white", () => {
+  it("draws the credits centered into the footer strip, mistral in orange", () => {
+    const module = new StatusModule(
+      { versionFont, textFont, smallFont },
+      () => snapshot()
+    );
+    const renderer = new MemoryRenderer();
+    // the strip the Core hands over: x/y/width as in display/src/index.ts
+    module.drawFooter(renderer, 3, 120, 186);
+
+    // 40 chars * 4 px = 160 px, centered in the 186 px strip
+    expect(renderer.textOps[0]).toEqual({
+      text: "by falsanu with a lot of help by ",
+      x: 16, // 3 + (186 - 160) / 2
+      y: 120,
+    });
+    expect(renderer.textOps[1]).toEqual({ text: "mistral", x: 148, y: 120 });
+  });
+
+  it("colors the keys in the house blue, the values white, mistral orange", () => {
     const module = new StatusModule(
       { versionFont, textFont, smallFont },
       () => snapshot()
     );
     const renderer = new ColorRecordingRenderer();
     module.draw(renderer, area);
+    module.drawFooter(renderer, 3, 120, 186);
+
     for (const op of renderer.colorTextOps) {
-      if (op.text === "mistral") {
+      if (op.text.endsWith(": ")) {
+        expect(op.fg).toBe(KEY_BLUE); // the key segments
+      } else if (op.text === "mistral") {
         expect(op.fg).toBe(MISTRAL_ORANGE);
       } else {
-        expect(op.fg).toBe(0xffffff);
+        expect(op.fg).toBe(0xffffff); // version, values, byline
       }
     }
-    // reset after the orange segment: the footer keeps its color contract
+    // reset after the orange segment: the next draw keeps its contract
     expect(renderer.readFgColor()).toBe(0xffffff);
   });
 
@@ -214,7 +236,7 @@ describe("StatusModule layout", () => {
     const renderer = new MemoryRenderer();
     module.draw(renderer, area);
     expect(renderer.textOps[0]?.text).toBe("Uschi v---");
-    expect(renderer.textOps.map((op) => op.text)).toContain("CPU: ---");
+    expect(renderer.textOps.map((op) => op.text)).toContain("---"); // CPU value
   });
 
   it("implements the Module interface (start/draw, static 1 Hz content)", () => {

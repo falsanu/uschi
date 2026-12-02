@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import { Module } from "@uschi/renderer";
+import { Module, Renderer } from "@uschi/renderer";
 import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/real";
 import { DisplayHeader } from "./header.js";
 import { SchoolModule, LessonPlan } from "./modules/school.js";
@@ -31,6 +31,16 @@ import { DrawModule } from "./modules/draw.js";
  */
 export interface InteractiveModule extends Module {
   onMessage(message: any): void;
+}
+
+/**
+ * A Module that owns the reserved footer strip for its route: its
+ * drawFooter is called only when no news ticker is configured for the
+ * module (NEWS_FOOTER_<MODULE> / KIDSNEWS_FOOTER_<MODULE> always win -
+ * the ticker pattern).
+ */
+export interface FooterStripModule extends Module {
+  drawFooter(renderer: Renderer, x: number, y: number, width: number): void;
 }
 
 /**
@@ -452,9 +462,18 @@ async function main(): Promise<void> {
       width: renderer.width() - 2 * PADDING,
       height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - padding.top - padding.bottom,
     });
-    // the footer ticker sits in the reserved 10 px strip below the module
+    // the footer ticker sits in the reserved 10 px strip below the module;
+    // a module that owns the strip (status: the credits) gets it when no
+    // ticker is configured for the route
     if (footer) {
       footer.draw(
+        renderer,
+        PADDING,
+        renderer.height() - FOOTER_HEIGHT + 2,
+        renderer.width() - 2 * PADDING
+      );
+    } else if (typeof (module as FooterStripModule).drawFooter === "function") {
+      (module as FooterStripModule).drawFooter(
         renderer,
         PADDING,
         renderer.height() - FOOTER_HEIGHT + 2,

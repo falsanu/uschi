@@ -10,6 +10,7 @@ dotenv.config({ path: path.resolve(process.cwd(), "..", ".env") });
 import express, { Express, Request, Response } from "express";
 import cors from "cors";
 import { TasksStore, CHORE_KIDS } from "./tasks-store.js";
+import { readSystemStatus } from "./status.js";
 import { Server } from "socket.io";
 
 // frontend route param -> internal service name
@@ -30,6 +31,7 @@ const SERVICES: Record<string, string> = {
   pixelgifs: "DisplayService:pixelgifs",
   watchfaces: "DisplayService:watchfaces",
   weatherweek: "DisplayService:weatherweek",
+  status: "DisplayService:status",
   video: "VideoService",
   screensaver: "DisplayService:screensaver",
   schimpfolino: "DisplayService:schimpfolino",
@@ -196,6 +198,13 @@ export default class Webserver extends Command {
 
     app.get("/api/tasks", (req: Request, res: Response) => {
       res.json({ ...tasksStore.read(), kids: CHORE_KIDS });
+    });
+
+    // ---- status: version + system snapshot (issue #44) ----
+    // The single source of truth for every frontend's version display
+    // (ADR-0004); guarded reads, the endpoint never throws.
+    app.get("/api/status", (req: Request, res: Response) => {
+      res.json(readSystemStatus());
     });
 
     app.put("/api/tasks/chores", (req: Request, res: Response): any => {

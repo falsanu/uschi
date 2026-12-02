@@ -13,6 +13,7 @@ import { FluiddModule } from "./modules/fluidd.js";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker.js";
 import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews.js";
 import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday.js";
+import { StatusModule } from "./modules/status.js";
 import { FooterTickerWidget } from "./modules/footer.js";
 import { TasksModule } from "./modules/tasks.js";
 import { RotationModule } from "./modules/rotation.js";
@@ -318,6 +319,15 @@ function buildRegistry(): Record<string, () => Module> {
       "5x8": fonts.textFont, // Markus Kuhn's Unicode Fixed
       "6x12": fonts.swearFont, // spleen-6x12: the middle size
       "8x16": fonts.titleFont, // spleen-8x16
+    });
+
+  // status (issue #44): version + system state, always registered - it
+  // needs no secrets, reads the system directly on the Pi. No hud entry:
+  // the rotation shows content, status is a look-up route like draw.
+  registry["status"] = () =>
+    new StatusModule({
+      versionFont: fonts.swearFont, // spleen-6x12: the middle size
+      textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
     });
 
 

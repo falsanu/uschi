@@ -15,6 +15,7 @@ import {
 } from '@mantine/core';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
 import { TasksPanel } from '../TasksPanel/TasksPanel';
+import { VersionFooter } from '../VersionFooter/VersionFooter';
 
 // same-origin by default: the frontend is served by the uschi webserver
 // itself; VITE_API_BASE (e.g. http://klaus.local:3000) retargets every
@@ -161,6 +162,7 @@ export function UschiConfigurator() {
             <Button onClick={() => activateService('video')}>Video</Button>
             <Button onClick={() => activateService('schimpfolino')}>Schimpfolino</Button>
             <Button onClick={() => activateService('jokeoftheday')}>Witz des Tages</Button>
+            <Button onClick={() => activateService('status')}>Status</Button>
             <Button onClick={() => activateService('draw')}>Draw</Button>
 
             <Button onClick={() => activateService('off')}>aus</Button>
@@ -251,6 +253,8 @@ export function UschiConfigurator() {
             <TasksPanel />
           </Box>
         </Box>
+
+        <VersionFooter />
       </Container>
     </>
   );

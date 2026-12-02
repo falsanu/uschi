@@ -24,49 +24,52 @@ struct DrawScreenView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    StatusLine(
-                        text: "Socket: \(socket.status.label)",
-                        color: socket.status == .connected ? .green : (socket.status == .connecting ? .orange : .red)
-                    )
+            // no scroll: the canvas is the flexible element and shrinks
+            // until the pen colors and buttons fit on screen (landscape)
+            VStack(spacing: 16) {
+                StatusLine(
+                    text: "Socket: \(socket.status.label)",
+                    color: socket.status == .connected ? .green : (socket.status == .connecting ? .orange : .red)
+                )
 
-                    VStack(spacing: 14) {
-                        CardHeading(title: "Matrix 192 × 128", icon: "scribble.variable")
-                        drawSurface
-                    }
-                    .specCard()
-
-                    VStack(spacing: 14) {
-                        CardHeading(title: "Stiftfarbe", icon: "paintbrush")
-                        ColorSwatches(selection: $penColorHex)
-                    }
-                    .specCard()
-
-                    HStack(spacing: 12) {
-                        Button {
-                            startDrawModule()
-                        } label: {
-                            Label("Draw starten", systemImage: "play.fill")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        Button(role: .destructive) {
-                            clearDrawing()
-                        } label: {
-                            Label("Zeichnung löschen", systemImage: "eraser")
-                                .font(.subheadline)
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
-                    if let moduleError {
-                        StatusLine(text: moduleError, color: .red)
-                    }
+                VStack(spacing: 14) {
+                    CardHeading(title: "Matrix 192 × 128", icon: "scribble.variable")
+                    drawSurface
+                        .frame(maxHeight: 420)
                 }
-                .padding()
+                .specCard()
+
+                VStack(spacing: 14) {
+                    CardHeading(title: "Stiftfarbe", icon: "paintbrush")
+                    ColorSwatches(selection: $penColorHex)
+                }
+                .specCard()
+
+                HStack(spacing: 12) {
+                    Button {
+                        startDrawModule()
+                    } label: {
+                        Label("Draw starten", systemImage: "play.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button(role: .destructive) {
+                        clearDrawing()
+                    } label: {
+                        Label("Zeichnung löschen", systemImage: "eraser")
+                            .font(.subheadline)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                if let moduleError {
+                    StatusLine(text: moduleError, color: .red)
+                }
             }
+            .padding()
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
             .navigationTitle("Zeichnen")
             .onAppear { reconnect() }
             .onChange(of: settings.baseURLString) { reconnect() }

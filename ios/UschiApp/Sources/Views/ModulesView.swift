@@ -94,17 +94,19 @@ struct ActionCardButton: View {
                 Image(systemName: icon)
                     .font(.title.weight(.medium))
                     .foregroundStyle(destructive ? Color.red : Color.accentColor)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .frame(maxWidth: .infinity)
-            .padding(EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(EdgeInsets(top: 12, leading: 12, bottom: 16, trailing: 12))
         }
         .buttonStyle(ActionCardStyle(busy: busy))
+        // every tile is a square: equal width (from the grid) and
+        // equal height (from the aspect ratio), one line per title
+        .aspectRatio(1, contentMode: .fit)
         .accessibilityLabel(title)
         .accessibilityAddTraits(busy ? .isSelected : [])
     }

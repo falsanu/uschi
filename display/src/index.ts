@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import { Module } from "@uschi/renderer";
+import { Module, Renderer } from "@uschi/renderer";
 import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/real";
 import { DisplayHeader } from "./header.js";
 import { SchoolModule, LessonPlan } from "./modules/school.js";
@@ -13,6 +13,7 @@ import { FluiddModule } from "./modules/fluidd.js";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker.js";
 import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews.js";
 import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday.js";
+import { StatusModule } from "./modules/status.js";
 import { FooterTickerWidget } from "./modules/footer.js";
 import { TasksModule } from "./modules/tasks.js";
 import { RotationModule } from "./modules/rotation.js";
@@ -30,6 +31,16 @@ import { DrawModule } from "./modules/draw.js";
  */
 export interface InteractiveModule extends Module {
   onMessage(message: any): void;
+}
+
+/**
+ * A Module that owns the reserved footer strip for its route: its
+ * drawFooter is called only when no news ticker is configured for the
+ * module (NEWS_FOOTER_<MODULE> / KIDSNEWS_FOOTER_<MODULE> always win -
+ * the ticker pattern).
+ */
+export interface FooterStripModule extends Module {
+  drawFooter(renderer: Renderer, x: number, y: number, width: number): void;
 }
 
 /**
@@ -320,6 +331,16 @@ function buildRegistry(): Record<string, () => Module> {
       "8x16": fonts.titleFont, // spleen-8x16
     });
 
+  // status (issue #44): version + system state, always registered - it
+  // needs no secrets, reads the system directly on the Pi. No hud entry:
+  // the rotation shows content, status is a look-up route like draw.
+  registry["status"] = () =>
+    new StatusModule({
+      versionFont: fonts.swearFont, // spleen-6x12: the middle size
+      textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+      smallFont: fonts.smallFont, // 4x6: the signature line
+    });
+
 
   // the rotation = the old GUI content: everything available, 5 s each
   registry["hud"] = () => {
@@ -441,9 +462,18 @@ async function main(): Promise<void> {
       width: renderer.width() - 2 * PADDING,
       height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - padding.top - padding.bottom,
     });
-    // the footer ticker sits in the reserved 10 px strip below the module
+    // the footer ticker sits in the reserved 10 px strip below the module;
+    // a module that owns the strip (status: the credits) gets it when no
+    // ticker is configured for the route
     if (footer) {
       footer.draw(
+        renderer,
+        PADDING,
+        renderer.height() - FOOTER_HEIGHT + 2,
+        renderer.width() - 2 * PADDING
+      );
+    } else if (typeof (module as FooterStripModule).drawFooter === "function") {
+      (module as FooterStripModule).drawFooter(
         renderer,
         PADDING,
         renderer.height() - FOOTER_HEIGHT + 2,

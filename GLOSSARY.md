@@ -39,5 +39,5 @@ The automatic sequence that shows one Module after another in the content area, 
 _Avoid_: slideshow, carousel, loop
 
 **Footer**:
-The news strip at the bottom edge of the matrix, below every Module's content area. Which feed it scrolls is configured per module.
+The strip at the bottom edge of the matrix, below every Module's content area. It scrolls the configured news feed (`NEWS_FOOTER_<MODULE>`); when no feed is configured, a Module that owns the strip may fill it with static content instead (the status Module's credits).
 _Avoid_: ticker (that is the scrolling movement), status bar

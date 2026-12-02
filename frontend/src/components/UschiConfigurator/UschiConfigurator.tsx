@@ -1,4 +1,30 @@
 import { useEffect, useState } from 'react';
+import {
+  IconActivity,
+  IconBackpack,
+  IconBallFootball,
+  IconBook,
+  IconBrush,
+  IconBus,
+  IconClock,
+  IconCloud,
+  IconEraser,
+  IconEye,
+  IconGif,
+  IconLayoutDashboard,
+  IconListCheck,
+  IconMoodAngry,
+  IconMoodSmile,
+  IconMoon,
+  IconMovie,
+  IconNews,
+  IconPhoto,
+  IconPower,
+  IconPrinter,
+  IconSchool,
+  IconSearch,
+  IconX,
+} from '@tabler/icons-react';
 import axios from 'axios';
 import {
   Box,
@@ -15,6 +41,7 @@ import {
 } from '@mantine/core';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
 import { TasksPanel } from '../TasksPanel/TasksPanel';
+import { VersionFooter } from '../VersionFooter/VersionFooter';
 
 // same-origin by default: the frontend is served by the uschi webserver
 // itself; VITE_API_BASE (e.g. http://klaus.local:3000) retargets every
@@ -50,6 +77,35 @@ const COLOR_SWATCHES = [
   '#FFFF00',
   '#FF00FF',
   '#00FFFF',
+];
+
+// the module buttons: one icon per route, "aus" as the red power-off
+const SERVICE_BUTTONS: Array<{
+  service: string;
+  label: string;
+  icon: typeof IconActivity;
+  color?: string;
+}> = [
+  { service: 'hud', label: 'HUD', icon: IconLayoutDashboard },
+  { service: 'hudschool', label: 'School', icon: IconSchool },
+  { service: 'soccer', label: 'Soccer', icon: IconBallFootball },
+  { service: 'bvg', label: 'BVG', icon: IconBus },
+  { service: 'fluidd', label: 'Fluidd', icon: IconPrinter },
+  { service: 'newsticker', label: 'News', icon: IconNews },
+  { service: 'kidsnews', label: 'Kids-News', icon: IconBackpack },
+  { service: 'wordoftheday', label: 'Wort des Tages', icon: IconBook },
+  { service: 'tasks', label: 'Tasks', icon: IconListCheck },
+  { service: 'imageslider', label: 'Images', icon: IconPhoto },
+  { service: 'pixelgifs', label: 'GIFs', icon: IconGif },
+  { service: 'weatherweek', label: 'Wetterwoche', icon: IconCloud },
+  { service: 'watchfaces', label: 'Uhr', icon: IconClock },
+  { service: 'screensaver', label: 'Screensaver', icon: IconMoon },
+  { service: 'video', label: 'Video', icon: IconMovie },
+  { service: 'schimpfolino', label: 'Schimpfolino', icon: IconMoodAngry },
+  { service: 'jokeoftheday', label: 'Witz des Tages', icon: IconMoodSmile },
+  { service: 'draw', label: 'Draw', icon: IconBrush },
+  { service: 'status', label: 'Status', icon: IconActivity },
+  { service: 'off', label: 'aus', icon: IconPower, color: 'red' },
 ];
 
 export function UschiConfigurator() {
@@ -143,27 +199,16 @@ export function UschiConfigurator() {
       <Container>
         <Box maw={500} p="md" mx="auto">
           <Group align="stretch">
-            <Button onClick={() => activateService('hud')}>HUD</Button>
-            <Button onClick={() => activateService('hudschool')}>School</Button>
-            <Button onClick={() => activateService('soccer')}>Soccer</Button>
-            <Button onClick={() => activateService('bvg')}>BVG</Button>
-            <Button onClick={() => activateService('fluidd')}>Fluidd</Button>
-            <Button onClick={() => activateService('newsticker')}>News</Button>
-            <Button onClick={() => activateService('kidsnews')}>Kids-News </Button>
-            <Button onClick={() => activateService('wordoftheday')}>Wort des Tages</Button>
-            <Button onClick={() => activateService('tasks')}>Tasks</Button>
-            <Button onClick={() => activateService('imageslider')}>Images </Button>
-            <Button onClick={() => activateService('pixelgifs')}>GIFs </Button>
-            <Button onClick={() => activateService('weatherweek')}>Wetterwoche</Button>
-            <Button onClick={() => activateService('watchfaces')}>Uhr</Button>
-
-            <Button onClick={() => activateService('screensaver')}>Screensaver </Button>
-            <Button onClick={() => activateService('video')}>Video</Button>
-            <Button onClick={() => activateService('schimpfolino')}>Schimpfolino</Button>
-            <Button onClick={() => activateService('jokeoftheday')}>Witz des Tages</Button>
-            <Button onClick={() => activateService('draw')}>Draw</Button>
-
-            <Button onClick={() => activateService('off')}>aus</Button>
+            {SERVICE_BUTTONS.map(({ service, label, icon: Icon, color }) => (
+              <Button
+                key={service}
+                color={color}
+                onClick={() => activateService(service)}
+                leftSection={<Icon size={16} />}
+              >
+                {label}
+              </Button>
+            ))}
           </Group>
         </Box>
 
@@ -203,10 +248,14 @@ export function UschiConfigurator() {
             </Stack>
 
             <Group grow mt="xs">
-              <Button variant="default" onClick={clearText}>
+              <Button variant="default" onClick={clearText} leftSection={<IconX size={16} />}>
                 Text löschen
               </Button>
-              <Button variant="default" onClick={clearDrawing}>
+              <Button
+                variant="default"
+                onClick={clearDrawing}
+                leftSection={<IconEraser size={16} />}
+              >
                 Zeichnung löschen
               </Button>
             </Group>
@@ -230,7 +279,11 @@ export function UschiConfigurator() {
                   }
                 }}
               />
-              <Button disabled={!gifQuery.trim()} onClick={searchGifs}>
+              <Button
+                disabled={!gifQuery.trim()}
+                onClick={searchGifs}
+                leftSection={<IconSearch size={16} />}
+              >
                 Suchen
               </Button>
             </Group>
@@ -243,7 +296,9 @@ export function UschiConfigurator() {
             </Text>
             <Group gap="xs">
               <SegmentedControl data={WATCHFACE_DATA} value={watchface} onChange={setWatchface} />
-              <Button onClick={showWatchface}>Anzeigen</Button>
+              <Button onClick={showWatchface} leftSection={<IconEye size={16} />}>
+                Anzeigen
+              </Button>
             </Group>
           </Box>
 
@@ -251,6 +306,8 @@ export function UschiConfigurator() {
             <TasksPanel />
           </Box>
         </Box>
+
+        <VersionFooter />
       </Container>
     </>
   );

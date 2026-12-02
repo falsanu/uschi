@@ -23,6 +23,7 @@
   "dependencies": {
     "@mantine/core": "8.3.18",
     "@mantine/hooks": "8.3.18",
+    "@tabler/icons-react": "^3.55.0",
     "axios": "^1.7.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

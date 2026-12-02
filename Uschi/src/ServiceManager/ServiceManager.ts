@@ -1,7 +1,7 @@
-import { Service } from "../Services/ServiceInterface";
-import { VideoService } from "../Services/VideoService/VideoService";
-import { DrawService } from "../Services/DrawService/DrawService";
-import { DisplayService } from "../Services/DisplayService/DisplayService";export class ServiceManager {
+import { Service } from "../Services/ServiceInterface.js";
+import { VideoService } from "../Services/VideoService/VideoService.js";
+import { DrawService } from "../Services/DrawService/DrawService.js";
+import { DisplayService } from "../Services/DisplayService/DisplayService.js";export class ServiceManager {
   activeService: Service | null;
   activeModule: string | undefined;
   services: Array<Service> = [];

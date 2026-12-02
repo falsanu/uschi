@@ -2,8 +2,19 @@
   "name": "@uschi/renderer",
   "version": "0.1.0",
   "description": "Renderer abstraction over the LED matrix: one drawing interface for the real hardware and for tests",
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./real": {
+      "types": "./dist/real.d.ts",
+      "default": "./dist/real.js"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run"

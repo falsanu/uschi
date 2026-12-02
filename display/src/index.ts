@@ -1,28 +1,28 @@
 import * as fs from "fs";
 import * as path from "path";
 import { Module } from "@uschi/renderer";
-import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/dist/real";
-import { DisplayHeader } from "./header";
-import { SchoolModule, LessonPlan } from "./modules/school";
-import { WeatherWidget, WeatherModule } from "./modules/weather";
-import { WeatherWeekModule } from "./modules/weatherweek";
-import { CalendarModule } from "./modules/calendar";
-import { SoccerModule } from "./modules/soccer";
-import { BvgModule } from "./modules/bvg";
-import { FluiddModule } from "./modules/fluidd";
-import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker";
-import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews";
-import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday";
-import { FooterTickerWidget } from "./modules/footer";
-import { TasksModule } from "./modules/tasks";
-import { RotationModule } from "./modules/rotation";
-import { ScreensaverModule } from "./modules/screensaver";
-import { ImageSliderModule } from "./modules/imageslider";
-import { PixelGifsModule } from "./modules/pixelgifs";
-import { WatchfacesModule } from "./modules/watchfaces";
-import { SchimpfolinoModule } from "./modules/schimpfolino";
-import { JokeOfTheDayModule } from "./modules/jokeoftheday";
-import { DrawModule } from "./modules/draw";
+import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/real";
+import { DisplayHeader } from "./header.js";
+import { SchoolModule, LessonPlan } from "./modules/school.js";
+import { WeatherWidget, WeatherModule } from "./modules/weather.js";
+import { WeatherWeekModule } from "./modules/weatherweek.js";
+import { CalendarModule } from "./modules/calendar.js";
+import { SoccerModule } from "./modules/soccer.js";
+import { BvgModule } from "./modules/bvg.js";
+import { FluiddModule } from "./modules/fluidd.js";
+import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker.js";
+import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews.js";
+import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday.js";
+import { FooterTickerWidget } from "./modules/footer.js";
+import { TasksModule } from "./modules/tasks.js";
+import { RotationModule } from "./modules/rotation.js";
+import { ScreensaverModule } from "./modules/screensaver.js";
+import { ImageSliderModule } from "./modules/imageslider.js";
+import { PixelGifsModule } from "./modules/pixelgifs.js";
+import { WatchfacesModule } from "./modules/watchfaces.js";
+import { SchimpfolinoModule } from "./modules/schimpfolino.js";
+import { JokeOfTheDayModule } from "./modules/jokeoftheday.js";
+import { DrawModule } from "./modules/draw.js";
 
 /**
  * A Module that receives messages from the parent over the IPC channel
@@ -84,7 +84,7 @@ const CONTENT_PADDING: Record<string, { top: number; bottom: number }> = {
 };
 
 function dataDir(...parts: string[]): string {
-  return path.resolve(__dirname, "..", "data", ...parts);
+  return path.resolve(import.meta.dirname, "..", "data", ...parts);
 }
 
 /**
@@ -93,11 +93,11 @@ function dataDir(...parts: string[]): string {
  * display/dist and display/src alike this resolves to <root>/data.
  */
 function runtimeDataFile(name: string): string {
-  return path.resolve(__dirname, "..", "..", "data", name);
+  return path.resolve(import.meta.dirname, "..", "..", "data", name);
 }
 
 function loadLessonPlans(): LessonPlan[] {
-  const file = path.resolve(__dirname, "..", "data", "lesson-plans.json");
+  const file = path.resolve(import.meta.dirname, "..", "data", "lesson-plans.json");
   const data = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!Array.isArray(data.kids) || !data.kids.length) {
     throw new Error(`No kids in ${file}`);

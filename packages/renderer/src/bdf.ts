@@ -1,5 +1,5 @@
 import * as fs from "fs";
-import { FontInstance } from "./index";
+import { FontInstance } from "./index.js";
 
 /**
  * BDF font metrics, parsed in pure TypeScript. This replaces the native

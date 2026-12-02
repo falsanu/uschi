@@ -54,4 +54,4 @@ export interface Renderer {
   sync(): void;
 }
 
-export { MemoryRenderer, ManualClock } from "./memory";
+export { MemoryRenderer, ManualClock } from "./memory.js";

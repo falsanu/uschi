@@ -2,8 +2,8 @@ import * as fs from "fs";
 import axios from "axios";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 import { wrapText } from "@uschi/shared";
-import { decodeXmlEntities } from "./newsticker";
-import { sanitizeForDisplay } from "./kidsnews";
+import { decodeXmlEntities } from "./newsticker.js";
+import { sanitizeForDisplay } from "./kidsnews.js";
 
 /**
  * WordOfTheDay (issue #24): the DWDS "Artikel des Tages" word of the day

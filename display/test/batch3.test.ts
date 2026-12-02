@@ -7,7 +7,7 @@ import { ScreensaverModule } from "../src/modules/screensaver";
 
 const font = { stringWidth: (t: string) => t.length * 5, height: () => 12 };
 const area = { x: 3, y: 27, width: 186, height: 82 };
-const dictionaryPath = path.resolve(__dirname, "..", "data", "dictionary");
+const dictionaryPath = path.resolve(import.meta.dirname, "..", "data", "dictionary");
 
 describe("SchimpfolinoModule", () => {
   it("loads the dictionary with all five word lists, special chars replaced", () => {

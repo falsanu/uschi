@@ -1,5 +1,5 @@
 import { Command } from "@oclif/core";
-import { ServiceManager } from "../../ServiceManager/ServiceManager";
+import { ServiceManager } from "../../ServiceManager/ServiceManager.js";
 import dotenv from "dotenv";
 import * as fs from "fs";
 import path from "path";
@@ -9,9 +9,8 @@ dotenv.config({ path: path.resolve(process.cwd(), "..", ".env") });
 
 import express, { Express, Request, Response } from "express";
 import cors from "cors";
-import { TasksStore, CHORE_KIDS } from "./tasks-store";
-
-const { Server } = require("socket.io");
+import { TasksStore, CHORE_KIDS } from "./tasks-store.js";
+import { Server } from "socket.io";
 
 // frontend route param -> internal service name
 const SERVICES: Record<string, string> = {
@@ -106,7 +105,7 @@ export default class Webserver extends Command {
     // The query is persisted next to tasks.json (data/ is deploy-excluded);
     // the display child reads the same file on start, the env default is
     // the fallback for both sides.
-    const queryStoreFile = path.resolve(__dirname, "..", "..", "..", "..", "data", "pixelgifs-query.json");
+    const queryStoreFile = path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "pixelgifs-query.json");
     // sync file access like the tasks store: the queries are one-liners
     const readGifQuery = (): string | null => {
       try {
@@ -144,7 +143,7 @@ export default class Webserver extends Command {
     // ---- watchfaces: the clock face (issue #28) ----
     // Same pattern as the gif query: persisted in data/ (deploy-excluded),
     // the display child reads the file on start; choosing a face shows it.
-    const watchfaceFile = path.resolve(__dirname, "..", "..", "..", "..", "data", "watchface.json");
+    const watchfaceFile = path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "watchface.json");
     const WATCHFACES = ["digital", "analog", "binary"];
     const readWatchface = (): string | null => {
       try {
@@ -185,9 +184,9 @@ export default class Webserver extends Command {
 
     // ---- tasks: family chores + personal todo lists (JSON file, no DB) ----
     // data/ is deploy-excluded: the file is mutated at runtime on the Pi.
-    // __dirname at runtime: Uschi/dist/commands/webserver -> up 4 = repo root
+    // import.meta.dirname at runtime: Uschi/dist/commands/webserver -> up 4 = repo root
     const tasksStore = new TasksStore(
-      path.resolve(__dirname, "..", "..", "..", "..", "data", "tasks.json")
+      path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "tasks.json")
     );
 
     app.get("/api/tasks", (req: Request, res: Response) => {

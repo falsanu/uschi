@@ -106,13 +106,24 @@ struct ActionCardButton: View {
             .padding(EdgeInsets(top: 12, leading: 12, bottom: 16, trailing: 12))
         }
         .buttonStyle(ActionCardStyle(busy: busy))
-        // iPad: squares; iPhone: equal-width rectangles with one fixed
-        // height (the grid supplies equal widths, one-line titles make
-        // every tile the same height)
-        .aspectRatio(sizeClass == .regular ? 1 : nil, contentMode: .fit)
-        .frame(height: sizeClass == .compact ? 88 : nil)
+        .modifier(TileSizing(regular: sizeClass == .regular))
         .accessibilityLabel(title)
         .accessibilityAddTraits(busy ? .isSelected : [])
+    }
+}
+
+/// iPad: squares via the aspect ratio. iPhone: the aspectRatio(nil)
+/// no-op turned out to hug the content instead, so the compact tile
+/// gets its height fixed and lets the grid's equal column widths rule.
+private struct TileSizing: ViewModifier {
+    var regular: Bool
+
+    func body(content: Content) -> some View {
+        if regular {
+            content.aspectRatio(1, contentMode: .fit)
+        } else {
+            content.frame(height: 88)
+        }
     }
 }
 

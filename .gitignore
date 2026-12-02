@@ -198,6 +198,12 @@ dist
 *.mp4
 tmp/
 
+# iOS app: XcodeGen generates the project from ios/project.yml;
+# SPM checkouts land in ios/.spm-packages when building with
+# -clonedSourcePackagesDirPath
+ios/UschiApp.xcodeproj/
+ios/.spm-packages/
+
 # ImageSlider wallpapers: local-only data, deployed via rsync
 display/data/images/
 

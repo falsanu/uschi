@@ -59,6 +59,48 @@ ChatGPT.
 
 see [Setup](doc/setup.md)
 
+## iOS App
+
+The native app under `ios/UschiApp` (SwiftUI, universal iPhone + iPad, min
+iOS 18) mirrors the web frontend: module switching, styled text with the
+500 ms debounce, live drawing over Socket.IO (192x128), the full tasks
+panel and a settings screen with connection test and version display
+(`GET /api/status`). The Xcode project is generated headless via
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) - `ios/project.yml` is
+the source of truth, the generated `.xcodeproj` is gitignored.
+
+```bash
+# generate the project once (or after adding files)
+brew install xcodegen
+cd ios && xcodegen --spec project.yml
+
+# build and run unit tests from the command line
+xcodebuild -project ios/UschiApp.xcodeproj -scheme UschiApp \
+  -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' test
+
+# run it in the simulator
+xcrun simctl boot "iPad Pro 11-inch (M5)"
+xcrun simctl install booted <path-to-DerivedData>/Debug-iphonesimulator/UschiApp.app
+xcrun simctl launch booted de.falsanu.uschi
+```
+
+Headless smoke test against the Pi (starts the draw module, posts a
+message, sends 20 draw points over the socket; delivery is verified in
+the Pi's journalctl):
+
+```bash
+xcrun simctl launch --console-pty booted de.falsanu.uschi \
+  --smoke --smoke-base-url=http://klaus.local:3000
+```
+
+To install on a real iPad: open the generated project in Xcode once,
+select your personal team under Signing & Capabilities (free
+provisioning, Bundle-ID `de.falsanu.uschi`) and press Run. After that
+first install the app runs on its own; iPad and Pi only need to share
+the WLAN. Plain `http://` to the Pi is allowed via the ATS exception in
+`Info.plist` (`NSAllowsLocalNetworking` + exception domain
+`klaus.local`). `ios/` is excluded from the deploy rsync
+(see `deploy/config.sh`).
 
 ## Shopping List
 (no affiliate links)

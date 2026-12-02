@@ -1,0 +1,89 @@
+# XcodeGen spec for the native Uschi iOS app.
+# Generate the Xcode project headless:  xcodegen --spec project.yml
+# Build headless:  xcodebuild -project UschiApp.xcodeproj -scheme UschiApp ...
+# The generated .xcodeproj is gitignored; this file is the source of truth.
+name: UschiApp
+options:
+  bundleIdPrefix: de.falsanu
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "18.0"
+
+packages:
+  SocketIO:
+    url: https://github.com/socketio/socket.io-client-swift.git
+    # Pinned: 16.x speaks Engine.IO v6, which is what the socket.io v4
+    # server on the Pi (Uschi, socket.io ^4.8.1) runs. 15.x is for
+    # socket.io v2/v3 (Engine.IO v3/v4) and must not be used here.
+    exactVersion: 16.1.1
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    PRODUCT_BUNDLE_IDENTIFIER: de.falsanu.uschi
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  UschiApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: UschiApp/Sources
+    dependencies:
+      - package: SocketIO
+    settings:
+      base:
+        INFOPLIST_FILE: UschiApp/Resources/Info.plist
+        ENABLE_PREVIEWS: YES
+        DEVELOPMENT_ASSET_PATHS: ""
+    info:
+      path: UschiApp/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Uschi
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # The Pi's webserver is plain http://. ATS keeps its defaults for
+        # the internet at large; local network traffic is allowed, plus an
+        # explicit exception for the shipped default host klaus.local.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            klaus.local:
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSIncludesSubdomains: true
+
+  UschiAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: UschiApp/Tests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: UschiApp
+
+schemes:
+  UschiApp:
+    build:
+      targets:
+        UschiApp: all
+        UschiAppTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - UschiAppTests

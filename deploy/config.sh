@@ -40,12 +40,15 @@ SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p ${REMOTE_PO
 # safe without extra excludes: they exist only on the Pi, and rsync runs
 # without --delete. ".git" matches both a checkout's .git directory and
 # a worktree's .git file, so worktree deploys never leak it either.
+# ios/ is the native iOS app's source (built and run from a Mac via
+# Xcode/XcodeGen); it has no place in the Pi's deploy tree.
 RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
 --include=frontend/dist/ \
 --include=frontend/dist/*** \
 --exclude=.git/ \
 --exclude=.git \
 --exclude=.worktrees/ \
+--exclude=ios/ \
 --exclude=node_modules/ \
 --exclude=dist/ \
 --exclude=tmp/ \

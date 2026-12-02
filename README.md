@@ -60,6 +60,58 @@ ChatGPT.
 
 see [Setup](doc/setup.md)
 
+## iOS App
+
+The native app under `ios/UschiApp` (SwiftUI, universal iPhone + iPad, min
+iOS 18) mirrors the web frontend: module switching, styled text with the
+500 ms debounce, live drawing over Socket.IO (192x128), the tasks panel
+(weekly chores + monthly specials), personal todos and a settings screen
+with connection test and version display (`GET /api/status`). The Xcode
+project is generated headless via
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) - `ios/project.yml` is
+the source of truth, the generated `.xcodeproj` is gitignored.
+
+The interface follows the checked-in specification
+[`docs/Uschi-Design/USCHI_IOS_DESIGN.md`](docs/Uschi-Design/USCHI_IOS_DESIGN.md)
+(dark-only, native controls, lime AccentColor asset; reference captures
+under `docs/Uschi-Design/references/`, decision recorded in
+[ADR-0004](docs/adr/0004-ios-design-spec.md)). AGENTS.md links the spec
+for anyone working on the app.
+
+```bash
+# generate the project once (or after adding files)
+brew install xcodegen
+cd ios && xcodegen --spec project.yml
+
+# build and run all tests (unit + UI) from the command line
+xcodebuild -project ios/UschiApp.xcodeproj -scheme UschiApp \
+  -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' test
+
+# run it in the simulator (open a specific screen: --screen=<name>)
+xcrun simctl boot "iPad Pro 11-inch (M5)"
+xcrun simctl install booted <path-to-DerivedData>/Debug-iphonesimulator/UschiApp.app
+xcrun simctl launch booted de.falsanu.uschi --screen=draw
+```
+
+Headless smoke test against the Pi (starts the draw module, posts a
+message, sends 20 draw points over the socket; delivery is verified in
+the Pi's journalctl):
+
+```bash
+xcrun simctl launch --console-pty booted de.falsanu.uschi \
+  --smoke --smoke-base-url=http://klaus.local:3000
+```
+
+To install on a real device: open the generated project in Xcode once,
+select your personal team under Signing & Capabilities (free
+provisioning, Bundle-ID `de.falsanu.uschi`) and press Run. If a fresh
+install does not start from the home screen, trust the developer
+profile and restart the device once - afterwards the app runs on its
+own; device and Pi only need to share the WLAN (free profiles expire
+after 7 days, a fresh Xcode run renews them). Plain `http://` to the
+Pi is allowed via the ATS exception in `Info.plist`
+(`NSAllowsLocalNetworking` + exception domain `klaus.local`). `ios/`
+is excluded from the deploy rsync (see `deploy/config.sh`).
 
 ## Shopping List
 (no affiliate links)

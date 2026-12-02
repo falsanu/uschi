@@ -1,0 +1,143 @@
+import SwiftUI
+
+@main
+struct UschiApp: App {
+    @StateObject private var settings = SettingsStore()
+    private let client: UschiClient
+
+    init() {
+        // the settings screen keeps client.baseURL in sync from here on;
+        // the bootstrap reads the persisted value directly
+        client = UschiClient(baseURL: SettingsStore.storedBaseURL ?? SettingsStore.fallbackURL)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView(client: client)
+                .environmentObject(settings)
+                .environment(\.uschiClient, client)
+                // USCHI_IOS_DESIGN.md: dark-only appearance throughout,
+                // the lime AccentColor comes from the asset catalog
+                .preferredColorScheme(.dark)
+                .onAppear { client.baseURL = settings.baseURL }
+                .onChange(of: settings.baseURLString) { _, newValue in
+                    client.baseURL = UschiClient.sanitizedBaseURL(newValue) ?? SettingsStore.fallbackURL
+                }
+                .task {
+                    // headless smoke verification (see SmokeTest)
+                    if CommandLine.arguments.contains("--smoke") {
+                        exit(await SmokeTest.run())
+                    }
+                }
+        }
+    }
+}
+
+/// The areas of the app, reachable from the tab bar (iPhone) or the
+/// sidebar (iPad, like the reference app's session list). Todos are the
+/// everyday tool and sit above Tasks.
+enum Destination: String, Hashable, CaseIterable, Identifiable {
+    case modules
+    case text
+    case draw
+    case todos
+    case tasks
+    case settings
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .modules: return "Module"
+        case .text: return "Text"
+        case .draw: return "Zeichnen"
+        case .todos: return "Todos"
+        case .tasks: return "Tasks"
+        case .settings: return "Einstellungen"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .modules: return "square.grid.2x2"
+        case .text: return "textformat"
+        case .draw: return "scribble.variable"
+        case .todos: return "checklist"
+        case .tasks: return "calendar"
+        case .settings: return "gearshape"
+        }
+    }
+
+    /// The `--screen=<destination>` launch argument, for opening a
+    /// specific screen headlessly (screenshots, review); nil if absent.
+    static func fromLaunchArguments() -> Destination? {
+        let prefix = "--screen="
+        for argument in CommandLine.arguments.dropFirst() where argument.hasPrefix(prefix) {
+            return Destination(rawValue: String(argument.dropFirst(prefix.count)))
+        }
+        return .modules
+    }
+}
+
+struct RootView: View {
+    let client: UschiClient
+    // shared by the Todos and Tasks screens: one roster, one load
+    @StateObject private var tasksModel: TasksViewModel
+
+    init(client: UschiClient) {
+        self.client = client
+        _tasksModel = StateObject(wrappedValue: TasksViewModel(client: client))
+    }
+
+    var body: some View {
+        // iPad (regular width): sidebar like the reference app;
+        // iPhone (compact): tab bar
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            sidebarLayout
+        } else {
+            tabLayout
+        }
+    }
+
+    private var tabLayout: some View {
+        TabView {
+            ForEach(Destination.allCases) { destination in
+                screen(destination)
+                    .tabItem { Label(destination.label, systemImage: destination.icon) }
+            }
+        }
+    }
+
+    // --screen=<destination> opens a specific screen (headless review)
+    @State private var selectedDestination: Destination? = Destination.fromLaunchArguments()
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
+    private var sidebarLayout: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            List(selection: $selectedDestination) {
+                ForEach(Destination.allCases) { destination in
+                    Label(destination.label, systemImage: destination.icon)
+                        .tag(destination)
+                }
+            }
+            .navigationTitle("Uschi")
+            // USCHI_IOS_DESIGN.md "Build an iPad workspace": sidebar
+            // requests 260 pt minimum, 280 ideal and 340 maximum
+            .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 340)
+        } detail: {
+            screen(selectedDestination ?? .modules)
+        }
+    }
+
+    @ViewBuilder
+    private func screen(_ destination: Destination) -> some View {
+        switch destination {
+        case .modules: ModulesView()
+        case .text: TextScreenView()
+        case .draw: DrawScreenView()
+        case .todos: TodosScreenView(model: tasksModel)
+        case .tasks: TasksScreenView(model: tasksModel)
+        case .settings: SettingsScreenView()
+        }
+    }
+}

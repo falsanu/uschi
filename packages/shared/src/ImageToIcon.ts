@@ -1,4 +1,4 @@
-import * as Jimp from "jimp";
+import Jimp from "jimp";
 
 type imageToIconOptions = {
   pathToImage: string;

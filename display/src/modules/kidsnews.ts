@@ -168,8 +168,8 @@ export function parseTranslationReply(reply: string, expected: number): KidsNews
 
 /**
  * KidsNewsService: fetch + filter + batch translate + cache, shared by the
- * standalone module and the footer ticker (each display child builds its
- * own instance; ADR-0001 guarantees only one child runs at a time).
+ * standalone module and the footer ticker (each route builds its own
+ * instance, lazily and cached per route - ADR-0008).
  */
 export class KidsNewsService {
   private rssUrl: string;

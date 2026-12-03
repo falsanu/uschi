@@ -75,7 +75,7 @@ The interface follows the checked-in specification
 [`docs/Uschi-Design/USCHI_IOS_DESIGN.md`](docs/Uschi-Design/USCHI_IOS_DESIGN.md)
 (dark-only, native controls, lime AccentColor asset; reference captures
 under `docs/Uschi-Design/references/`, decision recorded in
-[ADR-0004](docs/adr/0004-ios-design-spec.md)). AGENTS.md links the spec
+[ADR-0005](docs/adr/0005-ios-design-spec.md)). AGENTS.md links the spec
 for anyone working on the app.
 
 ```bash

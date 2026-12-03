@@ -177,6 +177,10 @@ function buildRegistry(): Record<string, () => Module> {
     textFont: loadFont("5x8.bdf"),
     smallFont: loadFont("4x6.bdf"),
     swearFont: loadFont("spleen-6x12.bdf"),
+    // loaded up front, not in the watchfaces factory: the BDF parse
+    // would otherwise cost the route's first activation ~250 ms
+    // (ADR-0008: a switch must stay under 200 ms)
+    watchfaceFont: loadFont("10x20.bdf"),
   };
   const kids = loadLessonPlans();
 
@@ -343,7 +347,7 @@ function buildRegistry(): Record<string, () => Module> {
   // Font: 10x20.bdf (Markus Kuhn's Unicode Fixed 10x20, the 5x8.bdf
   // family - the assets ship no spleen-10x20, and spleen-12x24 at 24 px
   // never fits the ~24 px content area of a 64 px panel)
-  registry["watchfaces"] = () => new WatchfacesModule(() => watchface(), loadFont("10x20.bdf"));
+  registry["watchfaces"] = () => new WatchfacesModule(() => watchface(), fonts.watchfaceFont);
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
   // joke of the day (issue #25): always registered - the default endpoint

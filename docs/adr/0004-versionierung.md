@@ -15,8 +15,12 @@ Bumps follow semver, oriented at what the system exposes:
 - new modules or features — **minor**
 - fixes — **patch**
 
-The bump happens in the same PR as the issue that earned it, and only
-the root `package.json` changes.
+The bump happens in the same PR as the issue that earned it. The root
+`package.json` is the only file that is *decided*; the workspace
+`package.json`s are carried along mechanically in the same commit so no
+two files ever disagree. Every issue implementation bumps the version
+per semver — an issue that ships no observable change (docs-only) is
+exempt.
 
 ## Considered options
 
@@ -30,7 +34,10 @@ the root `package.json` changes.
 
 - `GET /api/status` is the single source of truth for frontends; no
   frontend ships a baked-in version.
-- Every workspace `package.json` keeps version 1.0.0 indefinitely.
+- Every workspace `package.json` follows the root version mechanically in
+  the same PR; nobody bumps a workspace version individually.
+- Every issue implementation bumps the version per semver; nothing to
+  bump means the issue was docs-only.
 - The first bump after the 1.0.0 baseline happens with the next
   completed issue, not with #44 itself.
 - The iOS bundle version follows the Uschi version. Should Uschi ever

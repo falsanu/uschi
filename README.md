@@ -118,7 +118,8 @@ is excluded from the deploy rsync (see `deploy/config.sh`).
 The native menu bar app under `ios/UschiMenuBar` (SwiftUI, macOS 27,
 Bundle-ID `de.falsanu.uschi.menubar`, `LSUIElement` - no Dock icon)
 puts the everyday control of the matrix at the top right of the Mac:
-the 17 modules plus "Aus" as menu entries - each with the SF Symbol of
+the catalog modules (HUD, School, … incl. the status module from #44)
+plus "Aus" as menu entries - each with the SF Symbol of
 the iOS app's module tiles; a native menu shows checkmark and image in
 one slot, so the active entry carries the checkmark instead of its
 icon - plus the base URL (shared UserDefaults logic, default

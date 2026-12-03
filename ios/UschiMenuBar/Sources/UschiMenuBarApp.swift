@@ -28,11 +28,14 @@ struct UschiMenuBarApp: App {
     var body: some Scene {
         MenuBarExtra("Uschi", image: "MenuBarIcon") {
             MenuBarContentView(model: model, settings: settings, autostart: autostart)
+                // refreshes the "Uschi v…" line every time the menu opens
+                .task { await model.refreshVersion() }
                 .onAppear {
                     client.baseURL = settings.baseURL
                 }
                 .onChange(of: settings.baseURLString) { _, newValue in
                     client.baseURL = UschiClient.sanitizedBaseURL(newValue) ?? SettingsStore.fallbackURL
+                    Task { await model.refreshVersion() }
                 }
         }
     }

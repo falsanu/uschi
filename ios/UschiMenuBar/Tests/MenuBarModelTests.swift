@@ -14,7 +14,7 @@ import Foundation
 }
 
 @MainActor
-@Test func menuOffersThe17ServicesPlusOff() {
+@Test func menuOffersTheCatalogServicesPlusOff() {
     let entries = MenuBarModel().allEntries
     #expect(entries.count == serviceCatalog.count + 1)
     #expect(entries.map(\.route) == serviceCatalog.map(\.route) + [offEntry.route])

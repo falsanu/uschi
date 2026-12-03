@@ -10,8 +10,9 @@ struct ServiceEntry: Identifiable, Hashable {
     var id: String { route }
 }
 
-/// The 17 service buttons mirrored from the web UschiConfigurator
-/// (decision in issue #41): no SERVICES aliases, lowercase routes.
+/// The 18 service buttons mirrored from the web UschiConfigurator
+/// (decision in issue #41, no SERVICES aliases, lowercase routes; the
+/// status module joined with #44 and is mirrored here too).
 /// `off` is separate; draw is started from the Zeichnen screen.
 let serviceCatalog: [ServiceEntry] = [
     ServiceEntry(route: "hud", label: "HUD", icon: "gauge.with.dots.needle.bottom.50percent"),
@@ -31,6 +32,7 @@ let serviceCatalog: [ServiceEntry] = [
     ServiceEntry(route: "video", label: "Video", icon: "video"),
     ServiceEntry(route: "schimpfolino", label: "Schimpfolino", icon: "quote.bubble"),
     ServiceEntry(route: "jokeoftheday", label: "Witz des Tages", icon: "face.smiling"),
+    ServiceEntry(route: "status", label: "Status", icon: "waveform.path.ecg"),
 ]
 
 /// The off button (stops every service on the Pi).

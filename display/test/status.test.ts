@@ -6,6 +6,7 @@ import { MemoryRenderer, Renderer } from "@uschi/renderer";
 import {
   StatusModule,
   statusLines,
+  readStatusSnapshot,
   readCpuTemp,
   readVersion,
   readIp,
@@ -30,13 +31,15 @@ function snapshot(overrides: Partial<StatusSnapshot> = {}): StatusSnapshot {
     version: "1.0.0",
     hostname: "klaus",
     ip: "192.168.178.26",
-    nodeVersion: "v26.6.0",
     osName: "Linux",
     osVersion: "6.6.51",
     uptimeSec: 12345,
     cpuTemp: 47.3,
     ramUsed: 1024 * 1024 * 1024,
     ramTotal: 8 * 1024 * 1024 * 1024,
+    mistralConfigured: false,
+    mistralTokensToday: null,
+    mistralTokensTotal: null,
     ...overrides,
   };
 }
@@ -52,11 +55,10 @@ class ColorRecordingRenderer extends MemoryRenderer {
 }
 
 describe("statusLines", () => {
-  it("renders all seven lines from a full snapshot", () => {
+  it("renders all six lines from a full snapshot (no node version: /api/status serves it)", () => {
     expect(statusLines(snapshot())).toEqual([
       "Host: klaus",
       "IP: 192.168.178.26",
-      "Node: v26.6.0",
       "OS: Linux 6.6.51",
       "CPU: 47.3°C",
       "RAM: 1.0G/8.0G",
@@ -71,7 +73,6 @@ describe("statusLines", () => {
     expect(lines).toEqual([
       "Host: ---",
       "IP: ---",
-      "Node: v26.6.0",
       "OS: ---",
       "CPU: ---",
       "RAM: 1.0G/8.0G",
@@ -80,7 +81,29 @@ describe("statusLines", () => {
   });
 
   it("shows the OS name alone when only the release is missing", () => {
-    expect(statusLines(snapshot({ osVersion: null }))[3]).toBe("OS: Linux");
+    expect(statusLines(snapshot({ osVersion: null }))[2]).toBe("OS: Linux");
+  });
+
+  it("appends the Tokens line only when a Mistral key is configured", () => {
+    const withTokens = statusLines(
+      snapshot({ mistralConfigured: true, mistralTokensToday: 120, mistralTokensTotal: 340 })
+    );
+    expect(withTokens).toHaveLength(7);
+    expect(withTokens[6]).toBe("Tokens: 120 / 340");
+    // without a key the line is gone, not dashed
+    expect(statusLines(snapshot())).toHaveLength(6);
+  });
+
+  it("shows --- in the Tokens line while no ledger exists", () => {
+    expect(
+      statusLines(snapshot({ mistralConfigured: true, mistralTokensToday: null, mistralTokensTotal: null }))[6]
+    ).toBe("Tokens: ---");
+  });
+
+  it("counts today from 0 when the ledger exists but has no entry today", () => {
+    expect(
+      statusLines(snapshot({ mistralConfigured: true, mistralTokensToday: 0, mistralTokensTotal: 340 }))[6]
+    ).toBe("Tokens: 0 / 340");
   });
 });
 
@@ -149,7 +172,7 @@ describe("readIp", () => {
 });
 
 describe("StatusModule layout", () => {
-  it("draws the version centered on top, the seven key/value lines below", () => {
+  it("draws the version centered on top, the six key/value lines below", () => {
     const module = new StatusModule(
       { versionFont, textFont, smallFont },
       () => snapshot()
@@ -160,11 +183,11 @@ describe("StatusModule layout", () => {
     // the version line: "Uschi v1.0.0" = 12 chars * 6 px = 72 px,
     // centered in the 182 px content width: x = 3 + 2 + (182 - 72) / 2 = 60
     expect(renderer.textOps[0]).toEqual({ text: "Uschi v1.0.0", x: 60, y: 27 });
-    // the seven status lines as key/value segments, 10 px pitch
+    // the six status lines as key/value segments, 10 px pitch
     const segments = renderer.textOps.slice(1);
-    expect(segments.length).toBe(14); // 7 lines * 2 segments
+    expect(segments.length).toBe(12); // 6 lines * 2 segments
     const lines = statusLines(snapshot());
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       const key = segments[2 * i];
       const value = segments[2 * i + 1];
       expect(key.y).toBe(42 + 10 * i);
@@ -243,5 +266,51 @@ describe("StatusModule layout", () => {
     const module = new StatusModule({ versionFont, textFont, smallFont }, () => snapshot());
     expect(module.name).toBe("status");
     expect(() => module.start()).not.toThrow();
+  });
+});
+
+describe("readStatusSnapshot (Mistral token fields, issue #47)", () => {
+  let dir: string;
+  let savedKey: string | undefined;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "uschi-status-tokens-"));
+    savedKey = process.env.MISTRAL_API_KEY;
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (savedKey === undefined) {
+      delete process.env.MISTRAL_API_KEY;
+    } else {
+      process.env.MISTRAL_API_KEY = savedKey;
+    }
+  });
+
+  it("reads today and total from the ledger file", () => {
+    process.env.MISTRAL_API_KEY = "key";
+    const file = path.join(dir, "mistral-tokens.json");
+    const today = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const key = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        total: 350,
+        byDay: { [key]: { prompt: 100, completion: 20, total: 120 } },
+      })
+    );
+    const status = readStatusSnapshot(file);
+    expect(status.mistralConfigured).toBe(true);
+    expect(status.mistralTokensToday).toBe(120);
+    expect(status.mistralTokensTotal).toBe(350);
+  });
+
+  it("is null without a ledger and not configured without a key", () => {
+    delete process.env.MISTRAL_API_KEY;
+    const status = readStatusSnapshot(path.join(dir, "missing.json"));
+    expect(status.mistralConfigured).toBe(false);
+    expect(status.mistralTokensToday).toBeNull();
+    expect(status.mistralTokensTotal).toBeNull();
   });
 });

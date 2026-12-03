@@ -8,9 +8,12 @@ import { MISTRAL_TOKENS_FILE, readTokenLedger, tokenDayKey } from "../mistral.js
  * Status module (issue #44): the Uschi version prominent on the matrix,
  * below it the Pi's system state in 5x8 lines - plus, since #47, the
  * Mistral token consumption ("Tokens: <today> / <total>") when
- * MISTRAL_API_KEY is configured. No fetch - the display child reads the
- * system and the token ledger directly; the /api/status endpoint of the
- * Core serves the same data to the frontends.
+ * MISTRAL_API_KEY is configured. The node version is deliberately not
+ * on the panel (it only ever changes with a deploy, /api/status serves
+ * it to the frontends); it keeps the line count low enough that the
+ * Tokens line fits. No fetch - the display child reads the system and
+ * the token ledger directly; the /api/status endpoint of the Core
+ * serves the same data to the frontends.
  *
  * Guards per ADR-0001: every read is wrapped, a missing value becomes
  * "---" on the panel, never a throw that could kill the display child.
@@ -20,7 +23,6 @@ export interface StatusSnapshot {
   version: string | null;
   hostname: string | null;
   ip: string | null;
-  nodeVersion: string | null;
   osName: string | null;
   osVersion: string | null;
   uptimeSec: number;
@@ -143,7 +145,6 @@ export function readStatusSnapshot(tokensFile: string = MISTRAL_TOKENS_FILE): St
     version: readVersion(ROOT_PACKAGE_JSON),
     hostname: os.hostname(),
     ip: readIp(),
-    nodeVersion: process.version,
     osName: os.type(),
     osVersion: os.release(),
     uptimeSec: Math.floor(process.uptime()),
@@ -158,10 +159,10 @@ export function readStatusSnapshot(tokensFile: string = MISTRAL_TOKENS_FILE): St
 
 /**
  * StatusModule: the version centered on top in spleen-6x12 (the middle
- * size), below it the 5x8 lines hostname, IP, node, OS, CPU temperature,
- * RAM, the host process uptime and - with a configured Mistral key -
- * the token consumption - the keys in the header's house blue, the
- * values in white. The credits ("by falsanu with a lot of help by
+ * size), below it the 5x8 lines hostname, IP, OS, CPU temperature, RAM,
+ * the host process uptime and - with a configured Mistral key - the
+ * token consumption - the keys in the header's house blue, the values
+ * in white. The credits ("by falsanu with a lot of help by
  * mistral", the mistral part in warm orange) are not part of the
  * content area: the module draws them into the reserved footer strip
  * via drawFooter, so the Core hands the strip over when no news ticker
@@ -240,14 +241,14 @@ export interface StatusEntry {
 
 /**
  * The 5x8 lines below the version; "---" wherever a value is missing. The
- * eighth line, the Mistral token consumption (issue #47), exists only
- * when MISTRAL_API_KEY is configured - without a key no tokens are ever
+ * node version is served by /api/status, not drawn here. The seventh
+ * line, the Mistral token consumption (issue #47), exists only when
+ * MISTRAL_API_KEY is configured - without a key no tokens are ever
  * counted and the line would only ever show dashes.
  */
 export function statusEntries(status: StatusSnapshot): StatusEntry[] {
   const host = status.hostname ?? "---";
   const ip = status.ip ?? "---";
-  const node = status.nodeVersion ?? "---";
   const osText = [status.osName, status.osVersion].every(Boolean)
     ? `${status.osName} ${status.osVersion}`
     : (status.osName ?? status.osVersion ?? "---");
@@ -259,7 +260,6 @@ export function statusEntries(status: StatusSnapshot): StatusEntry[] {
   const entries: StatusEntry[] = [
     { key: "Host: ", value: host },
     { key: "IP: ", value: ip },
-    { key: "Node: ", value: node },
     { key: "OS: ", value: osText },
     { key: "CPU: ", value: cpu },
     { key: "RAM: ", value: ram },

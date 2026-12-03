@@ -32,7 +32,7 @@ final class MenuBarModel: ObservableObject {
         self.fetchVersion = fetchVersion
     }
 
-    /// The menu entries: the 17 services from the catalog, then "off".
+    /// The menu entries: the services from the catalog, then "off".
     var allEntries: [ServiceEntry] { serviceCatalog + [offEntry] }
 
     func isActive(_ entry: ServiceEntry) -> Bool {

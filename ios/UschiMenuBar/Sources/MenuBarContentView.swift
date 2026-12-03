@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The menu bar menu (v1 scope, issue #49): the 17 services plus "off"
+/// The menu bar menu (v1 scope, issue #49): the services plus "off"
 /// as entries with a checkmark on the locally-tracked active service,
 /// then base URL, "Beim Anmelden starten", the "Uschi v…" line from
 /// GET /api/status and Quit. Text, drawing and tasks are later phases.

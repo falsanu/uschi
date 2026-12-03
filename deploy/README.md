@@ -47,7 +47,8 @@ A deploy pushes the repo to `/opt/uschi2026` — currently 612 files, ~69.5 MB
 
 Never synced, deliberately:
 
-- `.env` — holds live secrets (Moonraker API key, published calendar URL). Push
+- `.env` — holds live secrets (Moonraker API key, published calendar URL,
+  Spotify refresh token). Push
   it as an explicit manual `scp` step when the remote needs it. Never bulk-synced.
 - `node_modules/`, `dist/`, `tmp/` — buildable state; the Pi builds its own.
 - `data/` (repo root) — runtime-mutated state on the Pi: `tasks.json` /

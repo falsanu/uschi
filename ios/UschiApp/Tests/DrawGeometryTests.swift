@@ -1,6 +1,11 @@
 import Testing
 import CoreGraphics
+// shared tests compile into both app modules (issue #49)
+#if os(iOS)
 @testable import UschiApp
+#else
+@testable import UschiMenuBar
+#endif
 
 /// The draw surface always maps to the 192x128 matrix, whatever pixel
 /// size the canvas is displayed at; out-of-bounds touches are dropped

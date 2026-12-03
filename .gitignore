@@ -203,6 +203,7 @@ tmp/
 # -clonedSourcePackagesDirPath
 ios/UschiApp.xcodeproj/
 ios/.spm-packages/
+ios/build/
 
 # ImageSlider wallpapers: local-only data, deployed via rsync
 display/data/images/

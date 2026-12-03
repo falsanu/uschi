@@ -1,0 +1,46 @@
+import SwiftUI
+
+/// The menu bar menu (v1 scope, issue #49): the 17 services plus "off"
+/// as entries with a checkmark on the locally-tracked active service,
+/// then base URL, "Beim Anmelden starten", the "Uschi v…" line from
+/// GET /api/status and Quit. Text, drawing and tasks are later phases.
+struct MenuBarContentView: View {
+    @ObservedObject var model: MenuBarModel
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var autostart: AutostartController
+
+    var body: some View {
+        Picker("Modul", selection: model.serviceSelection) {
+            ForEach(model.allEntries) { entry in
+                Text(entry.label).tag(entry.route as String?)
+            }
+        }
+        .pickerStyle(.inline)
+
+        Divider()
+
+        TextField("http://klaus.local:3000", text: $settings.baseURLString)
+            .textFieldStyle(.roundedBorder)
+            .autocorrectionDisabled()
+            .frame(width: 260)
+
+        Toggle("Beim Anmelden starten", isOn: autostart.isOnBinding)
+
+        if let error = model.errorText {
+            Text(error)
+                .foregroundStyle(.red)
+                .lineLimit(2)
+                .frame(maxWidth: 260)
+        }
+
+        Text(model.versionLabel)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        Divider()
+
+        Button("Uschi beenden") {
+            NSApplication.shared.terminate(nil)
+        }
+    }
+}

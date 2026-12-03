@@ -113,6 +113,45 @@ Pi is allowed via the ATS exception in `Info.plist`
 (`NSAllowsLocalNetworking` + exception domain `klaus.local`). `ios/`
 is excluded from the deploy rsync (see `deploy/config.sh`).
 
+## macOS-Menüleiste
+
+The native menu bar app under `ios/UschiMenuBar` (SwiftUI, macOS 27,
+Bundle-ID `de.falsanu.uschi.menubar`, `LSUIElement` - no Dock icon)
+puts the everyday control of the matrix at the top right of the Mac:
+the 17 modules plus "Aus" as menu entries with a checkmark on the
+active service, the base URL (shared UserDefaults logic, default
+`http://klaus.local:3000`), "Beim Anmelden starten" via `SMAppService`
+and the "Uschi v…" line from `GET /api/status`. The checkmark is
+tracked locally - the webserver has no endpoint for the running
+service - so at launch no entry is checked until the first switch
+from this Mac. Text, drawing and tasks are later phases (issue #49).
+It compiles the platform-neutral sources of the iOS app; the same
+`ios/project.yml` is the source of truth.
+
+```bash
+# generate the project once (or after adding files)
+brew install xcodegen
+cd ios && xcodegen --spec project.yml
+
+# build + test headless (shared logic tests run for macOS too)
+xcodebuild -project ios/UschiApp.xcodeproj -scheme UschiMenuBar \
+  -destination 'platform=macOS' -derivedDataPath ios/build test
+
+# start it: the Uschi icon (the favicon swirl as template image)
+# appears in the menu bar
+open ios/build/Build/Products/Debug/UschiMenuBar.app
+```
+
+"Beim Anmelden starten" registers the app via `SMAppService.mainApp`
+(System Settings > General > Login Items). Headless smoke test
+against the Pi (version from `GET /api/status`, module switch via
+REST, one text message; delivery is verified in the Pi's journalctl):
+
+```bash
+ios/build/Build/Products/Debug/UschiMenuBar.app/Contents/MacOS/UschiMenuBar \
+  --smoke --smoke-base-url=http://klaus.local:3000
+```
+
 ## Shopping List
 (no affiliate links)
 ### Raspberry

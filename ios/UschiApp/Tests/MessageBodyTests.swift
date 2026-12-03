@@ -1,6 +1,11 @@
 import Testing
 import Foundation
+// shared tests compile into both app modules (issue #49)
+#if os(iOS)
 @testable import UschiApp
+#else
+@testable import UschiMenuBar
+#endif
 
 /// Pins down the exact JSON shapes POSTed to /message: the display's
 /// draw.ts only accepts specific type/font/align/color values.

@@ -1,5 +1,11 @@
 # One display process at a time, isolated from the host process
 
+> **Superseded by ADR-0008** (issue #54): the child still owns the matrix
+> alone and never shares a process with the webserver, but module
+> switches now happen in-process in that one child instead of by
+> respawn. The flicker findings and the manual gate obligation below
+> carry over unchanged.
+
 The LED matrix flickers when the drawing process shares a process with other work
 (such as the webserver). The empirically stable setup — chosen in the original
 architecture and kept through the 2026 modernization — is a host process

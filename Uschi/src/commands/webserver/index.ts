@@ -15,7 +15,9 @@ import { Server } from "socket.io";
 
 // frontend route param -> internal service name
 const SERVICES: Record<string, string> = {
-  // display-backed services: the Core respawns the display child with a module
+  // display-backed services: the one display child switches its module
+  // in-process over the IPC channel (ADR-0008); draw is just another
+  // module of the same child now
   hud: "DisplayService:hud",
   hudschool: "DisplayService:school",
   display: "DisplayService:hud",
@@ -37,7 +39,7 @@ const SERVICES: Record<string, string> = {
   screensaver: "DisplayService:screensaver",
   schimpfolino: "DisplayService:schimpfolino",
   jokeoftheday: "DisplayService:jokeoftheday",
-  draw: "DrawService",
+  draw: "DisplayService:draw",
 };
 
 export default class Webserver extends Command {

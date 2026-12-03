@@ -18,8 +18,9 @@ _Avoid_: Application, Service, screen, widget
 
 **Display**:
 The single child process the Core spawns to drive the matrix. It hosts all
-Modules and rotates them; the video-viewer binary is its one external
-exception. Replaces the era of one process per program.
+Modules and switches between them in-process (ADR-0008); the video-viewer
+binary is its one external exception. Replaces the era of one process per
+program.
 _Avoid_: GUI, hud, display app, renderer (that is the drawing abstraction)
 
 **Renderer**:

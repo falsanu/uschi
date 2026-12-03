@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import { Module, Renderer } from "@uschi/renderer";
+import { Module } from "@uschi/renderer";
 import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/real";
 import { DisplayHeader } from "./header.js";
 import { SchoolModule, LessonPlan } from "./modules/school.js";
@@ -25,36 +25,16 @@ import { WatchfacesModule } from "./modules/watchfaces.js";
 import { SchimpfolinoModule } from "./modules/schimpfolino.js";
 import { JokeOfTheDayModule } from "./modules/jokeoftheday.js";
 import { DrawModule } from "./modules/draw.js";
+import { ModuleDispatcher, type FooterConfig } from "./dispatcher.js";
 
 /**
- * A Module that receives messages from the parent over the IPC channel
- * (only the display child spawned with an ipc stdio gets them).
- */
-export interface InteractiveModule extends Module {
-  onMessage(message: any): void;
-}
-
-/**
- * A Module that owns the reserved footer strip for its route: its
- * drawFooter is called only when no news ticker is configured for the
- * module (NEWS_FOOTER_<MODULE> / KIDSNEWS_FOOTER_<MODULE> always win -
- * the ticker pattern).
- */
-export interface FooterStripModule extends Module {
-  drawFooter(renderer: Renderer, x: number, y: number, width: number): void;
-}
-
-/**
- * The Display: the single child process that hosts all Modules.
- * Started by the Core with a module argument:
+ * The Display: the single child process that hosts all Modules (ADR-0008).
+ * Started by the host with a module argument:
  *   node display/dist/index.js --module=hud
- * Switching modules = the Core respawns this process with another
- * argument (deliberately no in-process switching; see issue #10).
+ * The initial module only matters for a fresh spawn (boot, respawn after
+ * off or a crash); every later module switch arrives as an IPC message
+ * and is handled in-process by the ModuleDispatcher - no respawn.
  */
-
-const HEADER_HEIGHT = 24;
-const FOOTER_HEIGHT = 10;
-const PADDING = 3;
 
 /**
  * Modules that never get a footer ticker: draw owns the full panel and
@@ -71,6 +51,27 @@ function footerFeedFor(moduleName: string): string | undefined {
 /** Kids news as the footer band of a module: KIDSNEWS_FOOTER_<MODULE>=true. */
 function kidsFooterFor(moduleName: string): string | undefined {
   return process.env[`KIDSNEWS_FOOTER_${moduleName.toUpperCase()}`];
+}
+
+/**
+ * The footer configuration for a route, evaluated fresh on every switch:
+ * kids news headlines (KIDSNEWS_FOOTER_<MODULE>) win over an RSS feed
+ * (NEWS_FOOTER_<MODULE>) when both are configured.
+ */
+function footerConfigFor(moduleName: string): FooterConfig | undefined {
+  if (FOOTER_EXCLUDED.has(moduleName)) {
+    return undefined;
+  }
+  if (kidsFooterFor(moduleName)) {
+    if (footerFeedFor(moduleName)) {
+      console.warn(
+        `[display] KIDSNEWS_FOOTER_${moduleName.toUpperCase()} and NEWS_FOOTER_${moduleName.toUpperCase()} both set: showing kids news in the footer`
+      );
+    }
+    return { kind: "kids" };
+  }
+  const feed = footerFeedFor(moduleName);
+  return feed ? { kind: "feed", url: feed } : undefined;
 }
 
 /** Per-module frame interval; the screensaver keeps its original 20ms loop. */
@@ -119,9 +120,9 @@ function loadLessonPlans(): LessonPlan[] {
 
 /**
  * Kids news service (issue #35): one instance per consumer - the
- * standalone module and a kids footer never share a display child
- * (ADR-0001). The translation cache is deploy-excluded, it lives only
- * on the Pi.
+ * standalone module and a kids footer each build their own (lazy and
+ * cached per route, ADR-0008). The translation cache is deploy-excluded,
+ * it lives only on the Pi.
  */
 function kidsNewsService(): KidsNewsService {
   return new KidsNewsService({
@@ -176,6 +177,10 @@ function buildRegistry(): Record<string, () => Module> {
     textFont: loadFont("5x8.bdf"),
     smallFont: loadFont("4x6.bdf"),
     swearFont: loadFont("spleen-6x12.bdf"),
+    // loaded up front, not in the watchfaces factory: the BDF parse
+    // would otherwise cost the route's first activation ~250 ms
+    // (ADR-0008: a switch must stay under 200 ms)
+    watchfaceFont: loadFont("10x20.bdf"),
   };
   const kids = loadLessonPlans();
 
@@ -201,9 +206,9 @@ function buildRegistry(): Record<string, () => Module> {
 
   // spotify (issue #30): now playing on the matrix; registered only
   // when all three secrets are set. One instance per factory call, like
-  // pixelGifs: the standalone route and the hud rotation never share a
-  // display child (ADR-0001). The access token never touches the env -
-  // the client refreshes it from the refresh token on every boot.
+  // pixelGifs: the standalone route and the hud rotation keep their own
+  // playback state. The access token never touches the env - the client
+  // refreshes it from the refresh token on every boot.
   const spotify = () =>
     new SpotifyModule(
       new SpotifyApiClient(
@@ -218,8 +223,8 @@ function buildRegistry(): Record<string, () => Module> {
     );
 
   // kids news (issue #35): one service per factory call - the standalone
-  // module and a kids footer never run in the same display child. The
-  // translation cache is deploy-excluded, it lives only on the Pi.
+  // module and a kids footer each get their own instance. The translation
+  // cache is deploy-excluded, it lives only on the Pi.
   const kidsNewsService = () =>
     new KidsNewsService({
       rssUrl: process.env.KIDSNEWS_URL ?? DEFAULT_KIDSNEWS_RSS_URL,
@@ -342,7 +347,7 @@ function buildRegistry(): Record<string, () => Module> {
   // Font: 10x20.bdf (Markus Kuhn's Unicode Fixed 10x20, the 5x8.bdf
   // family - the assets ship no spleen-10x20, and spleen-12x24 at 24 px
   // never fits the ~24 px content area of a 64 px panel)
-  registry["watchfaces"] = () => new WatchfacesModule(() => watchface(), loadFont("10x20.bdf"));
+  registry["watchfaces"] = () => new WatchfacesModule(() => watchface(), fonts.watchfaceFont);
   registry["schimpfolino"] = () =>
     new SchimpfolinoModule(dataDir("dictionary"), fonts.titleFont);
   // joke of the day (issue #25): always registered - the default endpoint
@@ -412,39 +417,15 @@ function buildRegistry(): Record<string, () => Module> {
 
 async function main(): Promise<void> {
   const arg = process.argv.find((a) => a.startsWith("--module="));
-  const moduleName = arg ? arg.split("=")[1] : "hud";
+  const initialModule = arg ? arg.split("=")[1] : "hud";
 
   const registry = buildRegistry();
-  const factory = registry[moduleName];
-  if (!factory) {
-    console.error(`Unknown module: ${moduleName}. Known: ${Object.keys(registry).join(", ")}`);
+  if (!registry[initialModule]) {
+    console.error(`Unknown module: ${initialModule}. Known: ${Object.keys(registry).join(", ")}`);
     process.exit(1);
   }
 
   const renderer = new RealRenderer();
-  // a footer ticker needs smooth frames: it lifts the module's rate.
-  // Kids news headlines (KIDSNEWS_FOOTER_<MODULE>) win over an RSS feed
-  // (NEWS_FOOTER_<MODULE>) when both are configured.
-  const kidsFooter = FOOTER_EXCLUDED.has(moduleName) ? undefined : kidsFooterFor(moduleName);
-  const footerFeed = kidsFooter
-    ? undefined
-    : FOOTER_EXCLUDED.has(moduleName)
-      ? undefined
-      : footerFeedFor(moduleName);
-  if (kidsFooter && footerFeedFor(moduleName)) {
-    console.warn(
-      `[display] KIDSNEWS_FOOTER_${moduleName.toUpperCase()} and NEWS_FOOTER_${moduleName.toUpperCase()} both set: showing kids news in the footer`
-    );
-  }
-  let kidsFooterService: KidsNewsService | null = null;
-  const footer = kidsFooter || footerFeed ? new FooterTickerWidget(loadFont("4x6.bdf")) : null;
-  if (footer && kidsFooter) {
-    kidsFooterService = kidsNewsService();
-  }
-  const clock = new RealClock(
-    renderer,
-    footer ? Math.min(FRAME_MS[moduleName] ?? 1000, footer.preferredFrameMs()) : FRAME_MS[moduleName] ?? 1000
-  );
   const weather = new WeatherWidget();
   const header = new DisplayHeader(
     {
@@ -453,84 +434,39 @@ async function main(): Promise<void> {
     },
     { weather }
   );
-  const module = factory();
-  await module.start();
-  await weather.start();
-  if (footer && kidsFooterService) {
-    // non-blocking on purpose: the footer stays dark until the first
-    // headlines arrive - a slow kidsnews translation batch (Mistral,
-    // tens of seconds on new articles) must not hold back first light.
-    // Both starts are guarded (ADR-0001), they can never reject fatally.
-    void kidsFooterService.start().then(() =>
-      footer.startWithProvider(async () => ({
-        source: "newsround",
-        headlines: kidsFooterService!.headlines().map((entry) => entry.title),
-      }))
-    );
-  } else if (footer && footerFeed) {
-    void footer.start(footerFeed);
-  }
-
-  // when the parent spawned us with an IPC channel, forward its messages
-  // to the module (only interactive modules implement onMessage)
-  if (process.connected && typeof (module as InteractiveModule).onMessage === "function") {
-    const interactive = module as InteractiveModule;
-    process.on("message", (message: any) => {
-      try {
-        interactive.onMessage(message);
-      } catch (error) {
-        console.error("[display] message handler failed:", error);
-      }
-    });
-    console.log("[display] listening for IPC messages from the parent");
-  }
-
-  let frame = 0;
-  clock.start(() => {
-    frame++;
-    // brightness 20: the value every stable service runs at; 100 sags
-    // the bench PSU (deploy/README.md, power finding)
-    renderer.clear().brightness(20);
-    header.draw(renderer, frame);
-    const padding = CONTENT_PADDING[moduleName] ?? { top: PADDING, bottom: PADDING };
-    module.draw(renderer, {
-      x: PADDING,
-      y: HEADER_HEIGHT + padding.top,
-      width: renderer.width() - 2 * PADDING,
-      height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - padding.top - padding.bottom,
-    });
-    // the footer ticker sits in the reserved 10 px strip below the module;
-    // a module that owns the strip (status: the credits) gets it when no
-    // ticker is configured for the route
-    if (footer) {
-      footer.draw(
-        renderer,
-        PADDING,
-        renderer.height() - FOOTER_HEIGHT + 2,
-        renderer.width() - 2 * PADDING
-      );
-    } else if (typeof (module as FooterStripModule).drawFooter === "function") {
-      (module as FooterStripModule).drawFooter(
-        renderer,
-        PADDING,
-        renderer.height() - FOOTER_HEIGHT + 2,
-        renderer.width() - 2 * PADDING
-      );
-    }
-    // modules can ask for a different frame rate while running (e.g. fades);
-    // takes effect on the next frame, the footer ticker sets a floor
-    const animated = module as { preferredFrameMs?: () => number };
-    let frameMs = FRAME_MS[moduleName] ?? 1000;
-    if (typeof animated.preferredFrameMs === "function") {
-      frameMs = animated.preferredFrameMs();
-    }
-    if (footer) {
-      frameMs = Math.min(frameMs, footer.preferredFrameMs());
-    }
-    clock.frameMs = frameMs;
+  const dispatcher = new ModuleDispatcher({
+    registry,
+    contentPadding: CONTENT_PADDING,
+    frameMs: FRAME_MS,
+    footerFor: footerConfigFor,
+    errorFont: loadFont("5x8.bdf"),
+    createFooter: () => new FooterTickerWidget(loadFont("4x6.bdf")),
+    createKidsService: kidsNewsService,
+    header,
   });
 
-  console.log(`[display] running module: ${module.name}`);
+  // first light like the old respawn world: the initial module's start()
+  // (its first data fetch) is awaited before the frame loop begins; every
+  // later switch starts in the background, the frame loop keeps drawing
+  // (ADR-0008)
+  if (!(await dispatcher.activate(initialModule, { awaitStart: true }))) {
+    process.exit(1);
+  }
+  await weather.start();
+
+  // the host always spawns this child with an IPC channel (ADR-0008):
+  // switch requests change the active module in-process, everything else
+  // reaches the active interactive module (draw)
+  process.on("message", (message: any) => dispatcher.handleMessage(message));
+  console.log("[display] listening for IPC messages from the parent");
+
+  const clock = new RealClock(renderer, dispatcher.frameMs());
+  clock.start(() => {
+    dispatcher.drawFrame(renderer);
+    // the rate is re-evaluated per frame for the active module: a switch
+    // changes it on the very next frame
+    clock.frameMs = dispatcher.frameMs();
+  });
 }
 
 main().catch((error) => {

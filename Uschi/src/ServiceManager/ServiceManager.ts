@@ -1,29 +1,35 @@
 import { Service } from "../Services/ServiceInterface.js";
 import { VideoService } from "../Services/VideoService/VideoService.js";
-import { DrawService } from "../Services/DrawService/DrawService.js";
-import { DisplayService } from "../Services/DisplayService/DisplayService.js";export class ServiceManager {
+import { DisplayService } from "../Services/DisplayService/DisplayService.js";
+
+/**
+ * A service whose child switches modules in-process: the display child
+ * (ADR-0008). Its unexpected death is also the only one the manager
+ * respawns - video stays dead until the next start, like before.
+ */
+export interface SwitchableService extends Service {
+  switchModule(module: string): boolean;
+}
+
+function isSwitchable(service: Service): service is SwitchableService {
+  return typeof (service as SwitchableService).switchModule === "function";
+}
+
+/** A crashed display child waits this long before the respawn, so a child
+ * dying at boot cannot turn into a hot spawn loop. */
+const RESPAWN_DELAY_MS = 2000;
+
+export class ServiceManager {
   activeService: Service | null;
   activeModule: string | undefined;
   services: Array<Service> = [];
+  private respawnTimer: NodeJS.Timeout | null = null;
 
-  constructor() {
+  constructor(services?: Array<Service>) {
     this.activeService = null;
-    this.registerServices();
-  }
-
-  private registerServices() {
     // think about iterating over ServicesFolder (later perhaps Plugins-Foleder)
-    // for now we just instantiate the services we know
-
-    const videoService = new VideoService();
-    this.services.push(videoService);
-
-    const drawService = new DrawService();
-    this.services.push(drawService);
-
-
-    const displayService = new DisplayService();
-    this.services.push(displayService);
+    // for now we just instantiate the services we know (tests inject fakes)
+    this.services = services ?? [new VideoService(), new DisplayService()];
   }
 
   private pickService(service: string): Service | undefined {
@@ -31,9 +37,12 @@ import { DisplayService } from "../Services/DisplayService/DisplayService.js";ex
   }
 
   /**
-   * Switch to a service. Kills the active one and waits for its exit before
-   * spawning the next, so two children never hold the matrix at once.
-   * Re-requesting the active service is a no-op.
+   * Switch to a service. The display child switches its module in-process
+   * over the IPC channel (ADR-0008) - no kill, no respawn, the panel
+   * never goes dark. Everything else (video, a fresh display start after
+   * off or a crash) kills the active child and waits for its exit before
+   * spawning the next one, so two children never hold the matrix at once.
+   * Re-requesting the active service with the same module is a no-op.
    */
   public async runService(service: string, module?: string): Promise<boolean> {
     const nextService = this.pickService(service);
@@ -43,22 +52,48 @@ import { DisplayService } from "../Services/DisplayService/DisplayService.js";ex
       return false;
     }
 
-    if (this.activeService === nextService && this.activeModule === module) {
-      console.log(`Service ${service} is already active`);
-      return true;
+    if (this.activeService === nextService) {
+      if (this.activeModule === module) {
+        console.log(`Service ${service} is already active`);
+        return true;
+      }
+      if (module !== undefined && isSwitchable(nextService) && nextService.switchModule(module)) {
+        this.activeModule = module;
+        return true;
+      }
+      // fall through: a closed IPC channel (child dying) is healed by a
+      // respawn with the requested module
     }
 
     if (this.activeService) {
       const previous = this.activeService;
+      // unregister before the kill: the exit handler must see the kill
+      // was deliberate and must not respawn the child
+      this.activeService = null;
       previous.kill();
       await this.waitForExit(previous);
     }
 
+    this.clearRespawnTimer();
     // Clear activeService when the child dies, so a failed spawn can never
-    // leave a dead process registered as active.
-    nextService.onExit = () => {
-      if (this.activeService === nextService) {
-        this.activeService = null;
+    // leave a dead process registered as active. An unexpected death of
+    // the switchable display child respawns it (ADR-0008, crash net #2).
+    nextService.onExit = (code: number | null, signal: string | null) => {
+      if (this.activeService !== nextService) {
+        return; // a deliberate kill unregistered us before dying
+      }
+      this.activeService = null;
+      if (isSwitchable(nextService)) {
+        console.log(
+          `[${nextService.name}] died unexpectedly (code=${code} signal=${signal}), respawning in ${RESPAWN_DELAY_MS}ms`
+        );
+        this.respawnTimer = setTimeout(() => {
+          this.respawnTimer = null;
+          if (this.activeService) {
+            return; // another service took over while we waited
+          }
+          void this.runService(nextService.name, this.activeModule);
+        }, RESPAWN_DELAY_MS);
       }
     };
 
@@ -72,7 +107,8 @@ import { DisplayService } from "../Services/DisplayService/DisplayService.js";ex
   /**
    * Waits for a killed service's child to exit. Escalates to SIGKILL if the
    * child ignores SIGTERM, so a stuck child can never keep two processes on
-   * the matrix.
+   * the matrix. Chains onto the service's persistent exit handler instead
+   * of replacing it.
    */
   private waitForExit(service: Service, timeoutMs = 3000): Promise<void> {
     return new Promise((resolve) => {
@@ -91,16 +127,30 @@ import { DisplayService } from "../Services/DisplayService/DisplayService.js";ex
         service.kill("SIGKILL");
         killTimer = setTimeout(finish, 1000);
       }, timeoutMs);
-      service.onExit = () => finish();
+      const persistent = service.onExit;
+      service.onExit = (code: number | null, signal: string | null) => {
+        persistent?.(code, signal);
+        finish();
+      };
     });
   }
 
   public stopAll(): void {
-    if (this.activeService) {
+    this.clearRespawnTimer();
+    const service = this.activeService;
+    if (service) {
       console.log("Stop active Service");
-      this.activeService.kill();
+      // unregister before the kill: `off` is deliberate, no respawn
       this.activeService = null;
       this.activeModule = undefined;
+      service.kill();
+    }
+  }
+
+  private clearRespawnTimer(): void {
+    if (this.respawnTimer) {
+      clearTimeout(this.respawnTimer);
+      this.respawnTimer = null;
     }
   }
 }

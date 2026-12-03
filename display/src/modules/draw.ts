@@ -2,11 +2,11 @@ import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 import { wrapText } from "@uschi/shared";
 
 /**
- * The drawer: an interactive module. The parent (DrawService) spawns the
- * display child with an IPC channel and forwards socket messages from
- * the frontend; the module accumulates points and renders them on the
- * frame clock. Ported from the original Draw child, fixing the IPC
- * defects from #15: coordinates are validated, only "draw" and
+ * The drawer: an interactive module. The display child (its only host
+ * process, ADR-0008) forwards the parent's IPC messages to it while it
+ * is the active module; the module accumulates points and renders them
+ * on the frame clock. Ported from the original Draw child, fixing the
+ * IPC defects from #15: coordinates are validated, only "draw" and
  * "message" are accepted, and unknown message types are dropped.
  *
  * Text and drawing coexist: a text message adds styled text, a draw

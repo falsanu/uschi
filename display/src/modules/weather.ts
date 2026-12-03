@@ -49,6 +49,10 @@ export class WeatherWidget {
 
   async start(): Promise<void> {
     await this.update();
+    // idempotent: a second start() replaces the old interval
+    if (this.updater) {
+      clearInterval(this.updater);
+    }
     this.updater = setInterval(() => void this.update(), 10 * 60 * 1000);
   }
 

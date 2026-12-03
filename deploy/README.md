@@ -50,6 +50,15 @@ Never synced, deliberately:
 - `.env` — holds live secrets (Moonraker API key, published calendar URL). Push
   it as an explicit manual `scp` step when the remote needs it. Never bulk-synced.
 - `node_modules/`, `dist/`, `tmp/` — buildable state; the Pi builds its own.
+- `data/` (repo root) — runtime-mutated state on the Pi: `tasks.json` /
+  `watchface.json` / `pixelgifs-query.json` (written via the web API) and
+  `mistral-tokens.json` (issue #47: the Mistral token ledger the display
+  child's MistralClient writes after every chat call; `/api/status` and the
+  status module read it - it only ever exists on the Pi). A sync must never
+  overwrite or delete it.
+- runtime caches in `display/data/` (`kidsnews.json`, `wordoftheday-cache.json`,
+  `pixelgifs/`) — exist only on the Pi; rsync runs without `--delete`, and the
+  files are gitignored, so a sync never touches them (see `deploy/config.sh`).
 - `.git/`, `.yarn/`, logs, `.DS_Store`, swap files.
 
 ## Differences from the old vibepuschi config

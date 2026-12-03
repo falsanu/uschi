@@ -1,6 +1,6 @@
 {
   "name": "uschi-display",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "The Display: the single child process hosting all uschi Modules",
   "type": "module",
   "main": "dist/index.js",

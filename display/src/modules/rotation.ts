@@ -43,6 +43,27 @@ export class RotationModule implements Module {
   }
 
   /**
+   * The children the rotation currently cycles through: every child is
+   * active by default; a child can opt out at runtime via active()
+   * (ADR-0006, e.g. Spotify with nothing playing). When every child is
+   * inactive the first one still shows - the panel never goes blank
+   * because of a child's runtime state.
+   */
+  private currentChildren(): Module[] {
+    const active = this.children.filter((child) =>
+      typeof child.active === "function" ? child.active() : true
+    );
+    return active.length ? active : this.children.slice(0, 1);
+  }
+
+  /** The child that owns the slot at the given wall-clock time. */
+  private currentChild(now: number): Module {
+    const children = this.currentChildren();
+    const index = Math.floor((now - (this.startedAt ?? now)) / this.switchAfterMs) % children.length;
+    return children[index];
+  }
+
+  /**
    * The frame rate of the child that is on screen right now (the school
    * rotation hosts an animated gif child); static children keep the 1Hz
    * default. Mirrors the wall-clock index math of draw().
@@ -51,9 +72,7 @@ export class RotationModule implements Module {
     if (this.startedAt === null) {
       return 1000;
     }
-    const index =
-      Math.floor((Date.now() - this.startedAt) / this.switchAfterMs) % this.children.length;
-    const child = this.children[index] as { preferredFrameMs?: () => number };
+    const child = this.currentChild(Date.now()) as { preferredFrameMs?: () => number };
     return typeof child.preferredFrameMs === "function" ? child.preferredFrameMs() : 1000;
   }
 
@@ -65,8 +84,6 @@ export class RotationModule implements Module {
     if (this.startedAt === null) {
       this.startedAt = now;
     }
-    const index =
-      Math.floor((now - this.startedAt) / this.switchAfterMs) % this.children.length;
-    this.children[index].draw(renderer, area);
+    this.currentChild(now).draw(renderer, area);
   }
 }

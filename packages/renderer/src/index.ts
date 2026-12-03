@@ -28,6 +28,13 @@ export interface Module {
   start(): void | Promise<void>;
   stop?(): void;
   draw(renderer: Renderer, area: DrawArea): void;
+  /**
+   * Whether the module currently has something to show. A rotation
+   * skips inactive children (ADR-0006); modules without the method are
+   * always active. Only runtime state belongs here - a module that is
+   * never meant to rotate simply never joins one.
+   */
+  active?(): boolean;
 }
 
 /** Drives the frame loop. The real clock follows the matrix sync; the fake ticks manually. */

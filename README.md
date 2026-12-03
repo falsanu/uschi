@@ -27,6 +27,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Calendar | in `hud` / `hudschool` rotation | `CALENDAR_URL` |
 | BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
 | 3D print status (Snapmaker U1 via Fluidd/Moonraker) | `fluidd`, in `hud` | `FLUIDD_URL`, optional `MOONRAKER_API_KEY` |
+| Spotify now playing (artist, title, cover pixel art, progress bar; idle line when nothing plays) | `spotify`, in `hud` only while a track exists (ADR-0006) | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN` |
 | News headlines (RSS, centered flow text with crossfade) | `newsticker` | optional `NEWS_RSS_URL` (defaults to tagesschau) |
 | News footer ticker (top 3 headlines, scrolling strip below the module) | per module, e.g. `hud`, `school`, `soccer` | optional `NEWS_FOOTER_<MODULE>` per module |
 | Tasks: weekly chores per kid (split screen) + personal todo lists (fed via the web UI) | `tasks`, chores also in `hudschool` | – |
@@ -75,7 +76,7 @@ The interface follows the checked-in specification
 [`docs/Uschi-Design/USCHI_IOS_DESIGN.md`](docs/Uschi-Design/USCHI_IOS_DESIGN.md)
 (dark-only, native controls, lime AccentColor asset; reference captures
 under `docs/Uschi-Design/references/`, decision recorded in
-[ADR-0004](docs/adr/0004-ios-design-spec.md)). AGENTS.md links the spec
+[ADR-0005](docs/adr/0005-ios-design-spec.md)). AGENTS.md links the spec
 for anyone working on the app.
 
 ```bash

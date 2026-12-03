@@ -10,6 +10,7 @@ import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
 import { BvgModule } from "./modules/bvg.js";
 import { FluiddModule } from "./modules/fluidd.js";
+import { SpotifyModule, SpotifyApiClient } from "./modules/spotify.js";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker.js";
 import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews.js";
 import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday.js";
@@ -198,6 +199,24 @@ function buildRegistry(): Record<string, () => Module> {
         : undefined
     );
 
+  // spotify (issue #30): now playing on the matrix; registered only
+  // when all three secrets are set. One instance per factory call, like
+  // pixelGifs: the standalone route and the hud rotation never share a
+  // display child (ADR-0001). The access token never touches the env -
+  // the client refreshes it from the refresh token on every boot.
+  const spotify = () =>
+    new SpotifyModule(
+      new SpotifyApiClient(
+        process.env.SPOTIFY_CLIENT_ID as string,
+        process.env.SPOTIFY_CLIENT_SECRET as string,
+        process.env.SPOTIFY_REFRESH_TOKEN as string
+      ),
+      {
+        textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+        smallFont: fonts.smallFont, // 4x6: the idle line
+      }
+    );
+
   // kids news (issue #35): one service per factory call - the standalone
   // module and a kids footer never run in the same display child. The
   // translation cache is deploy-excluded, it lives only on the Pi.
@@ -259,6 +278,15 @@ function buildRegistry(): Record<string, () => Module> {
         process.env.MOONRAKER_API_KEY,
         fonts.textFont
       );
+  }
+  // spotify (issue #30): the route shows the idle line when nothing
+  // plays; registered only with all three secrets set
+  if (
+    process.env.SPOTIFY_CLIENT_ID &&
+    process.env.SPOTIFY_CLIENT_SECRET &&
+    process.env.SPOTIFY_REFRESH_TOKEN
+  ) {
+    registry["spotify"] = spotify;
   }
   // always registered: the default feed needs no configuration
   registry["newsticker"] = () =>
@@ -358,6 +386,15 @@ function buildRegistry(): Record<string, () => Module> {
           fonts.textFont
         )
       );
+    }
+    // spotify only takes a hud slot while a track exists (paused counts,
+    // 204 does not) - ADR-0006's active() gating
+    if (
+      process.env.SPOTIFY_CLIENT_ID &&
+      process.env.SPOTIFY_CLIENT_SECRET &&
+      process.env.SPOTIFY_REFRESH_TOKEN
+    ) {
+      children.push(spotify());
     }
     if (process.env.CALENDAR_URL) {
       children.push(

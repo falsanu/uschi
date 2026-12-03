@@ -35,7 +35,7 @@ The web GUI humans use to control Uschi: switching Modules and sending messages 
 _Avoid_: GUI, web interface, web app
 
 **Rotation**:
-The automatic sequence that shows one Module after another in the content area, each for a fixed number of seconds. The hud route is a Rotation over all available modules.
+The automatic sequence that shows one Module after another in the content area, each for a fixed number of seconds. A Module can decline its slot when it has nothing to show; the Rotation only visits the willing ones. The hud route is a Rotation over all available modules.
 _Avoid_: slideshow, carousel, loop
 
 **Footer**:

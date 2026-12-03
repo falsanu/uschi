@@ -96,6 +96,79 @@ describe("RotationModule", () => {
       vi.useRealTimers();
     }
   });
+
+  it("skips inactive children in the rotation (ADR-0006)", async () => {
+    const inactive = new (class implements any {
+      name = "inactive";
+      active() {
+        return false;
+      }
+      async start() {}
+      draw() {
+        throw new Error("an inactive child must never be drawn");
+      }
+    })();
+    const a = new (class implements any {
+      name = "a";
+      drawn = 0;
+      async start() {}
+      draw() {
+        this.drawn++;
+      }
+    })();
+    const b = new (class implements any {
+      name = "b";
+      drawn = 0;
+      async start() {}
+      draw() {
+        this.drawn++;
+      }
+    })();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(0);
+      // only active children take slots: 2 active, 2 s each
+      const rot = new RotationModule("test", [a, inactive, b], 2);
+      await rot.start();
+      const r = new MemoryRenderer();
+      rot.draw(r, area as any); // slot 0: a
+      vi.setSystemTime(2000); // slot 1 would be the inactive child: b
+      rot.draw(r, area as any);
+      vi.setSystemTime(4000); // wraps over the active pair: a
+      rot.draw(r, area as any);
+      expect(a.drawn).toBe(2);
+      expect(b.drawn).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to the first child when every child is inactive", async () => {
+    const a = new (class implements any {
+      name = "a";
+      drawn = 0;
+      active() {
+        return false;
+      }
+      async start() {}
+      draw() {
+        this.drawn++;
+      }
+    })();
+    const b = new (class implements any {
+      name = "b";
+      active() {
+        return false;
+      }
+      async start() {}
+      draw() {}
+    })();
+    const rot = new RotationModule("test", [a, b]);
+    await rot.start();
+    const r = new MemoryRenderer();
+    rot.draw(r, area as any); // the panel never goes blank (ADR-0006)
+    expect(a.drawn).toBe(1);
+  });
 });
 
 describe("weatherIconFor", () => {

@@ -118,8 +118,10 @@ is excluded from the deploy rsync (see `deploy/config.sh`).
 The native menu bar app under `ios/UschiMenuBar` (SwiftUI, macOS 27,
 Bundle-ID `de.falsanu.uschi.menubar`, `LSUIElement` - no Dock icon)
 puts the everyday control of the matrix at the top right of the Mac:
-the 17 modules plus "Aus" as menu entries with a checkmark on the
-active service, the base URL (shared UserDefaults logic, default
+the 17 modules plus "Aus" as menu entries - each with the SF Symbol of
+the iOS app's module tiles; a native menu shows checkmark and image in
+one slot, so the active entry carries the checkmark instead of its
+icon - plus the base URL (shared UserDefaults logic, default
 `http://klaus.local:3000`), "Beim Anmelden starten" via `SMAppService`
 and the "Uschi v…" line from `GET /api/status`. The checkmark is
 tracked locally - the webserver has no endpoint for the running

@@ -12,7 +12,10 @@ struct MenuBarContentView: View {
     var body: some View {
         Picker("Modul", selection: model.serviceSelection) {
             ForEach(model.allEntries) { entry in
-                Text(entry.label).tag(entry.route as String?)
+                // same SF Symbol as the iOS app's module tile; a native
+                // menu shows checkmark and image in one slot, so the
+                // active entry carries the checkmark instead of its icon
+                Label(entry.label, systemImage: entry.icon).tag(entry.route as String?)
             }
         }
         .pickerStyle(.inline)

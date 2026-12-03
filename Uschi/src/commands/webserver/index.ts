@@ -23,6 +23,7 @@ const SERVICES: Record<string, string> = {
   soccer: "DisplayService:soccer",
   bvg: "DisplayService:bvg",
   fluidd: "DisplayService:fluidd",
+  spotify: "DisplayService:spotify",
   newsticker: "DisplayService:newsticker",
   kidsnews: "DisplayService:kidsnews",
   wordoftheday: "DisplayService:wordoftheday",

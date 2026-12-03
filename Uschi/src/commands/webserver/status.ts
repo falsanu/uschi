@@ -7,7 +7,10 @@ import * as path from "path";
  * version and the Pi's system state. The version comes from the root
  * package.json (the only file that ever gets bumped, ADR-0004); every
  * sensor read is guarded - a missing value is null, the endpoint never
- * throws (ADR-0001).
+ * throws (ADR-0001). Since #47 the payload also carries the Mistral
+ * token consumption: the ledger file the display child's MistralClient
+ * writes, read here at request time (nulls when no call has been made
+ * yet).
  */
 
 export interface SystemStatus {
@@ -20,6 +23,8 @@ export interface SystemStatus {
   cpuTemp: number | null;
   ramUsed: number;
   ramTotal: number;
+  mistralTokensToday: number | null;
+  mistralTokensTotal: number | null;
 }
 
 /**
@@ -34,6 +39,21 @@ export const ROOT_PACKAGE_JSON = path.resolve(
   "..",
   "..",
   "package.json"
+);
+
+/**
+ * The Mistral token ledger (issue #47): written by the display child's
+ * MistralClient.chat() into the deploy-excluded data/ directory (the
+ * tasks store resolution), read here and by the display status module.
+ */
+export const MISTRAL_TOKENS_FILE = path.resolve(
+  import.meta.dirname,
+  "..",
+  "..",
+  "..",
+  "..",
+  "data",
+  "mistral-tokens.json"
 );
 
 /** The version field of a package.json; null when missing or unreadable. */
@@ -70,12 +90,51 @@ export function readCpuTemp(thermalRoot = "/sys/class/thermal"): number | null {
   return null;
 }
 
+/** "YYYY-MM-DD" of a moment in the host's local time - the day a user means. */
+function dayKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * Today's and the lifetime Mistral token totals from the ledger file.
+ * Both null when the file is missing or broken (no LLM call has happened
+ * yet, or counting never got to write) - a value, not an error.
+ */
+export function readMistralTokens(tokensFile?: string): {
+  today: number | null;
+  total: number | null;
+} {
+  try {
+    const ledger: any = JSON.parse(fs.readFileSync(tokensFile ?? MISTRAL_TOKENS_FILE, "utf8"));
+    if (
+      !ledger ||
+      typeof ledger !== "object" ||
+      typeof ledger.total !== "number" ||
+      !ledger.byDay ||
+      typeof ledger.byDay !== "object"
+    ) {
+      return { today: null, total: null }; // not a ledger: wrong shape counts as broken
+    }
+    const total = Number(ledger.total);
+    const today = Number(ledger.byDay?.[dayKey(new Date())]?.total);
+    return {
+      today: Number.isFinite(today) && today >= 0 ? today : 0,
+      total: Number.isFinite(total) && total >= 0 ? total : 0,
+    };
+  } catch {
+    return { today: null, total: null };
+  }
+}
+
 /** The full status snapshot; paths are injectable for tests. */
 export function readSystemStatus(options?: {
   packageJsonFile?: string;
   thermalRoot?: string;
+  tokensFile?: string;
 }): SystemStatus {
   const ramTotal = os.totalmem();
+  const tokens = readMistralTokens(options?.tokensFile);
   return {
     version: readVersion(options?.packageJsonFile ?? ROOT_PACKAGE_JSON),
     hostname: os.hostname(),
@@ -86,5 +145,7 @@ export function readSystemStatus(options?: {
     cpuTemp: readCpuTemp(options?.thermalRoot),
     ramUsed: ramTotal - os.freemem(),
     ramTotal,
+    mistralTokensToday: tokens.today,
+    mistralTokensTotal: tokens.total,
   };
 }

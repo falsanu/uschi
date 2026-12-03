@@ -6,7 +6,9 @@ import {
   readSystemStatus,
   readVersion,
   readCpuTemp,
+  readMistralTokens,
   ROOT_PACKAGE_JSON,
+  MISTRAL_TOKENS_FILE,
 } from "../../../src/commands/webserver/status";
 
 describe("readVersion", () => {
@@ -69,6 +71,57 @@ describe("readCpuTemp", () => {
   });
 });
 
+describe("readMistralTokens (issue #47)", () => {
+  let dir: string;
+  let file: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "uschi-mistral-tokens-"));
+    file = path.join(dir, "mistral-tokens.json");
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("resolves the ledger next to tasks.json in the deploy-excluded data/", () => {
+    expect(MISTRAL_TOKENS_FILE.replace(/\\/g, "/")).toMatch(/\/data\/mistral-tokens\.json$/);
+  });
+
+  it("returns nulls for a missing or broken ledger", () => {
+    expect(readMistralTokens(file)).toEqual({ today: null, total: null });
+    fs.writeFileSync(file, "{ not json");
+    expect(readMistralTokens(file)).toEqual({ today: null, total: null });
+    fs.writeFileSync(file, JSON.stringify({ nope: true }));
+    expect(readMistralTokens(file)).toEqual({ today: null, total: null });
+  });
+
+  it("reads today's entry and the lifetime total", () => {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const now = new Date();
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        total: 560,
+        byDay: {
+          "2026-12-03": { prompt: 200, completion: 40, total: 240 },
+          [today]: { prompt: 250, completion: 70, total: 320 },
+        },
+      })
+    );
+    expect(readMistralTokens(file)).toEqual({ today: 320, total: 560 });
+  });
+
+  it("counts today as 0 when the ledger has no entry for today", () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ total: 240, byDay: { "2000-01-02": { prompt: 200, completion: 40, total: 240 } } })
+    );
+    expect(readMistralTokens(file)).toEqual({ today: 0, total: 240 });
+  });
+});
+
 describe("readSystemStatus", () => {
   it("assembles the full /api/status payload", () => {
     const packageJsonFile = path.join(
@@ -76,10 +129,19 @@ describe("readSystemStatus", () => {
       `uschi-status-${Math.random().toString(36).slice(2)}.json`
     );
     fs.writeFileSync(packageJsonFile, JSON.stringify({ version: "3.2.1" }));
+    const tokensFile = path.join(
+      os.tmpdir(),
+      `uschi-status-tokens-${Math.random().toString(36).slice(2)}.json`
+    );
+    fs.writeFileSync(
+      tokensFile,
+      JSON.stringify({ total: 42, byDay: {} })
+    );
     try {
       const status = readSystemStatus({
         packageJsonFile,
         thermalRoot: path.join(os.tmpdir(), "uschi-no-thermal"),
+        tokensFile,
       });
       expect(status.version).toBe("3.2.1");
       expect(status.hostname).toBe(os.hostname());
@@ -92,8 +154,19 @@ describe("readSystemStatus", () => {
       // freemem moves between calls: bound, not exact
       expect(status.ramUsed).toBeGreaterThan(0);
       expect(status.ramUsed).toBeLessThanOrEqual(status.ramTotal);
+      expect(status.mistralTokensToday).toBe(0); // ledger without today entry
+      expect(status.mistralTokensTotal).toBe(42);
     } finally {
       fs.rmSync(packageJsonFile, { force: true });
+      fs.rmSync(tokensFile, { force: true });
     }
+  });
+
+  it("serves token nulls when no ledger exists yet", () => {
+    const status = readSystemStatus({
+      tokensFile: path.join(os.tmpdir(), "uschi-no-ledger.json"),
+    });
+    expect(status.mistralTokensToday).toBeNull();
+    expect(status.mistralTokensTotal).toBeNull();
   });
 });

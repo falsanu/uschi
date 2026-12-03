@@ -2,12 +2,15 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
+import { MISTRAL_TOKENS_FILE, readTokenLedger, tokenDayKey } from "../mistral.js";
 
 /**
  * Status module (issue #44): the Uschi version prominent on the matrix,
- * below it the Pi's system state in 5x8 lines. No fetch - the display
- * child reads the system directly; the /api/status endpoint of the Core
- * serves the same data to the frontends.
+ * below it the Pi's system state in 5x8 lines - plus, since #47, the
+ * Mistral token consumption ("Tokens: <today> / <total>") when
+ * MISTRAL_API_KEY is configured. No fetch - the display child reads the
+ * system and the token ledger directly; the /api/status endpoint of the
+ * Core serves the same data to the frontends.
  *
  * Guards per ADR-0001: every read is wrapped, a missing value becomes
  * "---" on the panel, never a throw that could kill the display child.
@@ -24,6 +27,12 @@ export interface StatusSnapshot {
   cpuTemp: number | null;
   ramUsed: number;
   ramTotal: number;
+  /** True when MISTRAL_API_KEY is set: the Tokens line only exists then. */
+  mistralConfigured: boolean;
+  /** Today's token total; null when no ledger file exists. */
+  mistralTokensToday: number | null;
+  /** The lifetime token total; null when no ledger file exists. */
+  mistralTokensTotal: number | null;
 }
 
 /**
@@ -121,9 +130,15 @@ export function readIp(
   return null;
 }
 
-/** The snapshot the module draws; reads the system directly on the Pi. */
-export function readStatusSnapshot(): StatusSnapshot {
+/**
+ * The snapshot the module draws; reads the system directly on the Pi. The
+ * token ledger (issue #47) is the file MistralClient.chat() writes - the
+ * same file /api/status serves; a missing or broken ledger is null/0, a
+ * value, not an error.
+ */
+export function readStatusSnapshot(tokensFile: string = MISTRAL_TOKENS_FILE): StatusSnapshot {
   const ramTotal = os.totalmem();
+  const ledger = readTokenLedger(tokensFile);
   return {
     version: readVersion(ROOT_PACKAGE_JSON),
     hostname: os.hostname(),
@@ -135,18 +150,22 @@ export function readStatusSnapshot(): StatusSnapshot {
     cpuTemp: readCpuTemp(),
     ramUsed: ramTotal - os.freemem(),
     ramTotal,
+    mistralConfigured: Boolean(process.env.MISTRAL_API_KEY),
+    mistralTokensToday: ledger ? (ledger.byDay[tokenDayKey(new Date())]?.total ?? 0) : null,
+    mistralTokensTotal: ledger ? ledger.total : null,
   };
 }
 
 /**
  * StatusModule: the version centered on top in spleen-6x12 (the middle
  * size), below it the 5x8 lines hostname, IP, node, OS, CPU temperature,
- * RAM and the host process uptime - the keys in the header's house
- * blue, the values in white. The credits ("by falsanu with a lot of
- * help by mistral", the mistral part in warm orange) are not part of
- * the content area: the module draws them into the reserved footer
- * strip via drawFooter, so the Core hands the strip over when no news
- * ticker is configured for the route (NEWS_FOOTER_STATUS wins).
+ * RAM, the host process uptime and - with a configured Mistral key -
+ * the token consumption - the keys in the header's house blue, the
+ * values in white. The credits ("by falsanu with a lot of help by
+ * mistral", the mistral part in warm orange) are not part of the
+ * content area: the module draws them into the reserved footer strip
+ * via drawFooter, so the Core hands the strip over when no news ticker
+ * is configured for the route (NEWS_FOOTER_STATUS wins).
  * Static content at the default 1 Hz - no FRAME_MS entry needed.
  */
 export class StatusModule implements Module {
@@ -219,7 +238,12 @@ export interface StatusEntry {
   value: string;
 }
 
-/** The seven 5x8 lines below the version; "---" wherever a value is missing. */
+/**
+ * The 5x8 lines below the version; "---" wherever a value is missing. The
+ * eighth line, the Mistral token consumption (issue #47), exists only
+ * when MISTRAL_API_KEY is configured - without a key no tokens are ever
+ * counted and the line would only ever show dashes.
+ */
 export function statusEntries(status: StatusSnapshot): StatusEntry[] {
   const host = status.hostname ?? "---";
   const ip = status.ip ?? "---";
@@ -232,7 +256,7 @@ export function statusEntries(status: StatusSnapshot): StatusEntry[] {
     status.ramTotal > 0
       ? `${formatRam(status.ramUsed)}/${formatRam(status.ramTotal)}`
       : "---";
-  return [
+  const entries: StatusEntry[] = [
     { key: "Host: ", value: host },
     { key: "IP: ", value: ip },
     { key: "Node: ", value: node },
@@ -241,6 +265,14 @@ export function statusEntries(status: StatusSnapshot): StatusEntry[] {
     { key: "RAM: ", value: ram },
     { key: "Up: ", value: formatUptime(status.uptimeSec) },
   ];
+  if (status.mistralConfigured) {
+    const tokens =
+      status.mistralTokensToday === null || status.mistralTokensTotal === null
+        ? "---"
+        : `${status.mistralTokensToday} / ${status.mistralTokensTotal}`;
+    entries.push({ key: "Tokens: ", value: tokens });
+  }
+  return entries;
 }
 
 /** The status lines as plain strings (key + value), for logging and tests. */

@@ -1,6 +1,6 @@
 {
   "name": "@uschi/shared",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Shared uschi code and assets: matrix config, text utils, image decoding, fonts",
   "type": "module",
   "main": "dist/index.js",

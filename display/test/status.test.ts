@@ -6,6 +6,7 @@ import { MemoryRenderer, Renderer } from "@uschi/renderer";
 import {
   StatusModule,
   statusLines,
+  readStatusSnapshot,
   readCpuTemp,
   readVersion,
   readIp,
@@ -37,6 +38,9 @@ function snapshot(overrides: Partial<StatusSnapshot> = {}): StatusSnapshot {
     cpuTemp: 47.3,
     ramUsed: 1024 * 1024 * 1024,
     ramTotal: 8 * 1024 * 1024 * 1024,
+    mistralConfigured: false,
+    mistralTokensToday: null,
+    mistralTokensTotal: null,
     ...overrides,
   };
 }
@@ -81,6 +85,28 @@ describe("statusLines", () => {
 
   it("shows the OS name alone when only the release is missing", () => {
     expect(statusLines(snapshot({ osVersion: null }))[3]).toBe("OS: Linux");
+  });
+
+  it("appends the Tokens line only when a Mistral key is configured", () => {
+    const withTokens = statusLines(
+      snapshot({ mistralConfigured: true, mistralTokensToday: 120, mistralTokensTotal: 340 })
+    );
+    expect(withTokens).toHaveLength(8);
+    expect(withTokens[7]).toBe("Tokens: 120 / 340");
+    // without a key the line is gone, not dashed
+    expect(statusLines(snapshot())).toHaveLength(7);
+  });
+
+  it("shows --- in the Tokens line while no ledger exists", () => {
+    expect(
+      statusLines(snapshot({ mistralConfigured: true, mistralTokensToday: null, mistralTokensTotal: null }))[7]
+    ).toBe("Tokens: ---");
+  });
+
+  it("counts today from 0 when the ledger exists but has no entry today", () => {
+    expect(
+      statusLines(snapshot({ mistralConfigured: true, mistralTokensToday: 0, mistralTokensTotal: 340 }))[7]
+    ).toBe("Tokens: 0 / 340");
   });
 });
 
@@ -243,5 +269,51 @@ describe("StatusModule layout", () => {
     const module = new StatusModule({ versionFont, textFont, smallFont }, () => snapshot());
     expect(module.name).toBe("status");
     expect(() => module.start()).not.toThrow();
+  });
+});
+
+describe("readStatusSnapshot (Mistral token fields, issue #47)", () => {
+  let dir: string;
+  let savedKey: string | undefined;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "uschi-status-tokens-"));
+    savedKey = process.env.MISTRAL_API_KEY;
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (savedKey === undefined) {
+      delete process.env.MISTRAL_API_KEY;
+    } else {
+      process.env.MISTRAL_API_KEY = savedKey;
+    }
+  });
+
+  it("reads today and total from the ledger file", () => {
+    process.env.MISTRAL_API_KEY = "key";
+    const file = path.join(dir, "mistral-tokens.json");
+    const today = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const key = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        total: 350,
+        byDay: { [key]: { prompt: 100, completion: 20, total: 120 } },
+      })
+    );
+    const status = readStatusSnapshot(file);
+    expect(status.mistralConfigured).toBe(true);
+    expect(status.mistralTokensToday).toBe(120);
+    expect(status.mistralTokensTotal).toBe(350);
+  });
+
+  it("is null without a ledger and not configured without a key", () => {
+    delete process.env.MISTRAL_API_KEY;
+    const status = readStatusSnapshot(path.join(dir, "missing.json"));
+    expect(status.mistralConfigured).toBe(false);
+    expect(status.mistralTokensToday).toBeNull();
+    expect(status.mistralTokensTotal).toBeNull();
   });
 });

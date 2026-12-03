@@ -8,6 +8,7 @@ options:
   createIntermediateGroups: true
   deploymentTarget:
     iOS: "18.0"
+    macOS: "27.0"
 
 packages:
   SocketIO:
@@ -89,6 +90,66 @@ targets:
     dependencies:
       - target: UschiApp
 
+  # macOS menu bar app (issue #49). Shares the platform-neutral sources
+  # of the iOS app; the iOS-only files (UschiApp.swift with its
+  # UIDevice idiom switch, the screens behind it and the iOS smoke
+  # hook) are excluded and have macOS counterparts in
+  # UschiMenuBar/Sources instead.
+  UschiMenuBar:
+    type: application
+    platform: macOS
+    sources:
+      - path: UschiMenuBar/Sources
+      - path: UschiMenuBar/Resources/Assets.xcassets
+      - path: UschiApp/Sources
+        excludes:
+          - "UschiApp.swift"
+          - "Views"
+          - "Support/SmokeTest.swift"
+          # UIKit-bound helpers (UIColor); v1 menu only needs the shared
+          # logic, the screens that use these come in a later phase
+          - "Support/ColorHex.swift"
+          - "Support/UschiTheme.swift"
+    dependencies:
+      - package: SocketIO
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.falsanu.uschi.menubar
+        INFOPLIST_FILE: UschiMenuBar/Resources/Info.plist
+        MARKETING_VERSION: "1.1.0"
+    info:
+      path: UschiMenuBar/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Uschi
+        CFBundleShortVersionString: "1.1.0"
+        CFBundleVersion: "1"
+        # menu bar app: no Dock icon, no main window
+        LSUIElement: true
+        # same ATS posture as the iOS app: local network + explicit
+        # exception for the shipped default host klaus.local
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            klaus.local:
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSIncludesSubdomains: true
+
+  # The shared logic tests of UschiApp/Tests compile for macOS too
+  # (Swift Testing); the platform-specific import is switched per
+  # target via #if os(iOS) in the test files. UschiMenuBar/Tests adds
+  # the menu state and autostart tests.
+  UschiMenuBarTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: UschiApp/Tests
+      - path: UschiMenuBar/Tests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: UschiMenuBar
+
 schemes:
   UschiApp:
     build:
@@ -102,3 +163,15 @@ schemes:
       targets:
         - UschiAppTests
         - UschiAppUITests
+
+  UschiMenuBar:
+    build:
+      targets:
+        UschiMenuBar: all
+        UschiMenuBarTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - UschiMenuBarTests

@@ -1,0 +1,39 @@
+import SwiftUI
+
+@main
+struct UschiMenuBarApp: App {
+    @StateObject private var settings = SettingsStore()
+    @StateObject private var model: MenuBarModel
+    @StateObject private var autostart: AutostartController
+    private let client: UschiClient
+
+    init() {
+        // bootstrap like the iOS app: the persisted base URL goes
+        // straight into the client; the settings field keeps
+        // client.baseURL in sync from here on
+        let client = UschiClient(baseURL: SettingsStore.storedBaseURL ?? SettingsStore.fallbackURL)
+        self.client = client
+        _model = StateObject(wrappedValue: MenuBarModel(
+            startService: { try await client.startService($0) },
+            fetchVersion: { await client.fetchVersion() }
+        ))
+        _autostart = StateObject(wrappedValue: AutostartController())
+
+        // headless smoke verification (see MenuBarSmoke)
+        if CommandLine.arguments.contains("--smoke") {
+            Task { exit(await MenuBarSmoke.run()) }
+        }
+    }
+
+    var body: some Scene {
+        MenuBarExtra("Uschi", image: "MenuBarIcon") {
+            MenuBarContentView(model: model, settings: settings, autostart: autostart)
+                .onAppear {
+                    client.baseURL = settings.baseURL
+                }
+                .onChange(of: settings.baseURLString) { _, newValue in
+                    client.baseURL = UschiClient.sanitizedBaseURL(newValue) ?? SettingsStore.fallbackURL
+                }
+        }
+    }
+}

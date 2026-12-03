@@ -1,6 +1,11 @@
 import Testing
 import Foundation
+// shared tests compile into both app modules (issue #49)
+#if os(iOS)
 @testable import UschiApp
+#else
+@testable import UschiMenuBar
+#endif
 
 /// URLProtocol stub so the client tests run without the Pi: every
 /// request is recorded and answered from the handler.

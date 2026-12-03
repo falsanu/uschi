@@ -32,6 +32,10 @@ export class BvgModule implements Module {
       return;
     }
     await this.update();
+    // idempotent: a second start() replaces the old interval
+    if (this.updater) {
+      clearInterval(this.updater);
+    }
     this.updater = setInterval(() => void this.update(), 30 * 1000);
   }
 

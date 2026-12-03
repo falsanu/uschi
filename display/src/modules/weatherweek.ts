@@ -59,6 +59,10 @@ export class WeatherWeekModule implements Module {
 
   async start(): Promise<void> {
     await this.refresh();
+    // idempotent: a second start() replaces the old interval
+    if (this.updater) {
+      clearInterval(this.updater);
+    }
     this.updater = setInterval(() => void this.refresh(), UPDATE_INTERVAL_MS);
   }
 

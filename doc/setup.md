@@ -132,9 +132,15 @@ To find corresponding BVG_Stations check: https://v6.bvg.transport.rest/getting-
 The `washing` module shows the Siemens washer-dryer's program, remaining
 time and progress on the matrix (fluidd-style) and takes a hud slot
 while a program runs. It talks to the official Home Connect cloud API -
-read-only (scope `IdentifyAppliance Washer-Monitor`), it never sends
-control commands - over one long-lived SSE event stream instead of
-polling (ADR-0009). One-time setup, ~10 minutes:
+read-only, it never sends control commands - over one long-lived SSE
+event stream instead of polling (ADR-0009). One-time setup, ~10
+minutes:
+
+The scope follows the appliance TYPE from the Home Connect API, not
+the marketing category: the WD14U512 is a washer-dryer, so the scope is
+`WasherDryer-Monitor` (a pure washer would be `Washer-Monitor`) - a
+token with the wrong scope answers appliance listing fine but every
+status request with 403 `insufficient_scope`.
 
 1. **Developer account + app**: register free at
    <https://developer.home-connect.com/> (login with the Home Connect /
@@ -146,7 +152,7 @@ polling (ADR-0009). One-time setup, ~10 minutes:
 2. **One-time consent**: open in a browser (one line):
 
    ```
-   https://api.home-connect.com/security/oauth/authorize?response_type=code&client_id=<CLIENT_ID>&redirect_uri=http://localhost:8080/&scope=IdentifyAppliance%20Washer-Monitor
+   https://api.home-connect.com/security/oauth/authorize?response_type=code&client_id=<CLIENT_ID>&redirect_uri=http://localhost:8080/&scope=IdentifyAppliance%20WasherDryer-Monitor
    ```
 
    Log in, select the washer, confirm. The browser jumps to

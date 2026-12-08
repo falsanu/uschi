@@ -10,7 +10,8 @@ import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
  * over a long-lived SSE event stream, NOT on a poll interval: the API
  * allows 1,000 requests/day per (client_id, user), a poll loop alone
  * would burn that budget, and the docs mandate the event channel
- * (ADR-0009). The remaining time counts down locally between events
+ * (ADR-0009). Read-only, scope WasherDryer-Monitor (the appliance is
+ * a WasherDryer - a wrong scope yields 403 insufficient_scope). The remaining time counts down locally between events
  * (the docs' Auto-Counting), a snapshot is only fetched on (re)connect.
  * Guarded like every fetcher (ADR-0001 / #17): a dropped stream or an
  * offline appliance keeps the last data and reconnects with backoff, it

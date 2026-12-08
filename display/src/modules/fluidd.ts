@@ -45,7 +45,8 @@ export interface FileMetadata {
   };
 }
 
-/** The Moonraker endpoints the module needs; injectable for tests. */
+/** The Moonraker endpoints the module (and the status footer, #57) needs;
+ * injectable for tests. */
 export interface FluiddClient {
   serverInfo(): Promise<{ result?: { klippy_state?: string } }>;
   queryStatus(): Promise<StatusResponse>;
@@ -53,7 +54,9 @@ export interface FluiddClient {
   thumbnail(relativePath: string): Promise<Buffer>;
 }
 
-class MoonrakerClient implements FluiddClient {
+/** Plain HTTP Moonraker client; also used by the status footer (#57),
+ * which needs printer status while the fluidd module is not running. */
+export class MoonrakerClient implements FluiddClient {
   constructor(private baseUrl: string, private apiKey?: string) {}
 
   private headers(): Record<string, string> {

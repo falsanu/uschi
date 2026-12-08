@@ -301,6 +301,12 @@ export class HomeConnectApiClient implements WashingClient {
 
   listen(onState: (state: WashingSnapshot) => void): void {
     this.onState = onState;
+    // idempotent: the dispatcher re-invokes start() on every route
+    // activation (ADR-0008) - an already running stream must not spawn a
+    // second streamLoop; only the listener swaps
+    if (this.running) {
+      return;
+    }
     this.running = true;
     void this.streamLoop();
   }

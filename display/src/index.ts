@@ -9,7 +9,7 @@ import { WeatherWeekModule } from "./modules/weatherweek.js";
 import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
 import { BvgModule } from "./modules/bvg.js";
-import { FluiddModule } from "./modules/fluidd.js";
+import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
 import { SpotifyModule, SpotifyApiClient } from "./modules/spotify.js";
 import { WashingModule, HomeConnectApiClient } from "./modules/washing.js";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker.js";
@@ -26,7 +26,9 @@ import { WatchfacesModule } from "./modules/watchfaces.js";
 import { SchimpfolinoModule } from "./modules/schimpfolino.js";
 import { JokeOfTheDayModule } from "./modules/jokeoftheday.js";
 import { DrawModule } from "./modules/draw.js";
-import { ModuleDispatcher, type FooterConfig } from "./dispatcher.js";
+import { ModuleDispatcher } from "./dispatcher.js";
+import { footerConfigFor } from "./footer-config.js";
+import { StatusFooterService, type StatusSource } from "./modules/statusfooter.js";
 
 /**
  * The Display: the single child process that hosts all Modules (ADR-0008).
@@ -36,44 +38,6 @@ import { ModuleDispatcher, type FooterConfig } from "./dispatcher.js";
  * off or a crash); every later module switch arrives as an IPC message
  * and is handled in-process by the ModuleDispatcher - no respawn.
  */
-
-/**
- * Modules that never get a footer ticker: draw owns the full panel and
- * newsticker and kidsnews already show the same headlines in their
- * content area.
- */
-const FOOTER_EXCLUDED = new Set(["draw", "newsticker", "kidsnews"]);
-
-/** The footer feed for a module: NEWS_FOOTER_<MODULE>=<rss-url>. */
-function footerFeedFor(moduleName: string): string | undefined {
-  return process.env[`NEWS_FOOTER_${moduleName.toUpperCase()}`];
-}
-
-/** Kids news as the footer band of a module: KIDSNEWS_FOOTER_<MODULE>=true. */
-function kidsFooterFor(moduleName: string): string | undefined {
-  return process.env[`KIDSNEWS_FOOTER_${moduleName.toUpperCase()}`];
-}
-
-/**
- * The footer configuration for a route, evaluated fresh on every switch:
- * kids news headlines (KIDSNEWS_FOOTER_<MODULE>) win over an RSS feed
- * (NEWS_FOOTER_<MODULE>) when both are configured.
- */
-function footerConfigFor(moduleName: string): FooterConfig | undefined {
-  if (FOOTER_EXCLUDED.has(moduleName)) {
-    return undefined;
-  }
-  if (kidsFooterFor(moduleName)) {
-    if (footerFeedFor(moduleName)) {
-      console.warn(
-        `[display] KIDSNEWS_FOOTER_${moduleName.toUpperCase()} and NEWS_FOOTER_${moduleName.toUpperCase()} both set: showing kids news in the footer`
-      );
-    }
-    return { kind: "kids" };
-  }
-  const feed = footerFeedFor(moduleName);
-  return feed ? { kind: "feed", url: feed } : undefined;
-}
 
 /** Per-module frame interval; the screensaver keeps its original 20ms loop. */
 const FRAME_MS: Record<string, number> = {
@@ -99,6 +63,15 @@ const CONTENT_PADDING: Record<string, { top: number; bottom: number }> = {
 
 function dataDir(...parts: string[]): string {
   return path.resolve(import.meta.dirname, "..", "data", ...parts);
+}
+
+/** Logs a configured STATUS_FOOTER source without its env once; the
+ * source simply stays dark (#57). */
+function warnMissingFooterEnv(source: string, envName: string): undefined {
+  console.warn(
+    `[display] STATUS_FOOTER source ${source} configured but ${envName} is not set: source stays dark`
+  );
+  return undefined;
 }
 
 /**
@@ -480,6 +453,31 @@ async function main(): Promise<void> {
     errorFont: loadFont("5x8.bdf"),
     createFooter: () => new FooterTickerWidget(loadFont("4x6.bdf")),
     createKidsService: kidsNewsService,
+    // status footer (#57): own read-only clients per configured source;
+    // a source without its env (FLUIDD_URL / HOMECONNECT_*) stays dark
+    createStatusService: (sources, fallbackUrl) =>
+      new StatusFooterService({
+        sources: sources as StatusSource[],
+        fallbackFeedUrl: fallbackUrl,
+        fluiddClient: sources.includes("fluidd")
+          ? process.env.FLUIDD_URL
+            ? new MoonrakerClient(process.env.FLUIDD_URL as string, process.env.MOONRAKER_API_KEY)
+            : warnMissingFooterEnv("fluidd", "FLUIDD_URL")
+          : undefined,
+        washingClient: sources.includes("washing")
+          ? process.env.HOMECONNECT_CLIENT_ID &&
+            process.env.HOMECONNECT_CLIENT_SECRET &&
+            process.env.HOMECONNECT_REFRESH_TOKEN &&
+            process.env.HOMECONNECT_HAID
+            ? new HomeConnectApiClient(
+                process.env.HOMECONNECT_CLIENT_ID as string,
+                process.env.HOMECONNECT_CLIENT_SECRET as string,
+                process.env.HOMECONNECT_REFRESH_TOKEN as string,
+                process.env.HOMECONNECT_HAID as string
+              )
+            : warnMissingFooterEnv("washing", "HOMECONNECT_*")
+          : undefined,
+      }),
     header,
   });
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
 import { FooterTickerWidget } from "../src/modules/footer";
 import { sourceNameFromUrl } from "../src/modules/newsticker";
@@ -85,5 +85,46 @@ describe("FooterTickerWidget", () => {
     const renderer = new MemoryRenderer();
     widget.draw(renderer, 3, FOOTER_Y, 186);
     expect(renderer.textOps).toEqual([]);
+  });
+
+  it("goes dark when a provider returns no headlines (status idle, #57)", async () => {
+    const widget = new FooterTickerWidget(font, async () => FEED);
+    await widget.startWithProvider(async () => ({ source: "", headlines: ["Waschen: fertig"] }));
+    expect(widget.band()).toContain("Waschen: fertig");
+    // the wash is done and removed: an empty result is data, the band clears
+    await widget.startWithProvider(async () => ({ source: "", headlines: [] }));
+    expect(widget.band()).toBe(" +++ ");
+    const renderer = new MemoryRenderer();
+    widget.draw(renderer, 3, FOOTER_Y, 186);
+    expect(renderer.textOps).toEqual([]);
+    widget.stop();
+  });
+
+  it("drops the source prefix when the source label is empty (#57)", async () => {
+    const widget = new FooterTickerWidget(font, async () => FEED);
+    await widget.startWithProvider(async () => ({
+      source: "",
+      headlines: ["Waschen: Baumwolle Rest 42 min", "Druckt: test.gcode 25 %"],
+    }));
+    expect(widget.band()).toBe("Waschen: Baumwolle Rest 42 min +++ Druckt: test.gcode 25 % +++ ");
+    widget.stop();
+  });
+
+  it("refreshes a provider on the given cadence, not the RSS default (#57)", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let calls = 0;
+      const widget = new FooterTickerWidget(font, async () => FEED);
+      await widget.startWithProvider(async () => {
+        calls++;
+        return { source: "x", headlines: ["Zeile " + calls] };
+      }, 1000);
+      expect(calls).toBe(1); // the initial refresh, not an interval tick
+      vi.advanceTimersByTime(15 * 60 * 1000 - 1); // the old RSS cadence
+      expect(calls).toBe(15 * 60); // ticked every second instead
+      widget.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

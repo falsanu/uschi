@@ -1,4 +1,5 @@
 import { Module, Renderer, FontInstance } from "@uschi/renderer";
+import { STATUS_REFRESH_MS } from "./modules/statusfooter.js";
 
 /**
  * The module dispatcher (ADR-0008): the display child hosts every module
@@ -35,7 +36,10 @@ export interface SwitchMessage {
 /** The footer ticker surface the dispatcher needs (FooterTickerWidget shape). */
 export interface FooterWidget {
   start(rssUrl: string): Promise<void>;
-  startWithProvider(provider: () => Promise<{ source: string; headlines: string[] }>): Promise<void>;
+  startWithProvider(
+    provider: () => Promise<{ source: string; headlines: string[] }>,
+    refreshMs?: number
+  ): Promise<void>;
   stop(): void;
   draw(renderer: Renderer, x: number, y: number, width: number): void;
   preferredFrameMs(): number;
@@ -48,8 +52,22 @@ export interface KidsFooterService {
   headlines(max?: number): { title: string; teaser?: string }[];
 }
 
-/** What the footer shows for a module: translated kids news, an RSS feed, or nothing. */
-export type FooterConfig = { kind: "kids" } | { kind: "feed"; url: string };
+/** The status footer service surface (StatusFooterService shape, #57). */
+export interface StatusFooterService {
+  start(): Promise<void>;
+  stop(): void;
+  band(): Promise<{ source: string; headlines: string[] }>;
+}
+
+/**
+ * What the footer shows for a module: translated kids news, live status
+ * one-liners (#57, falling through to the module's feed when idle), an
+ * RSS feed, or nothing.
+ */
+export type FooterConfig =
+  | { kind: "kids" }
+  | { kind: "status"; sources: string[]; fallbackUrl?: string }
+  | { kind: "feed"; url: string };
 
 export const HEADER_HEIGHT = 24;
 export const FOOTER_HEIGHT = 10;
@@ -66,7 +84,7 @@ export interface DispatcherOptions {
   contentPadding: Record<string, { top: number; bottom: number }>;
   /** Per-module base frame interval (FRAME_MS). */
   frameMs: Record<string, number>;
-  /** Footer configuration for a module: kids news, an RSS feed, or none. */
+  /** Footer configuration for a module: kids news, status lines, a feed, or none. */
   footerFor(name: string): FooterConfig | undefined;
   /** Font for the error line shown when a frame throws. */
   errorFont: FontInstance;
@@ -74,6 +92,8 @@ export interface DispatcherOptions {
   createFooter(): FooterWidget;
   /** Creates the kids news service for a kids footer. */
   createKidsService(): KidsFooterService;
+  /** Creates the status footer service for a status footer (#57). */
+  createStatusService(sources: string[], fallbackUrl?: string): StatusFooterService;
   /** Chrome drawn every frame above the module content (the header). */
   header?: { draw(renderer: Renderer, frame: number): void };
 }
@@ -92,8 +112,11 @@ export class ModuleDispatcher {
   private footers = new Map<string, FooterWidget>();
   /** One kids news service per kids-footer route, kept for its translation cache. */
   private kidsServices = new Map<string, KidsFooterService>();
+  /** One status footer service per status-footer route (own clients, #57). */
+  private statusServices = new Map<string, StatusFooterService>();
   private activeFooter: FooterWidget | null = null;
   private activeKidsService: KidsFooterService | null = null;
+  private activeStatusService: StatusFooterService | null = null;
   private frame = 0;
   active: ActiveModule | null = null;
 
@@ -270,6 +293,19 @@ export class ModuleDispatcher {
           }))
         )
         .catch((error) => console.error("[display] kids footer failed to start:", error));
+    } else if (config.kind === "status") {
+      let service = this.statusServices.get(name);
+      if (!service) {
+        service = this.options.createStatusService(config.sources, config.fallbackUrl);
+        this.statusServices.set(name, service);
+      }
+      this.activeStatusService = service;
+      // non-blocking like the kids footer; the status provider refreshes
+      // on a 1 s cadence so the countdown ticks live while the band runs
+      void service
+        .start()
+        .then(() => footer!.startWithProvider(() => service!.band(), STATUS_REFRESH_MS))
+        .catch((error) => console.error("[display] status footer failed to start:", error));
     } else {
       void footer.start(config.url).catch((error) =>
         console.error("[display] footer failed to start:", error)
@@ -278,8 +314,8 @@ export class ModuleDispatcher {
   }
 
   private stopFooter(): void {
-    // stop = pause: the widgets keep their band and offset, the kids
-    // service keeps its translation cache; nothing fetches while paused
+    // stop = pause: the widgets keep their band and offset, the services
+    // keep their caches and clients; nothing fetches while paused
     if (this.activeFooter) {
       this.activeFooter.stop();
       this.activeFooter = null;
@@ -287,6 +323,10 @@ export class ModuleDispatcher {
     if (this.activeKidsService) {
       this.activeKidsService.stop();
       this.activeKidsService = null;
+    }
+    if (this.activeStatusService) {
+      this.activeStatusService.stop();
+      this.activeStatusService = null;
     }
   }
 

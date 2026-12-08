@@ -31,6 +31,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Washing machine (Siemens/Home Connect: program, options like temperature/spin speed, wash phase, remaining time, progress bar, pixel icon) | `washing`, in `hud` only while a program runs or just finished (ADR-0006) | `HOMECONNECT_CLIENT_ID`, `HOMECONNECT_CLIENT_SECRET`, `HOMECONNECT_REFRESH_TOKEN`, `HOMECONNECT_HAID` |
 | News headlines (RSS, centered flow text with crossfade) | `newsticker` | optional `NEWS_RSS_URL` (defaults to tagesschau) |
 | News footer ticker (top 3 headlines, scrolling strip below the module) | per module, e.g. `hud`, `school`, `soccer` | optional `NEWS_FOOTER_<MODULE>` per module |
+| Status footer (live fluidd + washing one-liners like „Waschen: Baumwolle Rest 42 min", scrolling strip; falls through to the news feed when nothing is active) | per module, e.g. `hudschool` | `STATUS_FOOTER_<MODULE>=fluidd,washing`, optional `NEWS_FOOTER_<MODULE>` as idle fallthrough |
 | Tasks: weekly chores per kid (split screen) + personal todo lists (fed via the web UI) | `tasks`, chores also in `hudschool` | – |
 | Soccer results bl1/bl2 (openligaDB) | `soccer`, in `hud` | – |
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |

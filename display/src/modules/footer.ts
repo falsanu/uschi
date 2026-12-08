@@ -5,11 +5,14 @@ import { parseRssTitles, sourceNameFromUrl } from "./newsticker.js";
 /**
  * FooterTicker: the 10 px footer line under the module content - one
  * endless band of the route's top headlines, scrolling at 2 px per frame.
- * One instance per display child. Two sources, configured per module in
- * display/src/index.ts: an RSS feed (NEWS_FOOTER_<MODULE>=<feed-url>)
- * or translated kids news headlines (KIDSNEWS_FOOTER_<MODULE>=true).
- * Guarded like every fetcher: a failed fetch keeps the last headlines,
- * it can never kill the display child (ADR-0001 / #17).
+ * One instance per display child. Three sources, configured per module
+ * in display/src/footer-config.ts: an RSS feed
+ * (NEWS_FOOTER_<MODULE>=<feed-url>), translated kids news headlines
+ * (KIDSNEWS_FOOTER_<MODULE>=true) or live status one-liners
+ * (STATUS_FOOTER_<MODULE>=fluidd,washing, issue #57 - those refresh on
+ * a 1 s provider cadence, not the 15 min RSS cadence). Guarded like
+ * every fetcher: a failed fetch keeps the last headlines, it can never
+ * kill the display child (ADR-0001 / #17).
  */
 
 const FETCH_MS = 15 * 60 * 1000;
@@ -47,14 +50,18 @@ export class FooterTickerWidget {
     }));
   }
 
-  /** Alternative source: translated kids news or any other headlines feed. */
-  async startWithProvider(provider: HeadlinesProvider): Promise<void> {
+  /**
+   * Alternative source: translated kids news, status one-liners (#57)
+   * or any other headlines feed. refreshMs is the provider cadence: the
+   * 15 min RSS default, 1 s for the live status lines.
+   */
+  async startWithProvider(provider: HeadlinesProvider, refreshMs: number = FETCH_MS): Promise<void> {
     await this.refresh(provider);
     // idempotent: a second start replaces the old interval
     if (this.updater) {
       clearInterval(this.updater);
     }
-    this.updater = setInterval(() => void this.refresh(provider), FETCH_MS);
+    this.updater = setInterval(() => void this.refresh(provider), refreshMs);
   }
 
   stop(): void {
@@ -74,20 +81,22 @@ export class FooterTickerWidget {
       if (source) {
         this.source = source;
       }
-      if (headlines.length) {
-        this.headlines = headlines;
-      }
+      // unconditional: an empty result is data, not a failure - the
+      // status footer (#57) goes dark exactly when nothing is active;
+      // a failed provider call keeps the last band via the catch below
+      this.headlines = headlines;
     } catch (error: any) {
       console.error("[FooterTicker] update failed, keeping last headlines:", error?.message ?? error);
     }
   }
 
-  /** The endless band text: the top headlines, source-prefixed, looping. */
+  /** The endless band text: the top headlines, looping. A source label
+   * prefixes every headline; an empty label means the lines carry
+   * their own prefix (the status one-liners: „Waschen: …", #57). */
   band(): string {
     const headlines = this.headlines.slice(0, HEADLINES_IN_BAND);
-    return (
-      headlines.map((headline) => `${this.source}: ${headline}`).join(SEPARATOR) + SEPARATOR
-    );
+    const prefix = this.source ? `${this.source}: ` : "";
+    return headlines.map((headline) => `${prefix}${headline}`).join(SEPARATOR) + SEPARATOR;
   }
 
   draw(renderer: Renderer, x: number, y: number, width: number): void {

@@ -26,6 +26,7 @@ const SERVICES: Record<string, string> = {
   bvg: "DisplayService:bvg",
   fluidd: "DisplayService:fluidd",
   spotify: "DisplayService:spotify",
+  washing: "DisplayService:washing",
   newsticker: "DisplayService:newsticker",
   kidsnews: "DisplayService:kidsnews",
   wordoftheday: "DisplayService:wordoftheday",

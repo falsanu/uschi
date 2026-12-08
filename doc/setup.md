@@ -118,13 +118,66 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
-# (hud, hudschool, soccer, bvg, fluidd, newsticker, kidsnews, imageslider,
-# pixelgifs, screensaver, schimpfolino, jokeoftheday, draw, video).
+# (hud, hudschool, soccer, bvg, fluidd, spotify, washing, newsticker,
+# kidsnews, imageslider, pixelgifs, screensaver, schimpfolino,
+# jokeoftheday, draw, video).
 # Default: draw
 # START_SERVICE=hudschool
 ```
 
 To find corresponding BVG_Stations check: https://v6.bvg.transport.rest/getting-started.html
+
+## Washing machine (Home Connect, issue #56)
+
+The `washing` module shows the Siemens washer-dryer's program, remaining
+time and progress on the matrix (fluidd-style) and takes a hud slot
+while a program runs. It talks to the official Home Connect cloud API -
+read-only (scope `IdentifyAppliance Washer-Monitor`), it never sends
+control commands - over one long-lived SSE event stream instead of
+polling (ADR-0009). One-time setup, ~10 minutes:
+
+1. **Developer account + app**: register free at
+   <https://developer.home-connect.com/> (login with the Home Connect /
+   SingleKey ID that also has the washer in the app), then "Register
+   Application", flow type **OAuth Authorization Code Flow**, redirect
+   URI e.g. `http://localhost:8080/` (nothing needs to listen there -
+   you only copy the code from the address bar). You get client id and
+   client secret.
+2. **One-time consent**: open in a browser (one line):
+
+   ```
+   https://api.home-connect.com/security/oauth/authorize?response_type=code&client_id=<CLIENT_ID>&redirect_uri=http://localhost:8080/&scope=IdentifyAppliance%20Washer-Monitor
+   ```
+
+   Log in, select the washer, confirm. The browser jumps to
+   `http://localhost:8080/?code=<CODE>` (an error page is fine - the
+   code is in the URL). The code is single-use and short-lived.
+3. **Exchange the code for tokens** (immediately, the code burns fast):
+
+   ```bash
+   curl -X POST https://api.home-connect.com/security/oauth/token \
+     -d grant_type=authorization_code \
+     -d client_id=<CLIENT_ID> \
+     -d client_secret=<CLIENT_SECRET> \
+     -d redirect_uri=http://localhost:8080/ \
+     -d code=<CODE>
+   ```
+
+   The JSON response contains the `refresh_token`.
+   An `invalid_grant` error means: stale/used code or a redirect URI that
+   is not byte-identical in app, authorize URL and curl - get a fresh
+   code and exchange it right away.
+4. **Env**: `HOMECONNECT_CLIENT_ID`, `HOMECONNECT_CLIENT_SECRET`,
+   `HOMECONNECT_REFRESH_TOKEN` (from the exchange) and
+   `HOMECONNECT_HAID` (the appliance id, e.g.
+   `SIEMENS-WD14U512-XXXXXXXXXXXXXXXX` - visible in the Home Connect
+   app under device details). The module refreshes the access token
+   itself (daily); the refresh token stays valid as long as it is used
+   at least every 60 days, which daily washing fulfills by itself.
+
+The washer reports `connected: false` while it is off - the module then
+shows "Waschmaschine • offline" and leaves the hud rotation (ADR-0006).
+
 
 
 

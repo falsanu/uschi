@@ -11,6 +11,7 @@ import { SoccerModule } from "./modules/soccer.js";
 import { BvgModule } from "./modules/bvg.js";
 import { FluiddModule } from "./modules/fluidd.js";
 import { SpotifyModule, SpotifyApiClient } from "./modules/spotify.js";
+import { WashingModule, HomeConnectApiClient } from "./modules/washing.js";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker.js";
 import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews.js";
 import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday.js";
@@ -222,6 +223,33 @@ function buildRegistry(): Record<string, () => Module> {
       }
     );
 
+  // washing (issue #56): Home Connect washer status; registered only
+  // when all four secrets are set. One instance per factory call, like
+  // spotify: the standalone route and the hud rotation keep their own
+  // countdown state. The client holds the SSE event stream (ADR-0009),
+  // the access token never touches the env - it is refreshed from the
+  // refresh token on every boot.
+  const washingConfigured = () =>
+    !!(
+      process.env.HOMECONNECT_CLIENT_ID &&
+      process.env.HOMECONNECT_CLIENT_SECRET &&
+      process.env.HOMECONNECT_REFRESH_TOKEN &&
+      process.env.HOMECONNECT_HAID
+    );
+  const washing = () =>
+    new WashingModule(
+      new HomeConnectApiClient(
+        process.env.HOMECONNECT_CLIENT_ID as string,
+        process.env.HOMECONNECT_CLIENT_SECRET as string,
+        process.env.HOMECONNECT_REFRESH_TOKEN as string,
+        process.env.HOMECONNECT_HAID as string
+      ),
+      {
+        textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+        smallFont: fonts.smallFont, // 4x6: the idle line
+      }
+    );
+
   // kids news (issue #35): one service per factory call - the standalone
   // module and a kids footer each get their own instance. The translation
   // cache is deploy-excluded, it lives only on the Pi.
@@ -292,6 +320,11 @@ function buildRegistry(): Record<string, () => Module> {
     process.env.SPOTIFY_REFRESH_TOKEN
   ) {
     registry["spotify"] = spotify;
+  }
+  // washing (issue #56): the route shows the idle line when the machine
+  // is off; registered only with all four Home Connect values set
+  if (washingConfigured()) {
+    registry["washing"] = washing;
   }
   // always registered: the default feed needs no configuration
   registry["newsticker"] = () =>
@@ -400,6 +433,11 @@ function buildRegistry(): Record<string, () => Module> {
       process.env.SPOTIFY_REFRESH_TOKEN
     ) {
       children.push(spotify());
+    }
+    // washing only takes a hud slot while a program is relevant: running,
+    // finished (30 min) or demanding attention (ADR-0006, issue #56)
+    if (washingConfigured()) {
+      children.push(washing());
     }
     if (process.env.CALENDAR_URL) {
       children.push(

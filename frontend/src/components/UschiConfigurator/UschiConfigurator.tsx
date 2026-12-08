@@ -24,6 +24,7 @@ import {
   IconPrinter,
   IconSchool,
   IconSearch,
+  IconWash,
   IconX,
 } from '@tabler/icons-react';
 import axios from 'axios';
@@ -93,6 +94,7 @@ const SERVICE_BUTTONS: Array<{
   { service: 'bvg', label: 'BVG', icon: IconBus },
   { service: 'fluidd', label: 'Fluidd', icon: IconPrinter },
   { service: 'spotify', label: 'Spotify', icon: IconBrandSpotify },
+  { service: 'washing', label: 'Waschmaschine', icon: IconWash },
   { service: 'newsticker', label: 'News', icon: IconNews },
   { service: 'kidsnews', label: 'Kids-News', icon: IconBackpack },
   { service: 'wordoftheday', label: 'Wort des Tages', icon: IconBook },

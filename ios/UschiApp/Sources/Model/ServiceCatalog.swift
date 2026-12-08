@@ -10,10 +10,10 @@ struct ServiceEntry: Identifiable, Hashable {
     var id: String { route }
 }
 
-/// The 19 service buttons mirrored from the web UschiConfigurator
+/// The 20 service buttons mirrored from the web UschiConfigurator
 /// (decision in issue #41, no SERVICES aliases, lowercase routes; the
-/// status module joined with #44, spotify with #30 - both mirrored here
-/// too).
+/// status module joined with #44, spotify with #30, washing with #56 -
+/// all mirrored here too).
 /// `off` is separate; draw is started from the Zeichnen screen.
 let serviceCatalog: [ServiceEntry] = [
     ServiceEntry(route: "hud", label: "HUD", icon: "gauge.with.dots.needle.bottom.50percent"),
@@ -22,6 +22,7 @@ let serviceCatalog: [ServiceEntry] = [
     ServiceEntry(route: "bvg", label: "BVG", icon: "bus.doubledecker"),
     ServiceEntry(route: "fluidd", label: "Fluidd", icon: "printer"),
     ServiceEntry(route: "spotify", label: "Spotify", icon: "music.note"),
+    ServiceEntry(route: "washing", label: "Waschmaschine", icon: "washer"),
     ServiceEntry(route: "newsticker", label: "News", icon: "newspaper"),
     ServiceEntry(route: "kidsnews", label: "Kids-News", icon: "sparkles"),
     ServiceEntry(route: "wordoftheday", label: "Wort des Tages", icon: "text.book.closed"),

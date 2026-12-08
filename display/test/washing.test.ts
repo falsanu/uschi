@@ -99,6 +99,45 @@ describe("WashingModule", () => {
     expect(renderer.textOps[0].x).toBe(area.x + ICON_INDENT);
   });
 
+  it("shows the phase in the status line and the options as detail line", async () => {
+    const client = new FakeClient();
+    client.snap = runningSnapshot({
+      temperatureC: 30,
+      spinRpm: 1400,
+      processPhase: "Rinsing",
+    });
+    const module = await startModule(client);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    const drawn = renderer.textOps.map((op) => op.text);
+    expect(drawn).toContain("Wäscht • Spülen");
+    expect(drawn).toContain("30° • 1400 U/min");
+    expect(drawn).toContain("Rest 42 min");
+  });
+
+  it("falls back to the raw phase name for unknown phases", async () => {
+    const client = new FakeClient();
+    client.snap = runningSnapshot({ processPhase: "MysteryPhase" });
+    const module = await startModule(client);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    expect(renderer.textOps.map((op) => op.text)).toContain("Wäscht • MysteryPhase");
+  });
+
+  it("omits the detail line when the program has no temperature or spin speed", async () => {
+    const client = new FakeClient();
+    client.snap = runningSnapshot({
+      temperatureC: undefined,
+      spinRpm: undefined,
+    });
+    const module = await startModule(client);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    const drawn = renderer.textOps.map((op) => op.text);
+    expect(drawn).toContain("Wäscht…");
+    expect(drawn.find((text) => text.includes("U/min"))).toBeUndefined();
+  });
+
   it("shows the German status text per OperationState", async () => {
     const cases: Array<[string, string]> = [
       ["Pause", "Pausiert"],

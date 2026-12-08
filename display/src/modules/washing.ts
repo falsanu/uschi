@@ -48,6 +48,12 @@ export interface WashingSnapshot {
   progressPercent?: number;
   /** RemainingProgramTime in seconds, at the moment of the event. */
   remainingSeconds?: number;
+  /** Temperature in Celsius (option enum like GC30 -> 30). */
+  temperatureC?: number;
+  /** Spin speed in rpm (option enum like RPM1400 -> 1400). */
+  spinRpm?: number;
+  /** Current ProcessPhase short name: Washing, Rinsing, Spinning, Drying, ... */
+  processPhase?: string;
 }
 
 /** The Home Connect endpoints the module needs; injectable for tests. */
@@ -68,6 +74,49 @@ export interface WashingClient {
 function operationShortName(value: unknown): string | undefined {
   return typeof value === "string" ? value.split(".").pop() : undefined;
 }
+
+/**
+ * Temperature option value: either a plain number or the washer's enum
+ * short name - LaundryCare.Washer.EnumType.Temperature.GC30 -> 30.
+ */
+function parseTemperature(value: unknown): number | undefined {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const match = value.split(".").pop()?.match(/^GC(\d+)$/);
+    if (match) {
+      return Number(match[1]);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * SpinSpeed option value: either a plain rpm number or the washer's
+ * enum short name - LaundryCare.Washer.EnumType.SpinSpeed.RPM1400 -> 1400.
+ */
+function parseSpinSpeed(value: unknown): number | undefined {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const match = value.split(".").pop()?.match(/^RPM(\d+)$/);
+    if (match) {
+      return Number(match[1]);
+    }
+  }
+  return undefined;
+}
+
+/** German display names for the wash phases (ProcessPhase enum). */
+const PHASE_NAMES: Record<string, string> = {
+  Washing: "Waschen",
+  Rinsing: "Spülen",
+  Spinning: "Schleudern",
+  Drying: "Trocknen",
+  Refreshing: "Auffrischen",
+};
 
 /** German display names for the common washer programs (#56). */
 const PROGRAM_NAMES: Record<string, string> = {
@@ -207,14 +256,47 @@ export class HomeConnectApiClient implements WashingClient {
       state.programKey = program.data.key as string;
     }
     for (const option of program?.data?.options ?? []) {
-      if (option?.key === "BSH.Common.Option.ProgramProgress") {
-        state.progressPercent = Number(option.value);
-      }
-      if (option?.key === "BSH.Common.Option.RemainingProgramTime") {
-        state.remainingSeconds = Number(option.value);
-      }
+      this.readProgramOption(option, state);
     }
     return state;
+  }
+
+  /** Fills the program options into the snapshot (shared by stream items). */
+  private readProgramOption(
+    option: { key?: string; value?: unknown },
+    state: Partial<WashingSnapshot>
+  ): void {
+    switch (option?.key) {
+      case "BSH.Common.Option.ProgramProgress":
+        state.progressPercent = Number(option.value);
+        break;
+      case "BSH.Common.Option.RemainingProgramTime":
+        state.remainingSeconds = Number(option.value);
+        break;
+      case "LaundryCare.Washer.Option.Temperature": {
+        const c = parseTemperature(option.value);
+        if (c !== undefined) {
+          state.temperatureC = c;
+        }
+        break;
+      }
+      case "LaundryCare.Washer.Option.SpinSpeed": {
+        const rpm = parseSpinSpeed(option.value);
+        if (rpm !== undefined) {
+          state.spinRpm = rpm;
+        }
+        break;
+      }
+      case "LaundryCare.Common.Option.ProcessPhase": {
+        const phase = operationShortName(option.value);
+        if (phase) {
+          state.processPhase = phase;
+        }
+        break;
+      }
+      default:
+        break;
+    }
   }
 
   listen(onState: (state: WashingSnapshot) => void): void {
@@ -354,30 +436,30 @@ export class HomeConnectApiClient implements WashingClient {
 
   /** Merges one item (key/value pair) into the state. */
   private applyItem(item: { key?: string; value?: unknown }): void {
+    const next: Partial<WashingSnapshot> = {};
+    this.readProgramOption(item, next);
     switch (item?.key) {
       case "BSH.Common.Status.OperationState": {
         const short = operationShortName(item.value);
         if (short) {
-          this.apply({ operationState: short });
+          next.operationState = short;
         }
         break;
       }
-      case "BSH.Common.Option.ProgramProgress":
-        this.apply({ progressPercent: Number(item.value) });
-        break;
-      case "BSH.Common.Option.RemainingProgramTime":
-        this.apply({ remainingSeconds: Number(item.value) });
-        break;
       case "BSH.Common.Root.ActiveProgram":
         if (typeof item.value === "string") {
-          this.apply({ programKey: item.value });
+          next.programKey = item.value;
         }
         break;
       case "BSH.Common.Event.ProgramFinished":
-        this.apply({ operationState: "Finished", progressPercent: 100 });
+        next.operationState = "Finished";
+        next.progressPercent = 100;
         break;
       default:
-        break; // unknown keys are data we do not display
+        break;
+    }
+    if (Object.keys(next).length) {
+      this.apply(next);
     }
   }
 }
@@ -484,8 +566,12 @@ export class WashingModule implements Module {
       return "Home Connect offline";
     }
     switch (this.data?.operationState) {
-      case "Run":
-        return "Wäscht…";
+      case "Run": {
+        const phase = this.data.processPhase
+          ? PHASE_NAMES[this.data.processPhase] ?? this.data.processPhase
+          : null;
+        return phase ? `Wäscht • ${phase}` : "Wäscht…";
+      }
       case "Pause":
         return "Pausiert";
       case "DelayedStart":
@@ -503,6 +589,18 @@ export class WashingModule implements Module {
     }
   }
 
+  /** The program's options as one compact line: „30° • 1400 U/min". */
+  private detailsText(): string {
+    const parts: string[] = [];
+    if (this.data?.temperatureC !== undefined) {
+      parts.push(`${this.data.temperatureC}°`);
+    }
+    if (this.data?.spinRpm !== undefined) {
+      parts.push(`${this.data.spinRpm} U/min`);
+    }
+    return parts.join(" • ");
+  }
+
   draw(renderer: Renderer, area: DrawArea): void {
     const data = this.data;
     // machine off (or nothing heard yet): the dezent idle line, never a blank panel
@@ -518,8 +616,15 @@ export class WashingModule implements Module {
     // vertically centered like fluidd: the whole block sits in the
     // middle of the content area instead of pinned to its top
     const showRemaining = this.currentRemainingSeconds() !== undefined;
+    const details = this.detailsText();
+    const showDetails = details !== "";
     const textHeight =
-      LINE + LINE + BAR_HEIGHT + (showRemaining ? BAR_GAP : 0) + (showRemaining ? LINE : 0);
+      LINE +
+      LINE +
+      (showDetails ? LINE : 0) +
+      BAR_HEIGHT +
+      (showRemaining ? BAR_GAP : 0) +
+      (showRemaining ? LINE : 0);
     const contentHeight = Math.max(ICON_SIZE, textHeight);
     const offsetY = area.y + Math.max(0, Math.floor((area.height - contentHeight) / 2));
 
@@ -540,6 +645,11 @@ export class WashingModule implements Module {
       maxWidth
     );
     y += LINE;
+
+    if (showDetails) {
+      renderer.drawText(details, x, y);
+      y += LINE;
+    }
 
     this.drawProgressBar(renderer, x, y, maxWidth);
     y += BAR_HEIGHT;

@@ -116,9 +116,9 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # NEWS_FOOTER_HUD=https://www.tagesschau.de/xml/rss2/
 # NEWS_FOOTER_SOCCER=https://newsfeed.kicker.de/news/bundesliga
 # Status footer (issue #57): live fluidd + washing one-liners instead of
-# news, e.g. STATUS_FOOTER_HUDSCHOOL=fluidd,washing. The NEWS feed under
+# news, e.g. STATUS_FOOTER_SCHOOL=fluidd,washing. The NEWS feed under
 # the same module becomes the idle fallthrough; kids news wins over both.
-# STATUS_FOOTER_HUDSCHOOL=fluidd,washing
+# STATUS_FOOTER_SCHOOL=fluidd,washing
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names

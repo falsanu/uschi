@@ -80,6 +80,13 @@ const ERROR_LINE_MAX_CHARS = 80;
 export interface DispatcherOptions {
   /** Module registry: one factory per route name (from buildRegistry()). */
   registry: Record<string, () => Module>;
+  /**
+   * Resolves a route name the registry does not know (dynamic routes,
+   * `hud/<id>` - #58): returns the module factory or undefined. Called
+   * on every activation of an unknown name, so a freshly written HUD
+   * needs no child respawn.
+   */
+  resolveModule?(name: string): (() => Module) | undefined;
   /** Per-module content-area padding (CONTENT_PADDING). */
   contentPadding: Record<string, { top: number; bottom: number }>;
   /** Per-module base frame interval (FRAME_MS). */
@@ -136,7 +143,7 @@ export class ModuleDispatcher {
    * so first light shows data, exactly like the old respawn behavior.
    */
   async activate(name: string, options: { awaitStart?: boolean } = {}): Promise<boolean> {
-    const factory = this.options.registry[name];
+    const factory = this.options.registry[name] ?? this.options.resolveModule?.(name);
     if (!factory) {
       console.error(`Unknown module: ${name}. Known: ${this.knownModules().join(", ")}`);
       return false;

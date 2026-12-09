@@ -12,6 +12,8 @@ import { BvgModule } from "./modules/bvg.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
 import { SpotifyModule, SpotifyApiClient } from "./modules/spotify.js";
 import { WashingModule, HomeConnectApiClient } from "./modules/washing.js";
+import { CustomHudModule } from "./modules/customhud.js";
+import { findHud, hudFooterConfig } from "./huds.js";
 import { NewstickerModule, DEFAULT_NEWS_RSS_URL } from "./modules/newsticker.js";
 import { KidsNewsModule, KidsNewsService, DEFAULT_KIDSNEWS_RSS_URL } from "./modules/kidsnews.js";
 import { WordOfTheDayModule, WordOfTheDayService, DEFAULT_WORD_OF_THE_DAY_URL } from "./modules/wordoftheday.js";
@@ -142,7 +144,7 @@ function watchface(): string {
   return process.env.WATCHFACE ?? "digital";
 }
 
-function buildRegistry(): Record<string, () => Module> {
+function buildRegistry(): { modules: Record<string, () => Module>; resolveDynamic: (name: string) => (() => Module) | undefined } {
   const fonts = {
     titleFont: loadFont("spleen-8x16.bdf"),
     // 5x8.bdf (Markus Kuhn's Unicode Fixed): same 5x8 metrics as
@@ -423,15 +425,57 @@ function buildRegistry(): Record<string, () => Module> {
     return new RotationModule("hud", children);
   };
 
-  return registry;
+  /**
+   * Dynamic hud/<id> routes (#58): resolved from data/huds.json on
+   * every activation - a HUD written in the web UI is startable
+   * without a child respawn. Children come from the same registry as
+   * the built-in routes, cached per HUD+module: re-activating a HUD
+   * pauses and resumes its children instead of refetching everything.
+   * draw, video and screensaver own the full panel, a hud never
+   * rotates itself - those are rejected here, unknown names likewise.
+   */
+  const NOT_ROTATABLE = new Set(["hud", "draw", "screensaver", "video"]);
+  const childCache = new Map<string, Module>();
+  const hudsFile = () => runtimeDataFile("huds.json");
+  const resolveDynamic = (name: string): (() => Module) | undefined => {
+    if (!name.startsWith("hud/")) {
+      return undefined;
+    }
+    const id = name.slice("hud/".length);
+    const smallFont = fonts.smallFont;
+    return () =>
+      new CustomHudModule(
+        id,
+        () => findHud(hudsFile(), id),
+        (moduleName) => {
+          if (NOT_ROTATABLE.has(moduleName) || moduleName.startsWith("hud/")) {
+            return null;
+          }
+          const factory = registry[moduleName];
+          if (!factory) {
+            return null;
+          }
+          const key = `${id}/${moduleName}`;
+          let child = childCache.get(key);
+          if (!child) {
+            child = factory();
+            childCache.set(key, child);
+          }
+          return child;
+        },
+        smallFont
+      );
+  };
+
+  return { modules: registry, resolveDynamic };
 }
 
 async function main(): Promise<void> {
   const arg = process.argv.find((a) => a.startsWith("--module="));
   const initialModule = arg ? arg.split("=")[1] : "hud";
 
-  const registry = buildRegistry();
-  if (!registry[initialModule]) {
+  const { modules: registry, resolveDynamic } = buildRegistry();
+  if (!registry[initialModule] && !resolveDynamic(initialModule)) {
     console.error(`Unknown module: ${initialModule}. Known: ${Object.keys(registry).join(", ")}`);
     process.exit(1);
   }
@@ -447,9 +491,18 @@ async function main(): Promise<void> {
   );
   const dispatcher = new ModuleDispatcher({
     registry,
+    // dynamic hud/<id> routes resolve through data/huds.json (#58)
+    resolveModule: resolveDynamic,
     contentPadding: CONTENT_PADDING,
     frameMs: FRAME_MS,
-    footerFor: footerConfigFor,
+    footerFor: (name) => {
+      // a custom HUD's footer comes from its definition, not the env (#58)
+      if (name.startsWith("hud/")) {
+        const entry = findHud(runtimeDataFile("huds.json"), name.slice("hud/".length));
+        return entry ? hudFooterConfig(entry.footer) : undefined;
+      }
+      return footerConfigFor(name);
+    },
     errorFont: loadFont("5x8.bdf"),
     createFooter: () => new FooterTickerWidget(loadFont("4x6.bdf")),
     createKidsService: kidsNewsService,

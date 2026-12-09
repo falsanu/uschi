@@ -125,11 +125,36 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # (hud, hudschool, soccer, bvg, fluidd, spotify, washing, newsticker,
 # kidsnews, imageslider, pixelgifs, screensaver, schimpfolino,
 # jokeoftheday, draw, video).
+# The startup display from the /huds page wins over this (#58).
 # Default: draw
 # START_SERVICE=hudschool
 ```
 
 To find corresponding BVG_Stations check: https://v6.bvg.transport.rest/getting-started.html
+
+## Custom HUDs (issue #58)
+
+Define own rotations in the web UI at **`/huds`**: which modules rotate
+(each with its own seconds), which footer the HUD shows (news feed,
+kids news, status one-liners or none), and which display comes up
+after boot. The HUDs are startable from the web frontend, the iOS app
+and the macOS menu bar; the startup display configured there wins over
+`START_SERVICE` (the env stays the fallback).
+
+Everything persists in `data/huds.json` on the Pi (deploy-excluded,
+like the tasks store) and is served by the webserver:
+
+- `GET /api/huds` - list + startup (used by the apps)
+- `POST /api/huds`, `PUT /api/huds/:id`, `DELETE /api/huds/:id` - CRUD
+- `PUT /api/startup` - set/clear the startup route
+- `GET /startservice/hud/<id>` - start a HUD like any other service
+
+Each HUD runs as its own route `hud/<id>`; the built-in `hud` route
+stays untouched and is the fallback when the file is missing or
+broken. Saving takes effect at the next activation - "Aktivieren"
+starts the HUD immediately (a re-activation of the running HUD flips
+briefly through the status route so fresh edits show up). Editing is
+web-only by design; the apps just start.
 
 ## Washing machine (Home Connect, issue #56)
 

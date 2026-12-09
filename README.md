@@ -43,6 +43,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Schimpfolino insults | `schimpfolino` | – |
 | Joke of the day (witzapi.de, local fallback `display/data/jokes.json`) | `jokeoftheday` | optional `JOKE_URL` |
 | Status: Uschi version + system state (hostname, IP, OS, CPU temp, RAM, uptime, keys in the house blue; the node version only via `GET /api/status`) and Mistral token consumption („Tokens: heute / total", only with `MISTRAL_API_KEY`), credits in the footer strip | `status`, also `GET /api/status` for frontends (there: `mistralTokensToday` / `mistralTokensTotal`, counted at the MistralClient seam into `data/mistral-tokens.json`) | `MISTRAL_API_KEY` only for the Tokens line (a `NEWS_FOOTER_STATUS` ticker displaces the credits) |
+| Custom HUDs (#58): own rotations defined in the web UI (`/huds`) - which modules, per-module seconds, footer (news/kids/status), startable from web, iOS and macOS; the startup display is configurable there too and wins over `START_SERVICE` | `hud/<id>`; built-in `hud` stays as fallback | none (persisted in `data/huds.json` on the Pi) |
 | Drawing & text via web interface | `draw` | – |
 
 ## Planned Features

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   IconArrowDown,
+  IconArrowLeft,
   IconArrowUp,
   IconPlayerPlay,
   IconPlus,
@@ -153,24 +154,27 @@ function footerOf(draft: Draft): HudFooter | undefined {
 export function HudsPanel() {
   const [huds, setHuds] = useState<HudEntry[]>([]);
   const [startup, setStartup] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  /** The edit mode: null = the list only, a draft = the form below it. */
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   // the delete button asks twice: the first click arms it ("Wirklich?"),
   // the second deletes; any selection change disarms it again
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  /** Mutates the draft while editing; a no-op outside the edit mode. */
+  const updateDraft = (updater: (current: Draft) => Draft) => {
+    setDraft((current) => (current ? updater(current) : current));
+  };
 
   const load = useCallback(async (selectId?: string | null) => {
     try {
       const response = await client.get<HudsData>('/api/huds');
       setHuds(response.data.huds);
       setStartup(response.data.startup);
-      const select =
-        (selectId !== undefined &&
-          selectId !== null &&
-          response.data.huds.find((hud) => hud.id === selectId)) ||
-        (selectId === null ? null : undefined) ||
-        response.data.huds[0];
-      setDraft(select ? draftOf(select) : EMPTY_DRAFT);
+      // selectId re-enters the edit mode with fresh data (after a save);
+      // without one the panel stays in the list view
+      const select = selectId ? response.data.huds.find((hud) => hud.id === selectId) : undefined;
+      setDraft(select ? draftOf(select) : null);
     } catch (error) {
       console.error('huds GET failed:', error);
       setFeedback({ ok: false, text: 'HUDs konnten nicht geladen werden.' });
@@ -193,10 +197,17 @@ export function HudsPanel() {
     setConfirmingDelete(false);
   };
 
+  /** Leaves the edit mode; unsaved changes are gone, like the web grilling decided (#58). */
+  const back = () => {
+    setDraft(null);
+    setFeedback(null);
+    setConfirmingDelete(false);
+  };
+
   // checking a catalog module appends a slot, unchecking removes it - the
   // checkbox group is the ordered list's gatekeeper (#58 grilling: single use)
   const toggleModule = (module: string, checked: boolean) => {
-    setDraft((current) => ({
+    updateDraft((current) => ({
       ...current,
       slots: checked
         ? [...current.slots, { module, seconds: DEFAULT_SECONDS }]
@@ -205,7 +216,7 @@ export function HudsPanel() {
   };
 
   const setSeconds = (module: string, seconds: number) => {
-    setDraft((current) => ({
+    updateDraft((current) => ({
       ...current,
       slots: current.slots.map((slot) =>
         slot.module === module
@@ -216,7 +227,7 @@ export function HudsPanel() {
   };
 
   const moveSlot = (index: number, direction: -1 | 1) => {
-    setDraft((current) => {
+    updateDraft((current) => {
       const target = index + direction;
       if (target < 0 || target >= current.slots.length) {
         return current;
@@ -228,6 +239,9 @@ export function HudsPanel() {
   };
 
   const save = async () => {
+    if (!draft) {
+      return;
+    }
     const payload = {
       name: draft.name.trim(),
       modules: draft.slots,
@@ -252,7 +266,7 @@ export function HudsPanel() {
   };
 
   const activate = async () => {
-    if (!draft.id) {
+    if (!draft?.id) {
       return;
     }
     try {
@@ -267,7 +281,7 @@ export function HudsPanel() {
   };
 
   const remove = async () => {
-    if (!draft.id) {
+    if (!draft?.id) {
       return;
     }
     if (!confirmingDelete) {
@@ -297,7 +311,7 @@ export function HudsPanel() {
     }
   };
 
-  const canSave = draft.name.trim() !== '' && draft.slots.length > 0;
+  const canSave = draft !== null && draft.name.trim() !== '' && draft.slots.length > 0;
 
   return (
     <Box maw={560} p="md" mx="auto" mt="md">
@@ -317,7 +331,7 @@ export function HudsPanel() {
         {huds.map((hud) => (
           <Group key={hud.id} gap="xs">
             <Button
-              variant={draft.id === hud.id ? 'filled' : 'default'}
+              variant={draft?.id === hud.id ? 'filled' : 'default'}
               onClick={() => selectHud(hud)}
               style={{ flex: 1 }}
               justify="flex-start"
@@ -336,169 +350,173 @@ export function HudsPanel() {
         ))}
       </Stack>
 
-      <Divider mb="md" />
+      <Select
+        label="Startanzeige (nach dem Boot; leer = START_SERVICE)"
+        placeholder="START_SERVICE"
+        data={[
+          { value: '', label: '(START_SERVICE entscheidet)' },
+          ...BUILTIN_ROUTES.map((route) => ({ value: route, label: route })),
+          ...huds.map((hud) => ({ value: `hud/${hud.id}`, label: `hud/${hud.id}` })),
+        ]}
+        value={startup ?? ''}
+        onChange={(value) => void saveStartup(value ?? '')}
+        allowDeselect={false}
+        mb="md"
+      />
 
-      <Paper withBorder p="md">
-        <Title order={4} mb="xs">
-          {draft.id ? `HUD „${draft.name}" (hud/${draft.id})` : 'Neues HUD'}
-        </Title>
-
-        <Stack gap="sm">
-          <TextInput
-            label="Name"
-            placeholder="z.B. Wochenende"
-            value={draft.name}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, name: event.currentTarget.value }))
-            }
-          />
-
-          <Checkbox.Group
-            label="Module (Reihenfolge unten)"
-            value={draft.slots.map((slot) => slot.module)}
-            onChange={(values) => {
-              for (const { module } of CATALOG) {
-                const nowChecked = values.includes(module);
-                const wasChecked = draft.slots.some((slot) => slot.module === module);
-                if (nowChecked !== wasChecked) {
-                  toggleModule(module, nowChecked);
-                }
-              }
-            }}
-          >
-            <Group mt="xs" gap="xs">
-              {CATALOG.map(({ module, label }) => (
-                <Checkbox key={module} value={module} label={label} />
-              ))}
-            </Group>
-          </Checkbox.Group>
-
-          {draft.slots.length > 0 && (
-            <Stack gap="xs" mt="xs">
-              {draft.slots.map((slot, index) => (
-                <Group key={slot.module} gap="xs" wrap="nowrap">
-                  <Text size="sm" style={{ flex: 1 }}>
-                    {index + 1}. {CATALOG_LABEL.get(slot.module) ?? slot.module}
-                  </Text>
-                  <NumberInput
-                    value={slot.seconds}
-                    min={SECONDS_MIN}
-                    max={SECONDS_MAX}
-                    w={90}
-                    suffix=" s"
-                    onChange={(value) => setSeconds(slot.module, Number(value))}
-                  />
-                  <ActionIcon
-                    variant="default"
-                    disabled={index === 0}
-                    onClick={() => moveSlot(index, -1)}
-                    aria-label={`${slot.module} nach oben`}
-                  >
-                    <IconArrowUp size={16} />
-                  </ActionIcon>
-                  <ActionIcon
-                    variant="default"
-                    disabled={index === draft.slots.length - 1}
-                    onClick={() => moveSlot(index, 1)}
-                    aria-label={`${slot.module} nach unten`}
-                  >
-                    <IconArrowDown size={16} />
-                  </ActionIcon>
-                </Group>
-              ))}
-            </Stack>
-          )}
-
-          <Divider my="xs" />
-
-          <Radio.Group
-            name="footer"
-            label="Footer"
-            value={draft.footerKind}
-            onChange={(kind) =>
-              setDraft((current) => ({ ...current, footerKind: kind as Draft['footerKind'] }))
-            }
-          >
-            <Group mt="xs" gap="lg">
-              <Radio value="none" label="keiner" />
-              <Radio value="feed" label="News-Feed" />
-              <Radio value="kids" label="Kids-News" />
-              <Radio value="status" label="Status" />
-            </Group>
-          </Radio.Group>
-
-          {draft.footerKind === 'feed' && (
-            <TextInput
-              label="Feed-URL"
-              placeholder="https://www.tagesschau.de/xml/rss2/"
-              value={draft.feedUrl}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, feedUrl: event.currentTarget.value }))
-              }
-            />
-          )}
-
-          {draft.footerKind === 'status' && (
-            <Checkbox.Group
-              label="Status-Quellen"
-              value={draft.statusSources}
-              onChange={(sources) =>
-                setDraft((current) => ({ ...current, statusSources: sources }))
-              }
-            >
-              <Group mt="xs">
-                <Checkbox value="fluidd" label="Fluidd (3D-Druck)" />
-                <Checkbox value="washing" label="Waschmaschine" />
-              </Group>
-            </Checkbox.Group>
-          )}
-
-          <Divider my="xs" />
-
-          <Select
-            label="Startanzeige (nach dem Boot; leer = START_SERVICE)"
-            placeholder="START_SERVICE"
-            data={[
-              { value: '', label: '(START_SERVICE entscheidet)' },
-              ...BUILTIN_ROUTES.map((route) => ({ value: route, label: route })),
-              ...huds.map((hud) => ({ value: `hud/${hud.id}`, label: `hud/${hud.id}` })),
-            ]}
-            value={startup ?? ''}
-            onChange={(value) => void saveStartup(value ?? '')}
-            allowDeselect={false}
-          />
-
-          <Group mt="xs">
-            <Button disabled={!canSave} onClick={() => void save()}>
-              Speichern
-            </Button>
-            <Button
-              variant="light"
-              color="teal"
-              disabled={!draft.id}
-              onClick={() => void activate()}
-              leftSection={<IconPlayerPlay size={16} />}
-            >
-              Aktivieren
-            </Button>
-            <Button
-              variant="light"
-              color={confirmingDelete ? 'red' : undefined}
-              disabled={!draft.id}
-              onClick={() => void remove()}
-              leftSection={<IconTrash size={16} />}
-            >
-              {confirmingDelete ? 'Wirklich löschen?' : 'Löschen'}
+      {draft && (
+        <Paper withBorder p="md">
+          <Group justify="space-between" mb="xs" wrap="nowrap">
+            <Title order={4} style={{ flex: 1 }}>
+              {draft.id ? `HUD „${draft.name}" (hud/${draft.id})` : 'Neues HUD'}
+            </Title>
+            <Button variant="default" leftSection={<IconArrowLeft size={16} />} onClick={back}>
+              Zurück
             </Button>
           </Group>
 
-          {feedback && (
-            <Text size="sm" c={feedback.ok ? 'teal' : 'red'}>
-              {feedback.text}
-            </Text>
-          )}
-        </Stack>
-      </Paper>
+          <Stack gap="sm">
+            <TextInput
+              label="Name"
+              placeholder="z.B. Wochenende"
+              value={draft.name}
+              onChange={(event) =>
+                updateDraft((current) => ({ ...current, name: event.currentTarget.value }))
+              }
+            />
+
+            <Checkbox.Group
+              label="Module (Reihenfolge unten)"
+              value={draft.slots.map((slot) => slot.module)}
+              onChange={(values) => {
+                for (const { module } of CATALOG) {
+                  const nowChecked = values.includes(module);
+                  const wasChecked = draft.slots.some((slot) => slot.module === module);
+                  if (nowChecked !== wasChecked) {
+                    toggleModule(module, nowChecked);
+                  }
+                }
+              }}
+            >
+              <Group mt="xs" gap="xs">
+                {CATALOG.map(({ module, label }) => (
+                  <Checkbox key={module} value={module} label={label} />
+                ))}
+              </Group>
+            </Checkbox.Group>
+
+            {draft.slots.length > 0 && (
+              <Stack gap="xs" mt="xs">
+                {draft.slots.map((slot, index) => (
+                  <Group key={slot.module} gap="xs" wrap="nowrap">
+                    <Text size="sm" style={{ flex: 1 }}>
+                      {index + 1}. {CATALOG_LABEL.get(slot.module) ?? slot.module}
+                    </Text>
+                    <NumberInput
+                      value={slot.seconds}
+                      min={SECONDS_MIN}
+                      max={SECONDS_MAX}
+                      w={90}
+                      suffix=" s"
+                      onChange={(value) => setSeconds(slot.module, Number(value))}
+                    />
+                    <ActionIcon
+                      variant="default"
+                      disabled={index === 0}
+                      onClick={() => moveSlot(index, -1)}
+                      aria-label={`${slot.module} nach oben`}
+                    >
+                      <IconArrowUp size={16} />
+                    </ActionIcon>
+                    <ActionIcon
+                      variant="default"
+                      disabled={index === draft.slots.length - 1}
+                      onClick={() => moveSlot(index, 1)}
+                      aria-label={`${slot.module} nach unten`}
+                    >
+                      <IconArrowDown size={16} />
+                    </ActionIcon>
+                  </Group>
+                ))}
+              </Stack>
+            )}
+
+            <Divider my="xs" />
+
+            <Radio.Group
+              name="footer"
+              label="Footer"
+              value={draft.footerKind}
+              onChange={(kind) =>
+                updateDraft((current) => ({ ...current, footerKind: kind as Draft['footerKind'] }))
+              }
+            >
+              <Group mt="xs" gap="lg">
+                <Radio value="none" label="keiner" />
+                <Radio value="feed" label="News-Feed" />
+                <Radio value="kids" label="Kids-News" />
+                <Radio value="status" label="Status" />
+              </Group>
+            </Radio.Group>
+
+            {draft.footerKind === 'feed' && (
+              <TextInput
+                label="Feed-URL"
+                placeholder="https://www.tagesschau.de/xml/rss2/"
+                value={draft.feedUrl}
+                onChange={(event) =>
+                  updateDraft((current) => ({ ...current, feedUrl: event.currentTarget.value }))
+                }
+              />
+            )}
+
+            {draft.footerKind === 'status' && (
+              <Checkbox.Group
+                label="Status-Quellen"
+                value={draft.statusSources}
+                onChange={(sources) =>
+                  updateDraft((current) => ({ ...current, statusSources: sources }))
+                }
+              >
+                <Group mt="xs">
+                  <Checkbox value="fluidd" label="Fluidd (3D-Druck)" />
+                  <Checkbox value="washing" label="Waschmaschine" />
+                </Group>
+              </Checkbox.Group>
+            )}
+
+            <Group mt="xs">
+              <Button disabled={!canSave} onClick={() => void save()}>
+                Speichern
+              </Button>
+              <Button
+                variant="light"
+                color="teal"
+                disabled={!draft.id}
+                onClick={() => void activate()}
+                leftSection={<IconPlayerPlay size={16} />}
+              >
+                Aktivieren
+              </Button>
+              <Button
+                variant="light"
+                color={confirmingDelete ? 'red' : undefined}
+                disabled={!draft.id}
+                onClick={() => void remove()}
+                leftSection={<IconTrash size={16} />}
+              >
+                {confirmingDelete ? 'Wirklich löschen?' : 'Löschen'}
+              </Button>
+            </Group>
+
+            {feedback && (
+              <Text size="sm" c={feedback.ok ? 'teal' : 'red'}>
+                {feedback.text}
+              </Text>
+            )}
+          </Stack>
+        </Paper>
+      )}
     </Box>
   );
 }

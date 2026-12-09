@@ -35,23 +35,44 @@ describe('HudsPanel', () => {
     window.confirm = vi.fn(() => true);
   });
 
-  it('loads the HUDs and shows the first one in the editor', async () => {
+  /** Renders the panel and enters the edit mode of the first HUD. */
+  async function renderEditing(user: ReturnType<typeof userEvent.setup>) {
+    render(<HudsPanel />);
+    await screen.findByText('Wochenende');
+    await user.click(screen.getByRole('button', { name: 'Wochenende' }));
+    return screen.getByRole('heading', { name: /hud\/wochenende/ });
+  }
+
+  it('loads the HUDs and shows the list without the edit form', async () => {
     render(<HudsPanel />);
     expect(await screen.findByText('Wochenende')).toBeInTheDocument();
-    // the first HUD is selected: its name and modules show up in the form
+    // list view first: the edit form (its Name field) is not on screen
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+  });
+
+  it('tapping a HUD enters the edit mode and fills the form', async () => {
+    const user = userEvent.setup();
+    await renderEditing(user);
     expect(screen.getByLabelText('Name')).toHaveValue('Wochenende');
-    expect(screen.getByRole('heading', { name: /hud\/wochenende/ })).toBeInTheDocument();
     // both modules are checked, in order with their seconds
     expect((screen.getByLabelText('School') as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText('1. School')).toBeInTheDocument();
     expect(screen.getByText('2. Waschmaschine')).toBeInTheDocument();
   });
 
+  it('Zurück leaves the edit mode back to the list', async () => {
+    const user = userEvent.setup();
+    await renderEditing(user);
+    await user.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    // the list stays
+    expect(screen.getByRole('button', { name: 'Wochenende' })).toBeInTheDocument();
+  });
+
   it('creates a new HUD: name, one module, save posts the payload', async () => {
     post.mockResolvedValue({ data: { id: 'test', name: 'Test', modules: [], footer: undefined } });
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     await user.click(screen.getByRole('button', { name: /Neu/ }));
     expect(screen.getByLabelText('Name')).toHaveValue('');
@@ -71,8 +92,7 @@ describe('HudsPanel', () => {
 
   it('disables saving until name and modules are set', async () => {
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     await user.click(screen.getByRole('button', { name: /Neu/ }));
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
@@ -86,8 +106,7 @@ describe('HudsPanel', () => {
 
   it('reorders modules with the arrows and keeps the seconds fields', async () => {
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     // the loaded HUD: 1. School, 2. Waschmaschine
     await user.click(screen.getByRole('button', { name: 'school nach unten' }));
@@ -102,8 +121,7 @@ describe('HudsPanel', () => {
   it('activates the selected HUD over the startservice route', async () => {
     get.mockResolvedValueOnce({ data: { startup: null, huds: [WEEKEND_HUD] } });
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     await user.click(screen.getByRole('button', { name: 'Aktivieren' }));
     await waitFor(() => {
@@ -115,8 +133,7 @@ describe('HudsPanel', () => {
   it('deletes the selected HUD only after arming the button', async () => {
     del.mockResolvedValue({ data: { deleted: 'wochenende' } });
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     // the first click only arms the confirmation
     await user.click(screen.getByRole('button', { name: 'Löschen' }));
@@ -131,8 +148,7 @@ describe('HudsPanel', () => {
 
   it('reveals the feed url field and the status checkboxes per footer kind', async () => {
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     // the loaded HUD has a status footer: its checkboxes show up
     expect(screen.getByLabelText('Fluidd (3D-Druck)')).toBeInTheDocument();
@@ -148,8 +164,7 @@ describe('HudsPanel', () => {
   it('saves changes to an existing HUD with PUT', async () => {
     put.mockResolvedValue({});
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     await user.type(screen.getByLabelText('Name'), '!');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -167,8 +182,7 @@ describe('HudsPanel', () => {
       response: { data: { error: 'a hud needs at least one module' } },
     });
     const user = userEvent.setup();
-    render(<HudsPanel />);
-    await screen.findByText('Wochenende');
+    await renderEditing(user);
 
     await user.click(screen.getByRole('button', { name: /Neu/ }));
     await user.type(screen.getByLabelText('Name'), 'Kaputt');

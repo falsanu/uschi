@@ -10,6 +10,7 @@ dotenv.config({ path: path.resolve(process.cwd(), "..", ".env") });
 import express, { Express, Request, Response } from "express";
 import cors from "cors";
 import { TasksStore, CHORE_KIDS } from "./tasks-store.js";
+import { HudsStore, HudInput, ValidationError, isValidHudId } from "./huds-store.js";
 import { readSystemStatus } from "./status.js";
 import { Server } from "socket.io";
 
@@ -49,11 +50,33 @@ export default class Webserver extends Command {
   static description = "Starts a Webserver to control Uschi";
 
   async run(): Promise<void> {
+    // the custom HUD store (#58): data/huds.json, deploy-excluded like
+    // the tasks store - the web UI writes it, the display child reads it
+    const hudsStore = new HudsStore(
+      path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "huds.json")
+    );
+    /** Every route the startup display may be: static routes + hud/<id>. */
+    const knownRoutes = (): string[] => {
+      try {
+        return [
+          ...Object.keys(SERVICES),
+          ...hudsStore.list().map((hud) => `hud/${hud.id}`),
+        ];
+      } catch {
+        return Object.keys(SERVICES); // unreadable file: only static routes
+      }
+    };
+
     // START_SERVICE: the display to bring up on startup, using the same
     // route names as the frontend (hudschool, soccer, draw, ...).
-    // Unknown or missing values fall back to draw, like the old behavior.
-    const startupRoute = process.env.START_SERVICE ?? "draw";
-    const startupEntry = SERVICES[startupRoute] ?? SERVICES.draw;
+    // The HUD file's startup route wins (#58, set via PUT /api/startup);
+    // unknown or missing values fall back to the env, then to draw.
+    const fileStartup = hudsStore.startupRoute(knownRoutes());
+    const startupRoute = fileStartup ?? process.env.START_SERVICE ?? "draw";
+    const startupEntry =
+      SERVICES[startupRoute] ??
+      (startupRoute.startsWith("hud/") ? `DisplayService:${startupRoute}` : undefined) ??
+      SERVICES.draw;
     const [startupName, startupModule] = startupEntry.split(":");
     console.log(`Starting startup service: ${startupRoute} -> ${startupEntry}`);
     this.serviceManager.runService(startupName, startupModule);
@@ -87,6 +110,35 @@ export default class Webserver extends Command {
       }
 
       const serviceEntry = SERVICES[requested];
+      if (!serviceEntry && requested.startsWith("hud/") && isValidHudId(requested.slice(4))) {
+        // a custom HUD route (#58): data/huds.json decides whether it
+        // exists - the display child resolves the module on its own
+        const id = requested.slice(4);
+        let hud;
+        try {
+          hud = hudsStore.find(id);
+        } catch {
+          hud = undefined; // unreadable file: no HUD to start
+        }
+        if (!hud) {
+          res.status(404).json({ error: `unknown hud: ${id}` });
+          return;
+        }
+        // Re-requesting the running module is a ServiceManager no-op -
+        // but the web UI's "Aktivieren" must show fresh edits, so flip
+        // briefly to another module and back (#58 grilling: visible
+        // flip, no hot reload)
+        if (this.serviceManager.activeModule === requested) {
+          await this.serviceManager.runService("DisplayService", "status");
+        }
+        const ok = await this.serviceManager.runService("DisplayService", requested);
+        if (!ok) {
+          res.status(500).json({ error: `failed to start service: ${requested}` });
+          return;
+        }
+        res.json({ service: requested });
+        return;
+      }
       if (!serviceEntry) {
         res.status(404).json({ error: `unknown service: ${requested}` });
         return;
@@ -149,6 +201,86 @@ export default class Webserver extends Command {
         return res.status(500).json({ error: "failed to start service: pixelgifs" });
       }
       res.json({ query, started: true });
+    });
+
+    // ---- custom huds (#58): CRUD + the startup display ----
+    // data/huds.json, deploy-excluded; the display child builds hud/<id>
+    // rotations from it at activation. A corrupt file is never wiped:
+    // reads report the error, the built-in hud stays the fallback.
+    const hudError = (res: Response, error: unknown) => {
+      if (error instanceof ValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+      console.error("[huds] store failed:", error);
+      return res.status(500).json({ error: "huds store failed" });
+    };
+
+    app.get("/api/huds", (req: Request, res: Response) => {
+      try {
+        const data = hudsStore.read();
+        res.json({ startup: data.startup ?? null, huds: data.huds });
+      } catch (error) {
+        console.error("[huds] file unreadable:", error);
+        res.status(500).json({ error: "huds file unreadable" });
+      }
+    });
+
+    app.post("/api/huds", (req: Request, res: Response): any => {
+      try {
+        res.status(201).json(hudsStore.create(req.body as HudInput));
+      } catch (error) {
+        return hudError(res, error);
+      }
+    });
+
+    app.put("/api/huds/:id", (req: Request, res: Response): any => {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!isValidHudId(id)) {
+        return res.status(400).json({ error: "invalid hud id" });
+      }
+      try {
+        if (!hudsStore.find(id)) {
+          return res.status(404).json({ error: `unknown hud: ${id}` });
+        }
+        res.json(hudsStore.update(id, req.body as HudInput));
+      } catch (error) {
+        return hudError(res, error);
+      }
+    });
+
+    app.delete("/api/huds/:id", (req: Request, res: Response): any => {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!isValidHudId(id)) {
+        return res.status(400).json({ error: "invalid hud id" });
+      }
+      try {
+        hudsStore.remove(id);
+        res.json({ deleted: id });
+      } catch (error) {
+        return hudError(res, error);
+      }
+    });
+
+    app.put("/api/startup", (req: Request, res: Response): any => {
+      const route = req.body?.route;
+      // an empty route clears the choice: START_SERVICE decides again
+      if (route === null || route === undefined || route === "") {
+        try {
+          hudsStore.setStartup(undefined);
+          return res.json({ startup: null });
+        } catch (error) {
+          return hudError(res, error);
+        }
+      }
+      if (typeof route !== "string" || !knownRoutes().includes(route)) {
+        return res.status(400).json({ error: `unknown route: ${route}` });
+      }
+      try {
+        hudsStore.setStartup(route);
+        res.json({ startup: route });
+      } catch (error) {
+        return hudError(res, error);
+      }
     });
 
     // ---- watchfaces: the clock face (issue #28) ----

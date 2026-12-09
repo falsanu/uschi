@@ -96,11 +96,16 @@ export default class Webserver extends Command {
     const frontendDist = process.env.FRONTEND_DIST || "../frontend/dist";
     app.use(express.static(frontendDist));
 
-    app.get("/startservice/:service", async (req: Request, res: Response) => {
+    // two registrations, one handler: express routes match one path
+    // segment per :param, so hud/<id> needs its own route (#58). The
+    // SERVICES lookup below treats both shapes identically.
+    const startService = async (req: Request, res: Response): Promise<any> => {
       // express 5 types params as string | string[]
-      const requested = Array.isArray(req.params.service)
-        ? req.params.service[0]
-        : req.params.service;
+      const requested = req.params.id
+        ? `hud/${Array.isArray(req.params.id) ? req.params.id[0] : req.params.id}`
+        : Array.isArray(req.params.service)
+          ? req.params.service[0]
+          : req.params.service;
       console.log("Should start service", requested);
 
       if (requested === "off") {
@@ -151,7 +156,9 @@ export default class Webserver extends Command {
         return;
       }
       res.json({ service: requested });
-    });
+    };
+    app.get("/startservice/:service", startService);
+    app.get("/startservice/hud/:id", startService);
 
     app.post("/message", (req: Request, res: Response): any => {
       const data = req.body;

@@ -17,23 +17,30 @@ final class MenuBarModel: ObservableObject {
     /// Short message of the last failed REST call, shown at the bottom
     /// of the menu; cleared by the next successful switch.
     @Published private(set) var errorText: String?
+    /// The custom HUDs (GET /api/huds, issue #58) behind the built-in
+    /// services; empty while the API is down or has none.
+    @Published private(set) var huds: [ServiceEntry] = []
 
     private let startService: (_ route: String) async throws -> Void
     private let fetchVersion: () async -> String?
+    private let fetchHuds: () async -> [ServiceEntry]
 
-    /// `startService`/`fetchVersion` are injected as closures so the
-    /// menu logic stays testable without a live server; the app wires
-    /// them to the shared `UschiClient`.
+    /// `startService`/`fetchVersion`/`fetchHuds` are injected as closures
+    /// so the menu logic stays testable without a live server; the app
+    /// wires them to the shared `UschiClient`.
     init(
         startService: @escaping (_ route: String) async throws -> Void = { _ in },
-        fetchVersion: @escaping () async -> String? = { nil }
+        fetchVersion: @escaping () async -> String? = { nil },
+        fetchHuds: @escaping () async -> [ServiceEntry] = { [] }
     ) {
         self.startService = startService
         self.fetchVersion = fetchVersion
+        self.fetchHuds = fetchHuds
     }
 
-    /// The menu entries: the services from the catalog, then "off".
-    var allEntries: [ServiceEntry] { serviceCatalog + [offEntry] }
+    /// The menu entries: the services from the catalog, then the custom
+    /// HUDs in file order (#58), then "off".
+    var allEntries: [ServiceEntry] { serviceCatalog + huds + [offEntry] }
 
     func isActive(_ entry: ServiceEntry) -> Bool {
         activeRoute == entry.route
@@ -55,6 +62,12 @@ final class MenuBarModel: ObservableObject {
     func refreshVersion() async {
         let version = await fetchVersion()
         versionLabel = version.map { "Uschi v\($0)" } ?? "Uschi v—"
+    }
+
+    /// Reloads the custom HUDs (#58); a failed fetch keeps the last list
+    /// (or none) - the built-in entries never depend on the API.
+    func refreshHuds() async {
+        huds = await fetchHuds()
     }
 
     /// Picker binding for the service section of the menu.

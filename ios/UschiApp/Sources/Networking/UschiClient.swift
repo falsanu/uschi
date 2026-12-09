@@ -194,6 +194,34 @@ final class UschiClient {
         return request
     }
 
+    /// The custom HUDs from GET /api/huds (issue #58), as catalog entries:
+    /// route hud/<id>, label = the HUD's name, the shared HUD symbol.
+    /// Throws like every call - the callers guard with nil and simply
+    /// show no HUD section.
+    func fetchHuds() async throws -> [ServiceEntry] {
+        let (payload, _) = try await data(for: try hudsRequest())
+        let response = try JSONDecoder().decode(HudsResponse.self, from: payload)
+        return response.huds.map {
+            ServiceEntry(route: "hud/\($0.id)", label: $0.name, icon: "square.grid.2x2")
+        }
+    }
+
+    struct HudsResponse: Decodable {
+        struct Hud: Decodable {
+            let id: String
+            let name: String
+        }
+        let huds: [Hud]
+    }
+
+    func hudsRequest() throws -> URLRequest {
+        var request = URLRequest(url: baseURL
+            .appendingPathComponent("api")
+            .appendingPathComponent("huds"))
+        request.httpMethod = "GET"
+        return request
+    }
+
     // MARK: - Helpers
 
     private func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {

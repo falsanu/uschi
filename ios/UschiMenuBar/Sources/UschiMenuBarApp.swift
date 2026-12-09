@@ -15,7 +15,8 @@ struct UschiMenuBarApp: App {
         self.client = client
         _model = StateObject(wrappedValue: MenuBarModel(
             startService: { try await client.startService($0) },
-            fetchVersion: { await client.fetchVersion() }
+            fetchVersion: { await client.fetchVersion() },
+            fetchHuds: { (try? await client.fetchHuds()) ?? [] }
         ))
         _autostart = StateObject(wrappedValue: AutostartController())
 
@@ -28,8 +29,12 @@ struct UschiMenuBarApp: App {
     var body: some Scene {
         MenuBarExtra("Uschi", image: "MenuBarIcon") {
             MenuBarContentView(model: model, settings: settings, autostart: autostart)
-                // refreshes the "Uschi v…" line every time the menu opens
-                .task { await model.refreshVersion() }
+                // refreshes the "Uschi v…" line and the custom HUDs every
+                // time the menu opens
+                .task {
+                    await model.refreshVersion()
+                    await model.refreshHuds()
+                }
                 .onAppear {
                     client.baseURL = settings.baseURL
                 }

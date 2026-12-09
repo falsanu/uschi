@@ -65,3 +65,44 @@ import Foundation
     await offline.refreshVersion()
     #expect(offline.versionLabel == "Uschi v—")
 }
+
+// The custom HUDs (issue #58): they append behind the catalog, in file
+// order, and a failed fetch keeps the menu fully usable.
+
+@MainActor
+@Test func hudsAppendBehindTheCatalogAndBeforeOff() async {
+    let huds = [
+        ServiceEntry(route: "hud/wochenende", label: "Wochenende", icon: "square.grid.2x2"),
+        ServiceEntry(route: "hud/still", label: "Still", icon: "square.grid.2x2"),
+    ]
+    let model = MenuBarModel(fetchHuds: { huds })
+    await model.refreshHuds()
+    let entries = model.allEntries
+    #expect(entries.count == serviceCatalog.count + 3)
+    #expect(entries[serviceCatalog.count].route == "hud/wochenende")
+    #expect(entries[serviceCatalog.count + 1].route == "hud/still")
+    #expect(entries.last?.route == offEntry.route)
+}
+
+@MainActor
+@Test func withoutHudsTheMenuKeepsTheCatalogShape() async {
+    let model = MenuBarModel() // fetchHuds defaults to []
+    await model.refreshHuds()
+    #expect(model.allEntries.count == serviceCatalog.count + 1)
+    #expect(model.huds.isEmpty)
+}
+
+@MainActor
+@Test func switchingAHudWorksLikeAnyService() async {
+    var started: [String] = []
+    let model = MenuBarModel(
+        startService: { route in started.append(route) },
+        fetchHuds: {
+            [ServiceEntry(route: "hud/wochenende", label: "Wochenende", icon: "square.grid.2x2")]
+        }
+    )
+    await model.refreshHuds()
+    await model.select("hud/wochenende")
+    #expect(model.activeRoute == "hud/wochenende")
+    #expect(started == ["hud/wochenende"])
+}

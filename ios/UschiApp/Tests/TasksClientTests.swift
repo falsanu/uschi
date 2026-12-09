@@ -238,3 +238,40 @@ func jsonBody(_ request: URLRequest) throws -> [String: Any] {
     #expect(UschiClient.sanitizedBaseURL("ftp://klaus.local") == nil)
     #expect(UschiClient.sanitizedBaseURL("   ") == nil)
 }
+
+// The custom HUDs (issue #58): GET /api/huds, decoded as catalog
+// entries (route hud/<id>, label = the HUD's name).
+
+@Test func hudsRequestHitsTheApiPath() throws {
+    let client = UschiClient(baseURL: URL(string: "http://klaus.local:3000")!)
+    let request = try client.hudsRequest()
+    #expect(request.httpMethod == "GET")
+    #expect(request.url?.absoluteString == "http://klaus.local:3000/api/huds")
+}
+
+@Test func fetchHudsDecodesCustomHudRoutes() async throws {
+    let payload = """
+    {"startup": "hud/wochenende", "huds": [
+      {"id": "wochenende", "name": "Wochenende", "modules": [{"module": "school", "seconds": 10}]},
+      {"id": "still", "name": "Still"}
+    ]}
+    """
+    StubURLProtocol.reset { _ in (200, Data(payload.utf8)) }
+    let client = makeStubbedClient()
+    let huds = try await client.fetchHuds()
+    #expect(huds.map(\.route) == ["hud/wochenende", "hud/still"])
+    #expect(huds.map(\.label) == ["Wochenende", "Still"])
+    #expect(huds.allSatisfy { $0.icon == "square.grid.2x2" })
+    #expect(StubURLProtocol.recordedRequests.first?.url?.path == "/api/huds")
+}
+
+@Test func fetchHudsOverAnErrorThrowsForTheCallerToGuard() async {
+    StubURLProtocol.reset { _ in (500, Data("{}".utf8)) }
+    let client = makeStubbedClient()
+    do {
+        _ = try await client.fetchHuds()
+        Issue.record("expected a throw on a 500")
+    } catch {
+        // the views guard with nil/[]: no HUD section, no crash
+    }
+}

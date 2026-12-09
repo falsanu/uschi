@@ -1,13 +1,17 @@
 import SwiftUI
 
 /// Module screen: a tile grid mirroring the 17 service buttons of the
-/// web UschiConfigurator plus off. Tapping hits GET /startservice/<route>.
+/// web UschiConfigurator plus off, then the custom HUDs (GET /api/huds,
+/// issue #58) in file order. Tapping hits GET /startservice/<route>.
 struct ModulesView: View {
     @Environment(\.uschiClient) private var client
 
     @State private var busyRoute: String?
     @State private var startedLabel: String?
     @State private var failureText: String?
+    /// The custom HUDs (issue #58); stays empty when the API is down -
+    /// the built-in tiles are always reachable, no error UI (spec #62).
+    @State private var huds: [ServiceEntry] = []
 
     private let columns = [GridItem(.adaptive(minimum: 130), spacing: 12)]
 
@@ -16,6 +20,9 @@ struct ModulesView: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(serviceCatalog) { entry in
+                        moduleCard(entry)
+                    }
+                    ForEach(huds) { entry in
                         moduleCard(entry)
                     }
                     offCard
@@ -32,6 +39,9 @@ struct ModulesView: View {
                 }
             }
             .navigationTitle("Module")
+            .task {
+                huds = (try? await client.fetchHuds()) ?? []
+            }
         }
     }
 

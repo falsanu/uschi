@@ -243,22 +243,23 @@ export class AmbienceModule implements Module {
 
     // the flares: short-lived, wide tongues that grow, flicker and
     // die - spawned along the whole bottom edge, taller and wider
-    // than the old single-pixel embers
-    if (this.flares.length < 6 && rand() < 0.3) {
+    // than the old single-pixel embers. Fast churn: they appear and
+    // vanish within seconds, so the bottom edge stays lively
+    if (this.flares.length < 9 && rand() < 0.5) {
       this.flares.push({
         x: 4 + rand() * (w - 8),
-        width: 3 + rand() * 5,
-        heat: 130 + rand() * 55,
+        width: 5 + rand() * 9,
+        heat: 165 + rand() * 75,
         age: 0,
-        maxAge: 40 + rand() * 50,
+        maxAge: 15 + rand() * 25,
       });
     }
     this.flares = this.flares.filter((flare) => flare.age < flare.maxAge);
     for (const flare of this.flares) {
       flare.age++;
-      // the heat pulses over the lifetime and fades out at the end
+      // the heat pulses fast over the lifetime and fades out at the end
       const lifetime = flare.age / flare.maxAge;
-      const pulse = 0.6 + 0.4 * Math.abs(Math.sin(flare.age * 0.35));
+      const pulse = 0.55 + 0.45 * Math.abs(Math.sin(flare.age * 0.6));
       const current = flare.heat * pulse * (1 - lifetime);
       const half = flare.width / 2;
       for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {

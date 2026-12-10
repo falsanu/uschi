@@ -45,6 +45,14 @@ function okHealth(overrides: Partial<Record<string, Partial<HealthEntry>>> = {})
     num_iot: 0,
     num_disconnected: 0,
     remote_user_num_active: 0,
+    ...(subsystem === "wan"
+      ? {
+          wan_ip: "91.64.142.234",
+          isp_name: "Vodafone Germany",
+          "rx_bytes-r": 49243,
+          "tx_bytes-r": 14425,
+        }
+      : {}),
     ...(overrides[subsystem] ?? {}),
   }));
 }
@@ -99,15 +107,17 @@ describe("UnifiDetailModule", () => {
     expect(drawn).toEqual([
       "Netzwerk",
       "WAN: ",
-      "18 ms",
+      "18 ms · 91.64.142.234",
       "WLAN: ",
       "25 Clients",
       "LAN: ",
       "3 Clients",
       "Internet: ",
-      "ok",
+      "Vodafone Germany",
       "VPN: ",
       "ok",
+      "Traffic: ",
+      "48/14 KB/s",
       "Speed: ",
       "930/53 Mbit",
     ]);
@@ -125,8 +135,10 @@ describe("UnifiDetailModule", () => {
     expect(colorOf("WAN: ")).toBe(KEY_BLUE); // keys in house blue
     expect(colorOf("LAN: ")).toBe(KEY_BLUE);
     expect(colorOf("Speed: ")).toBe(KEY_BLUE);
-    expect(colorOf("18 ms")).toBe(0x00cc44); // ok values in green
+    expect(colorOf("18 ms · 91.64.142.234")).toBe(0x00cc44); // ok values in green
+    expect(colorOf("Vodafone Germany")).toBe(0x00cc44);
     expect(colorOf("ok")).toBe(0x00cc44);
+    expect(colorOf("48/14 KB/s")).toBe(0xffffff); // live traffic in white
     expect(colorOf("Störung")).toBe(0xff3333); // troubled value in red
     expect(colorOf("930/53 Mbit")).toBe(0xffffff); // speedtest value in white
   });
@@ -163,7 +175,7 @@ describe("UnifiDetailModule", () => {
     module.draw(renderer, area as any);
     const drawn = renderer.textOps.map((op) => op.text);
     expect(drawn).not.toContain("Speed: ");
-    expect(drawn[drawn.length - 1]).toBe("ok");
+    expect(drawn[drawn.length - 1]).toBe("48/14 KB/s");
   });
 
   it("skips subsystem rows the console does not report", async () => {
@@ -193,7 +205,7 @@ describe("UnifiDetailModule", () => {
     module.draw(renderer, area as any);
     const drawn = renderer.textOps.map((op) => op.text);
     expect(drawn[1]).toBe("WAN: ");
-    expect(drawn[2]).toBe("18 ms");
+    expect(drawn[2]).toBe("18 ms · 91.64.142.234");
     expect(drawn).toContain("Speed: ");
   });
 });

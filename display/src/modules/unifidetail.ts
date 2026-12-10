@@ -24,7 +24,9 @@ import { KEY_BLUE } from "./status.js";
  */
 
 const POLL_MS = 60 * 1000;
-const LINE_PITCH = 10; // 5x8 line pitch (height + 2, like the status page)
+/** 5x8 line pitch: nine rows (subsystems + traffic + speedtest) fit
+ * the 82 px content area only at height + 1. */
+const LINE_PITCH = 9;
 const TITLE_GAP = 3; // pixels between the title and the first line
 /** The dashboard rows, fixed regardless of the API's row order. */
 const SUBSYSTEM_ORDER = ["wan", "wlan", "lan", "www", "vpn"];
@@ -44,6 +46,23 @@ export interface DashboardLine {
 /** The connected client count of one subsystem row. */
 function rowClients(entry: HealthEntry): number {
   return (entry.num_user ?? 0) + (entry.num_guest ?? 0) + (entry.num_iot ?? 0);
+}
+
+/** A live down/up rate pair as one compact amount: "48/14 KB/s". */
+function ratePair(down: number, up: number): string {
+  const unit =
+    down >= 1024 * 1024 || up >= 1024 * 1024
+      ? "MB/s"
+      : down >= 1024 || up >= 1024
+        ? "KB/s"
+        : "B/s";
+  const format = (value: number) =>
+    unit === "MB/s"
+      ? (value / (1024 * 1024)).toFixed(1)
+      : unit === "KB/s"
+        ? `${Math.round(value / 1024)}`
+        : `${Math.round(value)}`;
+  return `${format(down)}/${format(up)} ${unit}`;
 }
 
 export class UnifiDetailModule implements Module {
@@ -141,7 +160,8 @@ export class UnifiDetailModule implements Module {
     renderer.fgColor(0xffffff);
   }
 
-  /** The dashboard lines: one per known subsystem, then the speedtest. */
+  /** The dashboard lines: one per known subsystem, then traffic and
+   * the speedtest. */
   private dashboardLines(): DashboardLine[] {
     const byName = new Map(this.health.map((entry) => [entry.subsystem, entry]));
     const lines: DashboardLine[] = [];
@@ -155,8 +175,25 @@ export class UnifiDetailModule implements Module {
       let value: string;
       if (ok) {
         value = "ok";
-        if (name === "wan" && this.gateway?.wan1?.latency !== undefined) {
-          value = `${this.gateway.wan1.latency} ms`;
+        if (name === "wan") {
+          // latency from the gateway device, the public IP from the
+          // health row - both parts only when present
+          const parts: string[] = [];
+          if (this.gateway?.wan1?.latency !== undefined) {
+            parts.push(`${this.gateway.wan1.latency} ms`);
+          }
+          if (entry.wan_ip) {
+            parts.push(entry.wan_ip);
+          }
+          if (parts.length) {
+            value = parts.join(" · ");
+          }
+        } else if (name === "www") {
+          // the ISP name instead of a bare "ok" (it sits on the wan row)
+          const isp = byName.get("wan")?.isp_name;
+          if (isp) {
+            value = isp;
+          }
         } else if (name === "vpn") {
           // active Remote-Access-VPN users, when someone is dialed in
           const active = entry.remote_user_num_active ?? 0;
@@ -178,6 +215,15 @@ export class UnifiDetailModule implements Module {
             : "Störung";
       }
       lines.push({ key: `${subsystemLabel(name)}: `, value, color });
+    }
+    // live transfer rates, down/up like the speedtest line
+    const wan = byName.get("wan");
+    if (wan && wan["rx_bytes-r"] !== undefined && wan["tx_bytes-r"] !== undefined) {
+      lines.push({
+        key: "Traffic: ",
+        value: ratePair(wan["rx_bytes-r"] ?? 0, wan["tx_bytes-r"] ?? 0),
+        color: 0xffffff,
+      });
     }
     const speedtest = this.gateway?.["speedtest-status"];
     if (speedtest?.rundate && speedtest.xput_download) {

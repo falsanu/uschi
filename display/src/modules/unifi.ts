@@ -40,6 +40,14 @@ export interface HealthEntry {
   num_disconnected?: number;
   /** Active Remote-Access-VPN users (the vpn row). */
   remote_user_num_active?: number;
+  /** The public WAN IPv4 (the wan row). */
+  wan_ip?: string;
+  /** The internet service provider's name (the wan row). */
+  isp_name?: string;
+  /** Live transfer rates in bytes/s (the wan row): download (rx). */
+  "rx_bytes-r"?: number;
+  /** Live transfer rates in bytes/s (the wan row): upload (tx). */
+  "tx_bytes-r"?: number;
 }
 
 /** The console endpoints the module (and the status footer, like the

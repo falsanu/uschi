@@ -152,16 +152,30 @@ export class UnifiDetailModule implements Module {
       }
       const ok = entry.status === "ok";
       const color = ok ? OK_GREEN : ALERT_RED;
-      let value = ok ? "ok" : "Störung";
+      let value: string;
       if (ok) {
+        value = "ok";
         if (name === "wan" && this.gateway?.wan1?.latency !== undefined) {
           value = `${this.gateway.wan1.latency} ms`;
+        } else if (name === "vpn") {
+          // active Remote-Access-VPN users, when someone is dialed in
+          const active = entry.remote_user_num_active ?? 0;
+          if (active > 0) {
+            value = `${active} Clients`;
+          }
         } else if (name === "wlan" || name === "lan") {
           const clients = rowClients(entry);
           if (clients > 0) {
-            value = `${clients} CL`;
+            value = `${clients} Clients`;
           }
         }
+      } else {
+        // a troubled subsystem with dropped devices names the count:
+        // the number says more than a bare "Störung"
+        value =
+          (entry.num_disconnected ?? 0) > 0
+            ? `Störung, ${entry.num_disconnected} offline`
+            : "Störung";
       }
       lines.push({ key: `${subsystemLabel(name)}: `, value, color });
     }

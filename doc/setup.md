@@ -254,7 +254,8 @@ Modules and their frontend routes:
 - `unifidetail` — the network dashboard (issue #65), laid out like
   the status page: centered title, one 5x8 line per subsystem with the
   key in house blue and the value in its state color (WAN latency,
-  WLAN/LAN client counts, "ok"/"Störung"), plus the last speedtest's
+  WLAN/LAN/VPN client counts, "ok", or "Störung, N offline" naming
+  dropped devices), plus the last speedtest's
   down/up rates - shown only with real values, no fake zeros.
   Deliberately not in the `hud` rotation and not in the status footer;
   same env as `unifi`.

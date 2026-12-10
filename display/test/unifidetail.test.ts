@@ -43,6 +43,8 @@ function okHealth(overrides: Partial<Record<string, Partial<HealthEntry>>> = {})
     num_user: 0,
     num_guest: 0,
     num_iot: 0,
+    num_disconnected: 0,
+    remote_user_num_active: 0,
     ...(overrides[subsystem] ?? {}),
   }));
 }
@@ -99,9 +101,9 @@ describe("UnifiDetailModule", () => {
       "WAN: ",
       "18 ms",
       "WLAN: ",
-      "25 CL",
+      "25 Clients",
       "LAN: ",
-      "3 CL",
+      "3 Clients",
       "Internet: ",
       "ok",
       "VPN: ",
@@ -127,6 +129,28 @@ describe("UnifiDetailModule", () => {
     expect(colorOf("ok")).toBe(0x00cc44);
     expect(colorOf("Störung")).toBe(0xff3333); // troubled value in red
     expect(colorOf("930/53 Mbit")).toBe(0xffffff); // speedtest value in white
+  });
+
+  it("shows the active VPN users in the VPN line", async () => {
+    const client = new FakeClient();
+    client.healthData = okHealth({ vpn: { remote_user_num_active: 2 } });
+    const module = await startModule(client);
+    const renderer = new MemoryRenderer();
+    module.draw(renderer, area as any);
+    const drawn = renderer.textOps.map((op) => op.text);
+    expect(drawn).toContain("VPN: ");
+    expect(drawn).toContain("2 Clients");
+  });
+
+  it("names dropped devices on a troubled subsystem", async () => {
+    const client = new FakeClient();
+    client.healthData = okHealth({ lan: { status: "error", num_disconnected: 1 } });
+    const module = await startModule(client);
+    const renderer = new ColorRenderer();
+    module.draw(renderer, area as any);
+    const drawn = renderer.textOps.map((op) => op.text);
+    expect(drawn).toContain("Störung, 1 offline");
+    expect(renderer.colorOps.find((op) => op.text === "Störung, 1 offline")?.color).toBe(0xff3333);
   });
 
   it("omits the speedtest line while no test has ever run", async () => {

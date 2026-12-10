@@ -36,6 +36,10 @@ export interface HealthEntry {
   num_user?: number;
   num_guest?: number;
   num_iot?: number;
+  /** Devices adopted but not connected (the lan/wlan rows). */
+  num_disconnected?: number;
+  /** Active Remote-Access-VPN users (the vpn row). */
+  remote_user_num_active?: number;
 }
 
 /** The console endpoints the module (and the status footer, like the

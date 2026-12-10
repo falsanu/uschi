@@ -268,9 +268,11 @@ export class AmbienceModule implements Module {
     this.flares = this.flares.filter((flare) => flare.age < flare.maxAge);
     for (const flare of this.flares) {
       flare.age++;
-      // the heat pulses fast over the lifetime and fades out at the end
+      // the heat breathes slowly and fades out at the end: a fast,
+      // deep pulse would swing the total brightness frame to frame -
+      // a 10 Hz flicker on the panel, not a living flame
       const lifetime = flare.age / flare.maxAge;
-      const pulse = 0.55 + 0.45 * Math.abs(Math.sin(flare.age * 0.6));
+      const pulse = 0.75 + 0.25 * Math.sin(flare.age * 0.18);
       const current = flare.heat * pulse * (1 - lifetime);
       const half = flare.width / 2;
       for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
@@ -291,14 +293,16 @@ export class AmbienceModule implements Module {
 
     // propagate upwards: the average of the row below with random
     // cooling - the classic fire algorithm. Gentle cooling (an average
-    // of ~2 per cell) lets the tongues rise over most of the panel.
+    // of ~2 per cell) lets the tongues rise over most of the panel;
+    // the noise band is narrow (0-3) - a wide band makes the total
+    // brightness swing frame to frame, a 10 Hz flicker on the panel.
     for (let y = 0; y < h - 2; y++) {
       for (let x = 0; x < w; x++) {
         const left = heat[(y + 1) * w + (x > 0 ? x - 1 : 0)];
         const mid = heat[(y + 1) * w + x];
         const right = heat[(y + 1) * w + (x < w - 1 ? x + 1 : w - 1)];
         const two = heat[(y + 2) * w + x];
-        const value = (left + mid + right + two) / 4 - Math.floor(rand() * 5);
+        const value = (left + mid + right + two) / 4 - Math.floor(rand() * 4);
         heat[y * w + x] = value > 0 ? Math.min(255, value) : 0;
       }
     }

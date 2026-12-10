@@ -93,6 +93,8 @@ export class AmbienceModule implements Module {
   private frame = 0;
   private placed = false;
   private blobs: LavaBlob[] = [];
+  /** The metaball field per pixel, reused across frames. */
+  private field: Float32Array | null = null;
   private heat: Uint8Array | null = null;
   private heatWidth = 0;
   private hotSpot: HotSpot = { x: 0, vx: 0 };
@@ -135,6 +137,7 @@ export class AmbienceModule implements Module {
           phase: rand() * Math.PI * 2,
         });
       }
+      this.field = new Float32Array(area.width * area.height);
       return;
     }
     this.heatWidth = area.width;
@@ -145,31 +148,53 @@ export class AmbienceModule implements Module {
   /**
    * The metaball lava lamp: the field sum over the wandering blobs,
    * a threshold as the waxy surface, the strength picks the wax color.
+   * The dim glass is the cleared background - one native fill instead
+   * of 24k pixel calls - and the field is accumulated per blob into
+   * bounding boxes, far from every blob the wax is below the
+   * threshold anyway. fgColor is only touched on color changes.
    */
   private drawLava(renderer: Renderer, area: DrawArea): void {
-    // the blobs wander sinusoidally around their anchors
-    const centers = this.blobs.map((blob) => ({
-      x: blob.ax + Math.sin(this.frame * 0.009 + blob.phase) * blob.wx,
-      y: blob.ay + Math.sin(this.frame * 0.006 + blob.phase * 1.7) * blob.wy,
-      r2: blob.radius * blob.radius,
-    }));
-    for (let py = 0; py < area.height; py++) {
-      const y = area.y + py;
-      for (let px = 0; px < area.width; px++) {
-        const x = area.x + px;
-        let field = 0;
-        for (const blob of centers) {
-          const dx = px - blob.x;
-          const dy = py - blob.y;
-          field += blob.r2 / (dx * dx + dy * dy + 1);
+    renderer.bgColor(LAVA_GLASS).clear();
+    const field = this.field as Float32Array;
+    field.fill(0);
+    const w = area.width;
+    const h = area.height;
+    for (const blob of this.blobs) {
+      const x = blob.ax + Math.sin(this.frame * 0.009 + blob.phase) * blob.wx;
+      const y = blob.ay + Math.sin(this.frame * 0.006 + blob.phase * 1.7) * blob.wy;
+      const r2 = blob.radius * blob.radius;
+      const reach = blob.radius * 2.6; // beyond ~2.6r the field is negligible
+      const minX = Math.max(0, Math.floor(x - reach));
+      const maxX = Math.min(w - 1, Math.ceil(x + reach));
+      const minY = Math.max(0, Math.floor(y - reach));
+      const maxY = Math.min(h - 1, Math.ceil(y + reach));
+      for (let py = minY; py <= maxY; py++) {
+        const dy = py - y;
+        const row = py * w;
+        for (let px = minX; px <= maxX; px++) {
+          const dx = px - x;
+          field[row + px] += r2 / (dx * dx + dy * dy + 1);
         }
-        let color = LAVA_GLASS;
-        if (field >= 1) {
-          color = field < 1.15 ? LAVA_RIM : field < 1.7 ? LAVA_WAX : LAVA_CORE;
-        }
-        renderer.fgColor(color).setPixel(x, y);
       }
     }
+    let lastColor = -1;
+    for (let py = 0; py < h; py++) {
+      const row = py * w;
+      for (let px = 0; px < w; px++) {
+        const value = field[row + px];
+        if (value < 1) {
+          continue; // glass: already on the panel via the background
+        }
+        const color = value < 1.15 ? LAVA_RIM : value < 1.7 ? LAVA_WAX : LAVA_CORE;
+        if (color !== lastColor) {
+          renderer.fgColor(color);
+          lastColor = color;
+        }
+        renderer.setPixel(area.x + px, area.y + py);
+      }
+    }
+    // back to black: the next module's clear must not inherit the glass
+    renderer.bgColor(0x000000);
   }
 
   /**
@@ -217,11 +242,22 @@ export class AmbienceModule implements Module {
       }
     }
 
-    // map every cell through the palette onto the panel
+    // map every cell through the palette onto the panel; unlit cells
+    // stay black (the dispatcher cleared), fgColor only on changes
+    let lastColor = -1;
     for (let py = 0; py < h; py++) {
       const row = py * w;
       for (let px = 0; px < w; px++) {
-        renderer.fgColor(this.palette[heat[row + px]]).setPixel(area.x + px, area.y + py);
+        const value = heat[row + px];
+        if (value === 0) {
+          continue;
+        }
+        const color = this.palette[value];
+        if (color !== lastColor) {
+          renderer.fgColor(color);
+          lastColor = color;
+        }
+        renderer.setPixel(area.x + px, area.y + py);
       }
     }
   }

@@ -87,7 +87,20 @@ const LAVA_CORE = 0xffc400;
  * (the VideoService documented the same sag, see its notes). A mood
  * light is allowed to be cozy.
  */
-const AMBIENCE_BRIGHTNESS = 13;
+const AMBIENCE_BRIGHTNESS_DEFAULT = 13;
+
+/**
+ * Tunable via LED_AMBIENCE_BRIGHTNESS (1-100, default 13): the flicker
+ * gate experiments sweep this together with the PWM env overrides in
+ * packages/shared/src/config.ts - no rebuild needed for either.
+ */
+function ambienceBrightness(): number {
+  const value = Number(process.env.LED_AMBIENCE_BRIGHTNESS);
+  if (Number.isInteger(value) && value >= 1 && value <= 100) {
+    return value;
+  }
+  return AMBIENCE_BRIGHTNESS_DEFAULT;
+}
 
 /** The campfire's wandering hot spot in the seed row. */
 interface HotSpot {
@@ -122,6 +135,10 @@ export class AmbienceModule implements Module {
   private hotSpot: HotSpot = { x: 0, vx: 0 };
   private flares: Flare[] = [];
   private palette = firePalette();
+  /** Flicker-gate experiment switch: freeze the simulation and only
+   * re-render the same frame - separates content artifacts from
+   * scan artifacts (LED_AMBIENCE_FREEZE=1). */
+  private frozen = process.env.LED_AMBIENCE_FREEZE === "1";
 
   constructor(preset: AmbiencePreset, rand: () => number = Math.random) {
     this.preset = preset;
@@ -133,7 +150,7 @@ export class AmbienceModule implements Module {
 
   draw(renderer: Renderer, area: DrawArea): void {
     // cozier than the information modules: less current per row scan
-    renderer.brightness(AMBIENCE_BRIGHTNESS);
+    renderer.brightness(ambienceBrightness());
     // buffers are placed on the first draw, when the area is known
     if (!this.placed) {
       this.placed = true;
@@ -233,7 +250,11 @@ export class AmbienceModule implements Module {
     const w = this.heatWidth;
     const h = area.height;
     const rand = this.rand;
+    // frozen: let the fire build up for 30 frames, then stop the
+    // simulation and keep re-rendering the same heat buffer
+    const simulate = !this.frozen || this.frame <= 30;
 
+    if (simulate) {
     // the hot spot drifts sideways and occasionally jumps - the fire
     // breathes in different directions
     this.hotSpot.vx += (rand() - 0.5) * 1.4;
@@ -318,6 +339,7 @@ export class AmbienceModule implements Module {
         heat[y * w + x] = value > 0 ? Math.min(255, value) : 0;
       }
     }
+    } // simulate
 
     // map every cell through the palette onto the panel; unlit cells
     // stay black (the dispatcher cleared), fgColor only on changes

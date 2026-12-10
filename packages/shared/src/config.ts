@@ -6,6 +6,20 @@ import {
   RuntimeOptions,
 } from "rpi-led-matrix";
 
+// Env overrides for PWM tuning (flicker gate experiments, ADR-0001).
+// These change panel behavior for EVERY module: never commit a .env
+// with them set, and every value needs the human flicker gate.
+const envInt = (name: string): number | undefined => {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 ? value : undefined;
+};
+const envPwmBits = envInt("LED_PWM_BITS");
+const envLsbNanos = envInt("LED_PWM_LSB_NANOS");
+const envDitherBits = envInt("LED_PWM_DITHER_BITS");
+const envGpioSlowdown = envInt("LED_GPIO_SLOWDOWN");
+// 0 (the library default) means no limit; typical values 60-120
+const envRefreshHz = Number(process.env.LED_LIMIT_REFRESH_HZ);
+
 /**
  * THE matrix configuration - the single copy that used to exist seven
  * times with three different behaviors. Unified on the values that are
@@ -24,10 +38,22 @@ export const matrixOptions: MatrixOptions = {
   parallel: 2,
   panelType: "FM6126A",
   showRefreshRate: false,
+  pwmBits:
+    envPwmBits !== undefined && envPwmBits <= 11
+      ? (envPwmBits as MatrixOptions["pwmBits"])
+      : LedMatrix.defaultMatrixOptions().pwmBits,
+  pwmLsbNanoseconds:
+    envLsbNanos ?? LedMatrix.defaultMatrixOptions().pwmLsbNanoseconds,
+  pwmDitherBits:
+    envDitherBits ?? LedMatrix.defaultMatrixOptions().pwmDitherBits,
 };
 
 export const runtimeOptions: RuntimeOptions = {
   ...LedMatrix.defaultRuntimeOptions(),
-  gpioSlowdown: 4,
+  gpioSlowdown: envGpioSlowdown ?? 4,
+  limitRefreshRateHz:
+    Number.isFinite(envRefreshHz) && envRefreshHz > 0
+      ? Math.floor(envRefreshHz)
+      : LedMatrix.defaultRuntimeOptions().limitRefreshRateHz,
   dropPrivileges: RuntimeFlag.Off,
 };

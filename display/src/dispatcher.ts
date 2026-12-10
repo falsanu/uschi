@@ -286,6 +286,12 @@ export class ModuleDispatcher {
     if (this.activeFooter) {
       ms = Math.min(ms, this.activeFooter.preferredFrameMs());
     }
+    // flicker-gate experiment knob: slow the whole frame loop down
+    // (LED_FRAME_MS, 20-5000) without touching per-module rates
+    const override = Number(process.env.LED_FRAME_MS);
+    if (Number.isInteger(override) && override >= 20 && override <= 5000) {
+      ms = Math.max(ms, override);
+    }
     return ms;
   }
 

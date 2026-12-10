@@ -94,6 +94,104 @@ export function unifiClientCount(entries: HealthEntry[]): number {
   );
 }
 
+/**
+ * Pixel art rasterized from the Tabler icon set (the web frontend's UI
+ * pack, MIT): the filled shield-check, plus the plain filled shield
+ * with a punched exclamation mark (alarm) and an X (offline).
+ */
+const SHIELD_CHECK: string[] = [
+  "............................",
+  "............................",
+  ".............##.............",
+  "............####............",
+  "..........########..........",
+  ".......##############.......",
+  "...######################...",
+  "...######################...",
+  "..########################..",
+  "..########################..",
+  "..########################..",
+  "..##############..########..",
+  "..#############...########..",
+  "..########.###...#########..",
+  "...#######......#########...",
+  "...########....##########...",
+  "...#########..###########...",
+  "....####################....",
+  "....####################....",
+  ".....##################.....",
+  "......################......",
+  "......################......",
+  "........############........",
+  ".........##########.........",
+  "..........########..........",
+  ".............##.............",
+  "............................",
+  "............................",
+];
+
+const SHIELD_EXCLAMATION: string[] = [
+  "............................",
+  "............................",
+  ".............##.............",
+  "............####............",
+  "..........########..........",
+  ".......##############.......",
+  "...######################...",
+  "...######################...",
+  "..########################..",
+  "..###########..###########..",
+  "..###########..###########..",
+  "..###########..###########..",
+  "..###########..###########..",
+  "..###########..###########..",
+  "...##########..##########...",
+  "...##########..##########...",
+  "...##########..##########...",
+  "....#########..#########....",
+  "....####################....",
+  ".....##################.....",
+  "......#######..#######......",
+  "......#######..#######......",
+  "........############........",
+  ".........##########.........",
+  "..........########..........",
+  ".............##.............",
+  "............................",
+  "............................",
+];
+
+const SHIELD_X: string[] = [
+  "............................",
+  "............................",
+  ".............##.............",
+  "............####............",
+  "..........########..........",
+  ".......##############.......",
+  "...######################...",
+  "...######################...",
+  "..#####..##########..#####..",
+  "..######..########..######..",
+  "..#######..######..#######..",
+  "..########..####..########..",
+  "..#########..##..#########..",
+  "..##########....##########..",
+  "...##########..##########...",
+  "...#########....#########...",
+  "...########..##..########...",
+  "....######..####..######....",
+  "....#####..######..#####....",
+  ".....###..########..###.....",
+  "......#..##########..#......",
+  "......################......",
+  "........############........",
+  ".........##########.........",
+  "..........########..........",
+  ".............##.............",
+  "............................",
+  "............................",
+];
+
 export class UnifiModule implements Module {
   readonly name = "unifi";
   private font: FontInstance;
@@ -151,7 +249,15 @@ export class UnifiModule implements Module {
     const contentHeight = this.font.height() + (detail ? LINE : 0);
     const offsetY = area.y + Math.max(0, Math.floor((area.height - Math.max(ICON_SIZE, contentHeight)) / 2));
     const iconColor = !this.connected ? 0x808080 : alarm ? 0xff3333 : 0x00cc44;
-    this.drawIcon(renderer, area.x, offsetY, iconColor, alarm);
+    const icon = !this.connected ? SHIELD_X : alarm ? SHIELD_EXCLAMATION : SHIELD_CHECK;
+    renderer.fgColor(iconColor);
+    for (let row = 0; row < icon.length; row++) {
+      for (let col = 0; col < icon[row].length; col++) {
+        if (icon[row][col] === "#") {
+          renderer.setPixel(area.x + col, offsetY + row);
+        }
+      }
+    }
     renderer.fgColor(0xffffff);
     const x = area.x + ICON_SIZE + ICON_GAP;
     let y = offsetY;
@@ -159,27 +265,6 @@ export class UnifiModule implements Module {
     if (detail) {
       y += LINE;
       renderer.drawText(detail, x, y);
-    }
-  }
-
-  /** A small pixel-art shield: outline, tapering to a point, with a
-   * check mark when ok and an exclamation mark when alarming; empty
-   * when the console is offline. */
-  private drawIcon(renderer: Renderer, x: number, y: number, color: number, alarm: boolean): void {
-    renderer.fgColor(color);
-    const w = ICON_SIZE - 1;
-    const half = Math.floor(ICON_SIZE / 2);
-    const cx = x + Math.floor(ICON_SIZE / 2);
-    renderer
-      .drawLine(x + 3, y, x + w - 3, y) // top edge
-      .drawLine(x + 2, y + 1, x + 2, y + half) // left side
-      .drawLine(x + w - 2, y + 1, x + w - 2, y + half) // right side
-      .drawLine(x + 2, y + half, cx, y + ICON_SIZE - 1) // left taper
-      .drawLine(x + w - 2, y + half, cx, y + ICON_SIZE - 1); // right taper
-    if (alarm) {
-      renderer.drawLine(cx, y + 7, cx, y + 15).setPixel(cx, y + 18);
-    } else {
-      renderer.drawLine(x + 8, y + 13, x + 12, y + 17).drawLine(x + 12, y + 17, x + 20, y + 7);
     }
   }
 }

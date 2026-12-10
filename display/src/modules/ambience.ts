@@ -79,6 +79,16 @@ const LAVA_RIM = 0xb32d00;
 const LAVA_WAX = 0xff5a00;
 const LAVA_CORE = 0xffc400;
 
+/**
+ * The ambience modules run darker than the information modules: the
+ * dispatcher resets brightness to 20 every frame, the mood light
+ * lowers it again - less current per row scan, so the bench supply
+ * does not sag and flash random horizontal stripes on bright rows
+ * (the VideoService documented the same sag, see its notes). A mood
+ * light is allowed to be cozy.
+ */
+const AMBIENCE_BRIGHTNESS = 13;
+
 /** The campfire's wandering hot spot in the seed row. */
 interface HotSpot {
   x: number;
@@ -122,6 +132,8 @@ export class AmbienceModule implements Module {
   start(): void {}
 
   draw(renderer: Renderer, area: DrawArea): void {
+    // cozier than the information modules: less current per row scan
+    renderer.brightness(AMBIENCE_BRIGHTNESS);
     // buffers are placed on the first draw, when the area is known
     if (!this.placed) {
       this.placed = true;

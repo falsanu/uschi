@@ -242,12 +242,20 @@ export class AmbienceModule implements Module {
     }
 
     // the flares: short-lived, wide tongues that grow, flicker and
-    // die - spawned along the whole bottom edge, taller and wider
-    // than the old single-pixel embers. Fast churn: they appear and
-    // vanish within seconds, so the bottom edge stays lively
+    // die - spawned along the bottom edge but NEVER on the hot spot:
+    // their pulsing heat would make the main flame flicker. The main
+    // fire stays calm, the edges stay lively.
     if (this.flares.length < 9 && rand() < 0.5) {
+      let x = 4 + rand() * (w - 8);
+      for (let tries = 0; tries < 6; tries++) {
+        const candidate = 4 + rand() * (w - 8);
+        x = candidate;
+        if (Math.abs(candidate - this.hotSpot.x) > 34) {
+          break; // far enough from the hot spot
+        }
+      }
       this.flares.push({
-        x: 4 + rand() * (w - 8),
+        x,
         width: 5 + rand() * 9,
         heat: 165 + rand() * 75,
         age: 0,

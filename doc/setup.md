@@ -251,11 +251,13 @@ Modules and their frontend routes:
   `UNIFI_API_KEY` (API key from the Network application settings);
   the threat count stays away until IPS events are readable, the
   detail dashboard is issue #65.
-- `unifidetail` — the network dashboard (issue #65): one line per
-  subsystem with a green/red status dot and its value (WAN latency,
-  WLAN/LAN client counts), plus the last speedtest's down/up rates -
-  shown only with real values, no fake zeros. Deliberately not in the
-  `hud` rotation and not in the status footer; same env as `unifi`.
+- `unifidetail` — the network dashboard (issue #65), laid out like
+  the status page: centered title, one 5x8 line per subsystem with the
+  key in house blue and the value in its state color (WAN latency,
+  WLAN/LAN client counts, "ok"/"Störung"), plus the last speedtest's
+  down/up rates - shown only with real values, no fake zeros.
+  Deliberately not in the `hud` rotation and not in the status footer;
+  same env as `unifi`.
 - `newsticker` — RSS headlines as a scrolling ticker (always registered;
   defaults to the tagesschau feed, override with `NEWS_RSS_URL`)
 - `tasks` — family tasks: the weekly chores split screen (Mathilda left,

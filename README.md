@@ -28,7 +28,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
 | 3D print status (Snapmaker U1 via Fluidd/Moonraker) | `fluidd`, in `hud` | `FLUIDD_URL`, optional `MOONRAKER_API_KEY` |
 | UniFi network status („Netzwerk OK" + clients vs. alarm; always-on footer line) | `unifi`, in `hud` | `UNIFI_HOST`, `UNIFI_API_KEY` |
-| UniFi network dashboard (per-subsystem status dots, WAN latency, speedtest) | `unifidetail` | `UNIFI_HOST`, `UNIFI_API_KEY` |
+| UniFi network dashboard (status-page layout: blue keys, colored values, WAN latency, speedtest) | `unifidetail` | `UNIFI_HOST`, `UNIFI_API_KEY` |
 | Spotify now playing (artist, title, cover pixel art, progress bar; idle line when nothing plays) | `spotify`, in `hud` only while a track exists (ADR-0006) | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN` |
 | Washing machine (Siemens/Home Connect: program, options like temperature/spin speed, wash phase, remaining time, progress bar, pixel icon) | `washing`, in `hud` only while a program runs or just finished (ADR-0006) | `HOMECONNECT_CLIENT_ID`, `HOMECONNECT_CLIENT_SECRET`, `HOMECONNECT_REFRESH_TOKEN`, `HOMECONNECT_HAID` |
 | News headlines (RSS, centered flow text with crossfade) | `newsticker` | optional `NEWS_RSS_URL` (defaults to tagesschau) |

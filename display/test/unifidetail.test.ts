@@ -6,8 +6,11 @@ import {
   GatewayEntry,
 } from "../src/modules/unifidetail";
 import { HealthEntry } from "../src/modules/unifi";
+import { KEY_BLUE } from "../src/modules/status";
 
-const font = { stringWidth: (t: string) => t.length * 5, height: () => 8 };
+const titleFont = { stringWidth: (t: string) => t.length * 6, height: () => 12 };
+const textFont = { stringWidth: (t: string) => t.length * 5, height: () => 8 };
+const fonts = { titleFont, textFont };
 const area = { x: 3, y: 27, width: 186, height: 82 };
 
 /** Injectable fake console; the data fields are not named like the
@@ -60,7 +63,7 @@ function gateway(overrides: Partial<GatewayEntry> = {}): GatewayEntry {
 /** Builds a started module; every started module is stopped after its test. */
 const started: UnifiDetailModule[] = [];
 async function startModule(client: FakeClient): Promise<UnifiDetailModule> {
-  const module = new UnifiDetailModule("https://console:443", "key", font, client);
+  const module = new UnifiDetailModule("https://console:443", "key", fonts, client);
   await module.start();
   started.push(module);
   return module;
@@ -72,38 +75,58 @@ afterEach(() => {
   }
 });
 
+/** Records the fg color of every drawText call (the plain MemoryRenderer
+ * does not rasterize text, so the color lives only here). */
+class ColorRenderer extends MemoryRenderer {
+  readonly colorOps: Array<{ text: string; color: number }> = [];
+  drawText(text: string, x: number, y: number): Renderer {
+    this.colorOps.push({ text, color: this.readFgColor() });
+    return super.drawText(text, x, y);
+  }
+}
+
 describe("UnifiDetailModule", () => {
-  it("draws the dashboard: subsystem lines with values and the speedtest", async () => {
+  it("draws the status-page layout: title, blue keys, values, speedtest", async () => {
     const client = new FakeClient();
     client.healthData = okHealth({ wlan: { num_user: 25 }, lan: { num_user: 2, num_iot: 1 } });
     const module = await startModule(client);
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
     const drawn = renderer.textOps.map((op) => op.text);
-    // the fixed row order: wan with latency, wlan/lan with clients,
-    // www/vpn as labels, then the rounded speedtest
+    // title first, then key/value per line in the fixed row order
     expect(drawn).toEqual([
-      "WAN  18 ms",
-      "WLAN  25 CL",
-      "LAN  3 CL",
-      "Internet",
-      "VPN",
-      "Speedtest  930/53 Mbit",
+      "Netzwerk",
+      "WAN: ",
+      "18 ms",
+      "WLAN: ",
+      "25 CL",
+      "LAN: ",
+      "3 CL",
+      "Internet: ",
+      "ok",
+      "VPN: ",
+      "ok",
+      "Speed: ",
+      "930/53 Mbit",
     ]);
   });
 
-  it("colors the status dots: green for ok, red for a troubled subsystem", async () => {
+  it("colors keys blue and values by state: green ok, red troubled, white speed", async () => {
     const client = new FakeClient();
     client.healthData = okHealth({ lan: { status: "error", num_user: 2 } });
     const module = await startModule(client);
-    const renderer = new MemoryRenderer();
+    const renderer = new ColorRenderer();
     module.draw(renderer, area as any);
-    // six rows (5 subsystems + speedtest) = 60 px in the 82 px area:
-    // the block starts 11 px down, the dot sits 2 px into its row
-    const dot = (line: number) => renderer.pixel(area.x + 1, area.y + 13 + line * 10);
-    expect(dot(0)).toBe(0x00cc44); // wan
-    expect(dot(1)).toBe(0x00cc44); // wlan
-    expect(dot(2)).toBe(0xff3333); // lan
+    const colorOf = (text: string) =>
+      renderer.colorOps.find((op) => op.text === text)?.color;
+    expect(colorOf("Netzwerk")).toBe(0xffffff); // title in white
+    expect(colorOf("WAN: ")).toBe(KEY_BLUE); // keys in house blue
+    expect(colorOf("LAN: ")).toBe(KEY_BLUE);
+    expect(colorOf("Speed: ")).toBe(KEY_BLUE);
+    expect(colorOf("18 ms")).toBe(0x00cc44); // ok values in green
+    expect(colorOf("ok")).toBe(0x00cc44);
+    expect(colorOf("Störung")).toBe(0xff3333); // troubled value in red
+    expect(colorOf("930/53 Mbit")).toBe(0xffffff); // speedtest value in white
   });
 
   it("omits the speedtest line while no test has ever run", async () => {
@@ -115,8 +138,8 @@ describe("UnifiDetailModule", () => {
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
     const drawn = renderer.textOps.map((op) => op.text);
-    expect(drawn).not.toContain("Speedtest  0/0 Mbit");
-    expect(drawn[drawn.length - 1]).toBe("VPN");
+    expect(drawn).not.toContain("Speed: ");
+    expect(drawn[drawn.length - 1]).toBe("ok");
   });
 
   it("skips subsystem rows the console does not report", async () => {
@@ -125,7 +148,7 @@ describe("UnifiDetailModule", () => {
     const module = await startModule(client);
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
-    expect(renderer.textOps.map((op) => op.text)).not.toContain("VPN");
+    expect(renderer.textOps.map((op) => op.text)).not.toContain("VPN: ");
   });
 
   it("shows UniFi offline when the console is unreachable", async () => {
@@ -145,7 +168,8 @@ describe("UnifiDetailModule", () => {
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
     const drawn = renderer.textOps.map((op) => op.text);
-    expect(drawn[0]).toBe("WAN  18 ms");
-    expect(drawn).toContain("Speedtest  930/53 Mbit");
+    expect(drawn[1]).toBe("WAN: ");
+    expect(drawn[2]).toBe("18 ms");
+    expect(drawn).toContain("Speed: ");
   });
 });

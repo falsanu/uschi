@@ -307,14 +307,14 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   // alarm); registered only with host + API key set
   if (unifiConfigured()) {
     registry["unifi"] = unifi;
-    // unifidetail (issue #65): the dashboard route - deliberately no
-    // hud slot and no footer line, those belong to the overview
+    // unifidetail (issue #65): the dashboard route, laid out like the
+    // status page (title line, blue keys, colored values) - deliberately
+    // no hud slot and no footer line, those belong to the overview
     registry["unifidetail"] = () =>
-      new UnifiDetailModule(
-        process.env.UNIFI_HOST as string,
-        process.env.UNIFI_API_KEY,
-        fonts.textFont
-      );
+      new UnifiDetailModule(process.env.UNIFI_HOST as string, process.env.UNIFI_API_KEY, {
+        titleFont: fonts.swearFont, // spleen-6x12: the middle size
+        textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+      });
   }
   // spotify (issue #30): the route shows the idle line when nothing
   // plays; registered only with all three secrets set

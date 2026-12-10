@@ -270,9 +270,10 @@ Modules and their frontend routes:
   REST endpoints. The chores screen also rides along in the `hudschool`
   rotation.
 - `lava` / `campfire` — full-screen ambience (issue #68): a lava
-  lamp (four slow rising, pulsating blobs in the classic palette) or
-  a campfire (logs, heat-scaled flickering flame tongues, rising
-  sparks). First modules with the `fullPanel` capability: no header,
+  lamp (metaballs - the wax blobs merge and split over the dim lamp
+  glass) or a campfire (the classic heat-buffer fire: wandering hot
+  spots, turbulence and a black-red-orange-yellow palette). First
+  modules with the `fullPanel` capability: no header,
   no footer strip, the full 192x128 at a 100 ms frame rate. Never in
   a rotation - deliberate mood light, started per tile or
   `START_SERVICE`.

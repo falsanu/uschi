@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
-import { AmbienceModule } from "../src/modules/ambience";
+import { AmbienceModule, firePalette } from "../src/modules/ambience";
 
 const area = { x: 0, y: 0, width: 192, height: 128 };
 
@@ -27,6 +27,9 @@ function colorsOn(renderer: MemoryRenderer): Set<number> {
   return colors;
 }
 
+/** The lava lamp's four shades: glass, rim, wax, core. */
+const LAVA_SHADES = new Set([0x0d0022, 0xb32d00, 0xff5a00, 0xffc400]);
+
 describe("AmbienceModule", () => {
   it("carries both preset names and the fullPanel capability", () => {
     expect(new AmbienceModule("lava").name).toBe("lava");
@@ -35,45 +38,54 @@ describe("AmbienceModule", () => {
     expect(new AmbienceModule("campfire").fullPanel).toBe(true);
   });
 
-  it("lava fills the panel with blobs in the palette colors", () => {
+  it("firePalette ramps black over red and orange to a bright tip", () => {
+    const palette = firePalette();
+    expect(palette).toHaveLength(256);
+    expect(palette[0]).toBe(0x000000);
+    expect(palette[30]).toBeGreaterThan(0);
+    expect(palette[255]).toBeGreaterThan(0xf0f0f0 >> 0);
+  });
+
+  it("lava fills the panel with wax over dim glass, nothing else", () => {
     const module = new AmbienceModule("lava", lcg(42));
     const renderer = new MemoryRenderer();
     module.draw(renderer, area as any);
-    expect(renderer.litPixelCount()).toBeGreaterThan(200);
-    const palette = new Set([0xff6a00, 0xff00aa, 0x9900ff, 0x00cc66]);
+    expect(renderer.litPixelCount()).toBe(192 * 128); // the glass covers all
     const on = colorsOn(renderer);
-    expect([...on].every((color) => palette.has(color))).toBe(true);
-    expect([...on].length).toBeGreaterThan(0);
+    expect([...on].every((color) => LAVA_SHADES.has(color))).toBe(true);
+    // wax and not just glass: some pixels above the threshold
+    expect([...on].some((color) => color === 0xff5a00 || color === 0xffc400)).toBe(true);
   });
 
-  it("lava animates over many frames without crashing or leaving the panel", () => {
+  it("lava animates over many frames without crashing", () => {
     const module = new AmbienceModule("lava", lcg(7));
     const renderer = new MemoryRenderer();
-    let lit = 0;
     for (let frame = 0; frame < 100; frame++) {
       renderer.clear();
       module.draw(renderer, area as any);
-      lit = renderer.litPixelCount();
-      expect(lit).toBeGreaterThan(100);
+      expect(renderer.litPixelCount()).toBe(192 * 128);
+      expect([...colorsOn(renderer)].every((color) => LAVA_SHADES.has(color))).toBe(true);
     }
-    // a blob that rose through the top re-entered: still exactly 4
-    // blob-color groups at most, all from the palette
-    const palette = new Set([0xff6a00, 0xff00aa, 0x9900ff, 0x00cc66]);
-    expect([...colorsOn(renderer)].every((color) => palette.has(color))).toBe(true);
   });
 
-  it("campfire draws logs, heat-scaled flames and sparks", () => {
+  it("campfire maps every cell through the fire palette", () => {
     const module = new AmbienceModule("campfire", lcg(99));
     const renderer = new MemoryRenderer();
-    module.draw(renderer, area as any);
-    expect(renderer.litPixelCount()).toBeGreaterThan(300);
+    // the heat needs a few frames to rise: after the warmup the fire
+    // column is fully developed
+    for (let frame = 0; frame < 30; frame++) {
+      renderer.clear();
+      module.draw(renderer, area as any);
+    }
+    const palette = new Set(firePalette());
+    palette.add(0); // unlit cells stay black
     const on = colorsOn(renderer);
-    const expected = new Set([0xd0340c, 0xff6a00, 0xffd500, 0x5a3a1a, 0x8a5a2a]);
-    expect([...on].every((color) => expected.has(color))).toBe(true);
-    // the flame tongues dominate: most pixels are heat colors, not logs
+    expect([...on].every((color) => palette.has(color))).toBe(true);
+    // the fire is lit: a good share of the panel carries heat
+    expect(renderer.litPixelCount()).toBeGreaterThan(1200);
   });
 
-  it("campfire flickers: the lit area moves, every frame stays sane", () => {
+  it("campfire flickers: the heat map moves, every frame stays sane", () => {
     const module = new AmbienceModule("campfire", lcg(3));
     const renderer = new MemoryRenderer();
     const litCounts: number[] = [];
@@ -82,8 +94,7 @@ describe("AmbienceModule", () => {
       module.draw(renderer, area as any);
       litCounts.push(renderer.litPixelCount());
     }
-    // every frame has flames and logs, and the flicker moves the area
-    expect(litCounts.every((count) => count > 200)).toBe(true);
+    expect(litCounts.every((count) => count > 400)).toBe(true);
     expect(new Set(litCounts).size).toBeGreaterThan(1);
   });
 });

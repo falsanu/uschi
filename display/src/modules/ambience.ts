@@ -222,7 +222,7 @@ export class AmbienceModule implements Module {
     // embers across the width; a gap here and there keeps it lively
     for (let x = 0; x < w; x++) {
       const distance = Math.abs(x - this.hotSpot.x);
-      const coreHeat = Math.max(0, 230 - distance * 3.2);
+      const coreHeat = Math.max(0, 240 - distance * 2.6);
       const ember = rand() < 0.03 ? 120 + rand() * 100 : 0;
       const seed = Math.min(255, coreHeat + ember);
       heat[(h - 1) * w + x] = seed;
@@ -230,14 +230,15 @@ export class AmbienceModule implements Module {
     }
 
     // propagate upwards: the average of the row below with random
-    // cooling - the classic fire algorithm
+    // cooling - the classic fire algorithm. Gentle cooling (an average
+    // of ~2 per cell) lets the tongues rise over most of the panel.
     for (let y = 0; y < h - 2; y++) {
       for (let x = 0; x < w; x++) {
         const left = heat[(y + 1) * w + (x > 0 ? x - 1 : 0)];
         const mid = heat[(y + 1) * w + x];
         const right = heat[(y + 1) * w + (x < w - 1 ? x + 1 : w - 1)];
         const two = heat[(y + 2) * w + x];
-        const value = (left + mid + right + two) / 4 - Math.floor(rand() * 9);
+        const value = (left + mid + right + two) / 4 - Math.floor(rand() * 5);
         heat[y * w + x] = value > 0 ? Math.min(255, value) : 0;
       }
     }

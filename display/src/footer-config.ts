@@ -20,11 +20,12 @@ export function parseStatusSources(value: string): string[] {
     .split(",")
     .map((source) => source.trim().toLowerCase())
     .filter(Boolean);
-  const known = sources.filter((source) => source === "fluidd" || source === "washing");
+  const knownSources = ["fluidd", "washing", "unifi"];
+  const known = sources.filter((source) => knownSources.includes(source));
   if (known.length !== sources.length) {
-    const dropped = sources.filter((source) => source !== "fluidd" && source !== "washing");
+    const dropped = sources.filter((source) => !knownSources.includes(source));
     console.warn(
-      `[footer] unknown STATUS_FOOTER source(s) ${dropped.join(", ")}: known are fluidd, washing`
+      `[footer] unknown STATUS_FOOTER source(s) ${dropped.join(", ")}: known are ${knownSources.join(", ")}`
     );
   }
   return known;
@@ -33,9 +34,9 @@ export function parseStatusSources(value: string): string[] {
 /**
  * The footer configuration for a route, evaluated fresh on every switch:
  * kids news headlines (KIDSNEWS_FOOTER_<MODULE>) win over live status
- * one-liners (STATUS_FOOTER_<MODULE>=fluidd,washing), which win over an
- * RSS feed (NEWS_FOOTER_<MODULE>). A configured feed under a status
- * footer becomes its idle fallthrough, not a conflict.
+ * one-liners (STATUS_FOOTER_<MODULE>=fluidd,washing,unifi), which win
+ * over an RSS feed (NEWS_FOOTER_<MODULE>). A configured feed under a
+ * status footer becomes its idle fallthrough, not a conflict.
  */
 export function footerConfigFor(
   moduleName: string,

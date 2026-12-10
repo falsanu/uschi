@@ -5,6 +5,7 @@ describe("parseStatusSources", () => {
   it("parses a comma list in order, trimming and lowercasing", () => {
     expect(parseStatusSources("fluidd, washing")).toEqual(["fluidd", "washing"]);
     expect(parseStatusSources("Washing,FLUIDD")).toEqual(["washing", "fluidd"]);
+    expect(parseStatusSources("fluidd,washing,unifi")).toEqual(["fluidd", "washing", "unifi"]);
   });
 
   it("drops unknown sources with a warning", () => {

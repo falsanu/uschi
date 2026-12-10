@@ -62,6 +62,7 @@ const CATALOG: Array<{ module: string; label: string }> = [
   { module: 'fluidd', label: 'Fluidd' },
   { module: 'spotify', label: 'Spotify' },
   { module: 'washing', label: 'Waschmaschine' },
+  { module: 'unifi', label: 'Netz (UniFi)' },
   { module: 'soccer', label: 'Soccer' },
   { module: 'school', label: 'School' },
   { module: 'newsticker', label: 'News' },
@@ -88,6 +89,7 @@ const BUILTIN_ROUTES = [
   'fluidd',
   'spotify',
   'washing',
+  'unifi',
   'newsticker',
   'kidsnews',
   'wordoftheday',
@@ -481,6 +483,7 @@ export function HudsPanel() {
                 <Group mt="xs">
                   <Checkbox value="fluidd" label="Fluidd (3D-Druck)" />
                   <Checkbox value="washing" label="Waschmaschine" />
+                  <Checkbox value="unifi" label="Netz (UniFi)" />
                 </Group>
               </Checkbox.Group>
             )}

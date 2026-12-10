@@ -1,25 +1,29 @@
 import axios from "axios";
 import { FluiddClient, formatDuration } from "./fluidd.js";
 import { WashingClient, WashingSnapshot, programDisplayName } from "./washing.js";
+import { UnifiClient, HealthEntry, unifiAlarm, unifiClientCount } from "./unifi.js";
 import { HeadlinesSource } from "./footer.js";
 import { parseRssTitles, sourceNameFromUrl } from "./newsticker.js";
 
 /**
  * Status footer service (issue #57): live status one-liners of the
- * fluidd printer and the Home Connect washing machine for the 10 px
- * footer band - e.g. „Waschen: Baumwolle Rest 42 min +++ Druckt:
- * test.gcode 25 %". Owns lightweight read-only clients of its own: a
- * module only runs while its route is active (ADR-0008), so the footer
- * cannot borrow the modules' clients. On a route where the washing
- * module also runs, both hold a Home Connect stream - two parallel
- * event channels are within the API limit (10) and cost no requests.
- * When no source is active the band falls through to the module's news
- * feed, else it goes dark (the strip stays reserved - no layout jump).
+ * fluidd printer, the Home Connect washing machine and the UniFi OS
+ * console for the 10 px footer band - e.g. „Waschen: Baumwolle Rest
+ * 42 min +++ Druckt: test.gcode 25 %". Owns lightweight read-only
+ * clients of its own: a module only runs while its route is active
+ * (ADR-0008), so the footer cannot borrow the modules' clients. On a
+ * route where the washing module also runs, both hold a Home Connect
+ * stream - two parallel event channels are within the API limit (10)
+ * and cost no requests. When no source is active the band falls
+ * through to the module's news feed, else it goes dark (the strip
+ * stays reserved - no layout jump). The unifi line is deliberately
+ * always visible when configured (#29: Q9), unlike the others.
  * Guarded like every fetcher (ADR-0001): a failed poll or a dropped
  * stream keeps the last data, it can never kill the display child.
  */
 
 const POLL_MS = 15 * 1000; // the fluidd poll interval, like the module
+const UNIFI_POLL_MS = 60 * 1000; // the unifi poll interval, like the module
 const NEWS_FETCH_MS = 15 * 60 * 1000; // the fallback feed cadence
 const FINISHED_VISIBLE_MS = 30 * 60 * 1000; // „Waschen: fertig" window, like the module
 /** The dispatcher asks the service for the band on this cadence (#57):
@@ -27,7 +31,7 @@ const FINISHED_VISIBLE_MS = 30 * 60 * 1000; // „Waschen: fertig" window, like 
 export const STATUS_REFRESH_MS = 1000;
 
 /** One status line source; both values come from the config env. */
-export type StatusSource = "fluidd" | "washing";
+export type StatusSource = "fluidd" | "washing" | "unifi";
 
 /** The live status band the dispatcher asks for on its 1 s cadence. */
 export type StatusBand = Promise<HeadlinesSource>;
@@ -40,6 +44,7 @@ export interface StatusFooterServiceOptions {
   /** Injectable for tests; missing client + configured source = dark. */
   fluiddClient?: FluiddClient;
   washingClient?: WashingClient;
+  unifiClient?: UnifiClient;
   rssFetcher?: (url: string) => Promise<string>;
 }
 
@@ -55,6 +60,8 @@ export class StatusFooterService {
   };
   /** The washer's last merged snapshot (from listen + initial snapshot). */
   private washing: WashingSnapshot | null = null;
+  /** The console's last health snapshot, kept on failures (ADR-0001). */
+  private unifi = { connected: false, health: [] as HealthEntry[] };
   private remainingSeconds: number | undefined;
   private remainingAt = 0;
   private finishedAt: number | null = null;
@@ -87,6 +94,10 @@ export class StatusFooterService {
           error?.message ?? error
         );
       }
+    }
+    if (this.options.unifiClient) {
+      await this.pollUnifi();
+      this.timers.push(setInterval(() => void this.pollUnifi(), UNIFI_POLL_MS));
     }
     if (this.options.fallbackFeedUrl) {
       await this.fetchFallback();
@@ -122,7 +133,13 @@ export class StatusFooterService {
     const lines: string[] = [];
     for (const source of this.options.sources) {
       const line =
-        source === "fluidd" ? this.fluiddLine() : source === "washing" ? this.washingLine() : null;
+        source === "fluidd"
+          ? this.fluiddLine()
+          : source === "washing"
+            ? this.washingLine()
+            : source === "unifi"
+              ? this.unifiLine()
+              : null;
       if (line) {
         lines.push(line);
       }
@@ -178,6 +195,25 @@ export class StatusFooterService {
     }
   }
 
+  /**
+   * The console one-liner - always visible when the source is
+   * configured (#29: Q9, deliberately unlike fluidd/washing): the
+   * family should see the network state even when everything is fine.
+   */
+  private unifiLine(): string | null {
+    if (!this.options.unifiClient) {
+      return null;
+    }
+    if (!this.unifi.connected) {
+      return "Netz: offline";
+    }
+    const alarm = unifiAlarm(this.unifi.health);
+    if (alarm) {
+      return `Netz: ${alarm}`;
+    }
+    return `Netz: OK, ${unifiClientCount(this.unifi.health)} Clients`;
+  }
+
   /** RemainingProgramTime plus the wall clock - counting down in Run
    * and DelayedStart, frozen otherwise (Auto-Counting, like the module). */
   private currentRemainingSeconds(): number | undefined {
@@ -229,6 +265,20 @@ export class StatusFooterService {
       this.fluidd.totalDuration = printStats.total_duration ?? 0;
     } catch (error: any) {
       console.error("[StatusFooter] printer poll failed, keeping last data:", error?.message ?? error);
+    }
+  }
+
+  /** The console's health snapshot; offline on a failed poll, the
+   * last data otherwise (ADR-0001). */
+  private async pollUnifi(): Promise<void> {
+    if (!this.options.unifiClient) {
+      return;
+    }
+    try {
+      this.unifi.health = await this.options.unifiClient.health();
+      this.unifi.connected = true;
+    } catch {
+      this.unifi.connected = false;
     }
   }
 

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { StatusFooterService, StatusSource } from "../src/modules/statusfooter";
 import { FluiddClient, StatusResponse } from "../src/modules/fluidd";
 import { WashingClient, WashingSnapshot } from "../src/modules/washing";
+import { UnifiClient, HealthEntry } from "../src/modules/unifi";
 
 /** Injectable fake Moonraker: everything is settable per test. */
 class FakeFluiddClient implements FluiddClient {
@@ -93,6 +94,31 @@ const FEED = [
   "<item><title>Zweite Schlagzeile</title></item>",
   "</channel></rss>",
 ].join("\n");
+
+/** Injectable fake UniFi console, like unifi.test.ts. */
+class FakeUnifiClient implements UnifiClient {
+  /** Not named health: a field would shadow the interface method. */
+  healthData: HealthEntry[] | Error = okHealth();
+
+  async health(): Promise<HealthEntry[]> {
+    if (this.healthData instanceof Error) {
+      throw this.healthData;
+    }
+    return this.healthData;
+  }
+}
+
+/** All-ok subsystem rows, like the live inventory shape. */
+function okHealth(overrides: Partial<Record<string, Partial<HealthEntry>>> = {}): HealthEntry[] {
+  return ["wlan", "wan", "www", "lan", "vpn"].map((subsystem) => ({
+    subsystem,
+    status: "ok",
+    num_user: 0,
+    num_guest: 0,
+    num_iot: 0,
+    ...(overrides[subsystem] ?? {}),
+  }));
+}
 
 /** Builds a started service; every started service is stopped after its test. */
 const started: StatusFooterService[] = [];
@@ -282,5 +308,35 @@ describe("StatusFooterService", () => {
     const service = await startService({ sources: ["washing"], washingClient: washing });
     service.stop();
     expect(washing.closed).toBe(true);
+  });
+
+  it("bands the unifi line even when everything is ok (#29: Q9, always visible)", async () => {
+    const unifi = new FakeUnifiClient();
+    unifi.healthData = okHealth({ wlan: { num_user: 25 }, lan: { num_user: 2, num_iot: 1 } });
+    const service = await startService({ sources: ["unifi"], unifiClient: unifi });
+    expect(await bandOf(service)).toEqual(["Netz: OK, 28 Clients"]);
+  });
+
+  it("bands the unifi alarm instead of the all-clear line", async () => {
+    const unifi = new FakeUnifiClient();
+    unifi.healthData = okHealth({ lan: { status: "error" } });
+    const service = await startService({ sources: ["unifi"], unifiClient: unifi });
+    expect(await bandOf(service)).toEqual(["Netz: LAN-Störung"]);
+  });
+
+  it("bands Netz: offline when the console is unreachable", async () => {
+    const unifi = new FakeUnifiClient();
+    unifi.healthData = new Error("connection refused");
+    const service = await startService({ sources: ["unifi"], unifiClient: unifi });
+    expect(await bandOf(service)).toEqual(["Netz: offline"]);
+  });
+
+  it("bands unifi alongside fluidd and washing in configured order", async () => {
+    const service = await startService({
+      sources: ["unifi", "fluidd"],
+      unifiClient: new FakeUnifiClient(),
+      fluiddClient: new FakeFluiddClient(),
+    });
+    expect(await bandOf(service)).toEqual(["Netz: OK, 0 Clients", "Druckt: test.gcode 25 %"]);
   });
 });

@@ -56,6 +56,7 @@ export const HUD_MODULES = [
   "fluidd",
   "spotify",
   "washing",
+  "unifi",
   "soccer",
   "school",
   "newsticker",
@@ -230,10 +231,12 @@ function validateFooter(footer: any): HudFooter | undefined {
       return { kind: "feed", url: footer.url };
     case "status": {
       const sources = Array.isArray(footer.sources)
-        ? footer.sources.filter((source: unknown) => source === "fluidd" || source === "washing")
+        ? footer.sources.filter(
+            (source: unknown) => source === "fluidd" || source === "washing" || source === "unifi"
+          )
         : [];
       if (!sources.length) {
-        throw new ValidationError("a status footer needs fluidd and/or washing");
+        throw new ValidationError("a status footer needs fluidd, washing and/or unifi");
       }
       return { kind: "status", sources };
     }

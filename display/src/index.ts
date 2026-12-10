@@ -10,6 +10,7 @@ import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
 import { BvgModule } from "./modules/bvg.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
+import { UnifiModule, UnifiProxyClient } from "./modules/unifi.js";
 import { SpotifyModule, SpotifyApiClient } from "./modules/spotify.js";
 import { WashingModule, HomeConnectApiClient } from "./modules/washing.js";
 import { CustomHudModule } from "./modules/customhud.js";
@@ -225,6 +226,20 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       }
     );
 
+  // unifi (issue #29): network overview of the UniFi OS console;
+  // registered only with host + API key set. One instance per factory
+  // call, like the others: route and hud slot keep their own state.
+  // The hud slot always rotates (no active() gating, #29: Q8) - unlike
+  // spotify/washing the overview is reassurance, not a rarity.
+  const unifiConfigured = () =>
+    !!(process.env.UNIFI_HOST && process.env.UNIFI_API_KEY);
+  const unifi = () =>
+    new UnifiModule(
+      process.env.UNIFI_HOST as string,
+      process.env.UNIFI_API_KEY,
+      fonts.textFont
+    );
+
   // kids news (issue #35): one service per factory call - the standalone
   // module and a kids footer each get their own instance. The translation
   // cache is deploy-excluded, it lives only on the Pi.
@@ -286,6 +301,11 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
         process.env.MOONRAKER_API_KEY,
         fonts.textFont
       );
+  }
+  // unifi (issue #29): the route shows the overview („Netzwerk OK" or
+  // alarm); registered only with host + API key set
+  if (unifiConfigured()) {
+    registry["unifi"] = unifi;
   }
   // spotify (issue #30): the route shows the idle line when nothing
   // plays; registered only with all three secrets set
@@ -399,6 +419,11 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
           fonts.textFont
         )
       );
+    }
+    // unifi always takes a hud slot (#29: Q8 - the overview always
+    // rotates; the ADR-0006 active() gating stays with spotify/washing)
+    if (unifiConfigured()) {
+      children.push(unifi());
     }
     // spotify only takes a hud slot while a track exists (paused counts,
     // 204 does not) - ADR-0006's active() gating
@@ -529,6 +554,14 @@ async function main(): Promise<void> {
                 process.env.HOMECONNECT_HAID as string
               )
             : warnMissingFooterEnv("washing", "HOMECONNECT_*")
+          : undefined,
+        unifiClient: sources.includes("unifi")
+          ? process.env.UNIFI_HOST && process.env.UNIFI_API_KEY
+            ? new UnifiProxyClient(
+                process.env.UNIFI_HOST as string,
+                process.env.UNIFI_API_KEY
+              )
+            : warnMissingFooterEnv("unifi", "UNIFI_HOST")
           : undefined,
       }),
     header,

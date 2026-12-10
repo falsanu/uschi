@@ -115,16 +115,23 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # Footer ticker, one per module (NEWS_FOOTER_<MODULE>=<feed-url>):
 # NEWS_FOOTER_HUD=https://www.tagesschau.de/xml/rss2/
 # NEWS_FOOTER_SOCCER=https://newsfeed.kicker.de/news/bundesliga
-# Status footer (issue #57): live fluidd + washing one-liners instead of
-# news, e.g. STATUS_FOOTER_SCHOOL=fluidd,washing. The NEWS feed under
-# the same module becomes the idle fallthrough; kids news wins over both.
-# STATUS_FOOTER_SCHOOL=fluidd,washing
+# Status footer (issue #57): live fluidd + washing + unifi one-liners
+# instead of news, e.g. STATUS_FOOTER_SCHOOL=fluidd,washing,unifi
+# (known sources: fluidd, washing, unifi; the unifi line is always
+# visible when configured, issue #29). The NEWS feed under the same
+# module becomes the idle fallthrough; kids news wins over both.
+# STATUS_FOOTER_SCHOOL=fluidd,washing,unifi
+# UniFi module (issue #29): network overview of the UniFi OS console.
+# Create an API key in the Network application settings (read-only
+# local user is enough); registered only when both are set.
+# UNIFI_HOST=your-unifi-console
+# UNIFI_API_KEY=yourunifiapikey
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
-# (hud, hudschool, soccer, bvg, fluidd, spotify, washing, newsticker,
-# kidsnews, imageslider, pixelgifs, screensaver, schimpfolino,
-# jokeoftheday, draw, video).
+# (hud, hudschool, soccer, bvg, fluidd, spotify, washing, unifi,
+# newsticker, kidsnews, imageslider, pixelgifs, screensaver,
+# schimpfolino, jokeoftheday, draw, video).
 # The startup display from the /huds page wins over this (#58).
 # Default: draw
 # START_SERVICE=hudschool
@@ -237,6 +244,13 @@ Modules and their frontend routes:
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
 - `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;
   optional `MOONRAKER_API_KEY`)
+- `unifi` — network overview of the UniFi OS console (issue #29):
+  „Netzwerk OK" with the client count vs. alarm when a subsystem is
+  not ok (WAN down first of all); always in the `hud` rotation, plus an
+  always-on line as a status footer source. Needs `UNIFI_HOST` +
+  `UNIFI_API_KEY` (API key from the Network application settings);
+  the threat count stays away until IPS events are readable, the
+  detail dashboard is issue #65.
 - `newsticker` — RSS headlines as a scrolling ticker (always registered;
   defaults to the tagesschau feed, override with `NEWS_RSS_URL`)
 - `tasks` — family tasks: the weekly chores split screen (Mathilda left,

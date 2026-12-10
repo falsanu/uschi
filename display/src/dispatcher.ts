@@ -60,6 +60,16 @@ export interface StatusFooterService {
 }
 
 /**
+ * A module that owns the whole panel (lava, campfire - #68): the
+ * dispatcher skips the header and the footer strip and grants the
+ * full 192x128. Duck-typed like the footer strip module, so a module
+ * simply sets `fullPanel = true`.
+ */
+export interface FullPanelModule {
+  fullPanel: boolean;
+}
+
+/**
  * What the footer shows for a module: translated kids news, live status
  * one-liners (#57, falling through to the module's feed when idle), an
  * RSS feed, or nothing.
@@ -205,14 +215,31 @@ export class ModuleDispatcher {
     }
     try {
       renderer.clear().brightness(20);
-      this.options.header?.draw(renderer, this.frame);
+      // a full-panel module (#68) owns the whole area: no header, no
+      // footer strip - mood light has no chrome
+      const fullPanel = (active.module as unknown as FullPanelModule).fullPanel === true;
+      if (!fullPanel) {
+        this.options.header?.draw(renderer, this.frame);
+      }
       const padding = this.options.contentPadding[active.name] ?? DEFAULT_PADDING;
-      active.module.draw(renderer, {
-        x: PADDING,
-        y: HEADER_HEIGHT + padding.top,
-        width: renderer.width() - 2 * PADDING,
-        height: renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - padding.top - padding.bottom,
-      });
+      const area = fullPanel
+        ? {
+            x: 0,
+            y: 0,
+            width: renderer.width(),
+            height: renderer.height(),
+          }
+        : {
+            x: PADDING,
+            y: HEADER_HEIGHT + padding.top,
+            width: renderer.width() - 2 * PADDING,
+            height:
+              renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - padding.top - padding.bottom,
+          };
+      active.module.draw(renderer, area);
+      if (fullPanel) {
+        return; // no ticker, no drawFooter strip for the ambience module
+      }
       // the footer ticker sits in the reserved 10 px strip below the module;
       // a module that owns the strip (status: the credits) gets it when no
       // ticker is configured for the route

@@ -26,16 +26,17 @@ import { Module, Renderer, DrawArea } from "@uschi/renderer";
 export type AmbiencePreset = "lava" | "campfire";
 
 /** The fire palette as 256 steps: black over deep red, red, orange,
- * yellow to a white tip - the "Fire on Tap" ramp. */
+ * yellow to a warm tip. The tip stays below white: the bench power
+ * supply sags on bright full-area frames (see the VideoService
+ * notes) - the hottest cells are an orange-yellow, never near-white. */
 export function firePalette(): number[] {
   const palette: number[] = [];
-  // three keyframes lerped over 0..255: dark red -> orange -> white
   const stops = [
     { at: 0, rgb: [0, 0, 0] },
     { at: 60, rgb: [90, 8, 0] },
-    { at: 120, rgb: [220, 60, 0] },
-    { at: 180, rgb: [255, 150, 20] },
-    { at: 255, rgb: [255, 240, 160] },
+    { at: 120, rgb: [215, 55, 0] },
+    { at: 180, rgb: [250, 130, 15] },
+    { at: 255, rgb: [255, 205, 90] },
   ];
   for (let i = 0; i < stops.length - 1; i++) {
     const from = stops[i];
@@ -51,7 +52,7 @@ export function firePalette(): number[] {
     }
   }
   while (palette.length < 256) {
-    palette.push(0xfffff0);
+    palette.push(0xffcd5a);
   }
   return palette;
 }
@@ -232,10 +233,12 @@ export class AmbienceModule implements Module {
     }
 
     // seed the bottom rows: strong around the hot spot, flaring little
-    // tongues lick up from the rest of the bottom edge
+    // tongues lick up from the rest of the bottom edge. The heat stays
+    // below the palette's white-ish range: peak LED load sags the
+    // bench supply and flickers the panel (VideoService notes)
     for (let x = 0; x < w; x++) {
       const distance = Math.abs(x - this.hotSpot.x);
-      const coreHeat = Math.max(0, 240 - distance * 2.6);
+      const coreHeat = Math.max(0, 210 - distance * 2.6);
       const seed = Math.min(255, coreHeat);
       heat[(h - 1) * w + x] = seed;
       heat[(h - 2) * w + x] = seed > 40 ? Math.max(0, seed - 30) : 0;
@@ -257,7 +260,7 @@ export class AmbienceModule implements Module {
       this.flares.push({
         x,
         width: 5 + rand() * 9,
-        heat: 165 + rand() * 75,
+        heat: 150 + rand() * 60,
         age: 0,
         maxAge: 15 + rand() * 25,
       });

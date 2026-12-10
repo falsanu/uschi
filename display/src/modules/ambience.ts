@@ -84,6 +84,17 @@ interface HotSpot {
   vx: number;
 }
 
+/** One little tongue licking up from the bottom edge: a short-lived
+ * flare with width, a heat profile and a lifetime - bigger than the
+ * single-pixel embers, smaller than the main fire. */
+interface Flare {
+  x: number;
+  width: number;
+  heat: number;
+  age: number;
+  maxAge: number;
+}
+
 export class AmbienceModule implements Module {
   readonly name: string;
   /** The dispatcher grants the full 192x128 and draws no chrome. */
@@ -98,6 +109,7 @@ export class AmbienceModule implements Module {
   private heat: Uint8Array | null = null;
   private heatWidth = 0;
   private hotSpot: HotSpot = { x: 0, vx: 0 };
+  private flares: Flare[] = [];
   private palette = firePalette();
 
   constructor(preset: AmbiencePreset, rand: () => number = Math.random) {
@@ -143,6 +155,7 @@ export class AmbienceModule implements Module {
     this.heatWidth = area.width;
     this.heat = new Uint8Array(area.width * area.height);
     this.hotSpot = { x: area.width / 2, vx: 0 };
+    this.flares = [];
   }
 
   /**
@@ -218,15 +231,50 @@ export class AmbienceModule implements Module {
       this.hotSpot.x = Math.max(8, Math.min(w - 8, this.hotSpot.x));
     }
 
-    // seed the bottom rows: strong around the hot spot, plus random
-    // embers across the width; a gap here and there keeps it lively
+    // seed the bottom rows: strong around the hot spot, flaring little
+    // tongues lick up from the rest of the bottom edge
     for (let x = 0; x < w; x++) {
       const distance = Math.abs(x - this.hotSpot.x);
       const coreHeat = Math.max(0, 240 - distance * 2.6);
-      const ember = rand() < 0.03 ? 120 + rand() * 100 : 0;
-      const seed = Math.min(255, coreHeat + ember);
+      const seed = Math.min(255, coreHeat);
       heat[(h - 1) * w + x] = seed;
       heat[(h - 2) * w + x] = seed > 40 ? Math.max(0, seed - 30) : 0;
+    }
+
+    // the flares: short-lived, wide tongues that grow, flicker and
+    // die - spawned along the whole bottom edge, taller and wider
+    // than the old single-pixel embers
+    if (this.flares.length < 6 && rand() < 0.3) {
+      this.flares.push({
+        x: 4 + rand() * (w - 8),
+        width: 3 + rand() * 5,
+        heat: 130 + rand() * 55,
+        age: 0,
+        maxAge: 40 + rand() * 50,
+      });
+    }
+    this.flares = this.flares.filter((flare) => flare.age < flare.maxAge);
+    for (const flare of this.flares) {
+      flare.age++;
+      // the heat pulses over the lifetime and fades out at the end
+      const lifetime = flare.age / flare.maxAge;
+      const pulse = 0.6 + 0.4 * Math.abs(Math.sin(flare.age * 0.35));
+      const current = flare.heat * pulse * (1 - lifetime);
+      const half = flare.width / 2;
+      for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
+        const x = Math.round(flare.x) + dx;
+        if (x < 0 || x >= w) {
+          continue;
+        }
+        // the profile: hottest in the middle, fading to the edges
+        const edge = 1 - Math.min(1, Math.abs(dx) / (half + 1));
+        const value = current * (0.35 + 0.65 * edge);
+        const idx = (h - 1) * w + x;
+        if (value > heat[idx]) {
+          heat[idx] = Math.min(255, value);
+          heat[(h - 2) * w + x] = Math.min(255, Math.max(0, value - 25));
+        }
+      }
     }
 
     // propagate upwards: the average of the row below with random

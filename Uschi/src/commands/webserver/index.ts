@@ -29,6 +29,7 @@ const SERVICES: Record<string, string> = {
   spotify: "DisplayService:spotify",
   washing: "DisplayService:washing",
   unifi: "DisplayService:unifi",
+  unifidetail: "DisplayService:unifidetail",
   newsticker: "DisplayService:newsticker",
   kidsnews: "DisplayService:kidsnews",
   wordoftheday: "DisplayService:wordoftheday",

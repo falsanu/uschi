@@ -44,12 +44,30 @@ export interface UnifiClient {
   health(): Promise<HealthEntry[]>;
 }
 
+/** The gateway device fields the detail module (#65) needs from
+ * stat/device - WAN latency/availability plus the last speedtest. */
+export interface GatewayEntry {
+  wan1?: { latency?: number; availability?: number };
+  "speedtest-status"?: {
+    rundate?: number;
+    xput_download?: number;
+    xput_upload?: number;
+    latency?: number;
+  };
+}
+
+/** The detail module's client (#65): health plus the gateway device;
+ * extends UnifiClient, so the shared proxy client serves both modules. */
+export interface UnifiDetailClient extends UnifiClient {
+  gateway(): Promise<GatewayEntry | null>;
+}
+
 /** Plain HTTP client for the UniFi OS proxy API; also used by the
  * status footer, which needs the health data while the unifi module
  * is not running. The console's certificate is self-signed, so TLS
  * verification must be off, like for every local device. A scheme or
  * trailing slash in UNIFI_HOST is normalized away. */
-export class UnifiProxyClient implements UnifiClient {
+export class UnifiProxyClient implements UnifiDetailClient {
   constructor(
     private host: string,
     private apiKey?: string,
@@ -67,6 +85,27 @@ export class UnifiProxyClient implements UnifiClient {
     );
     return (response.data?.data ?? []) as HealthEntry[];
   }
+
+  /** The first device with a wan1 block (the gateway), null when the
+   * site has no gateway. */
+  async gateway(): Promise<GatewayEntry | null> {
+    const base = this.host.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    const response = await axios.get(
+      `https://${base}/proxy/network/api/s/${this.site}/stat/device`,
+      {
+        headers: this.apiKey ? { "X-API-KEY": this.apiKey } : {},
+        httpsAgent: new https.Agent({ rejectUnauthorized: false }),
+      }
+    );
+    const devices = (response.data?.data ?? []) as Array<Record<string, unknown>>;
+    const gateway = devices.find((device) => device["wan1"]);
+    return (gateway as GatewayEntry) ?? null;
+  }
+}
+
+/** Panel label for a stat/health subsystem name. */
+export function subsystemLabel(name?: string): string {
+  return SUBSYSTEM_LABELS[name ?? ""] ?? (name ?? "Subsystem");
 }
 
 /**
@@ -75,10 +114,9 @@ export class UnifiProxyClient implements UnifiClient {
  * non-ok subsystem health; IPS events and unknown clients stay out).
  */
 export function unifiAlarm(entries: HealthEntry[]): string | null {
-  const label = (name?: string) => SUBSYSTEM_LABELS[name ?? ""] ?? (name ?? "Subsystem");
   for (const entry of entries) {
     if (entry.status && entry.status !== "ok") {
-      return entry.subsystem === "wan" ? "WAN DOWN" : `${label(entry.subsystem)}-Störung`;
+      return entry.subsystem === "wan" ? "WAN DOWN" : `${subsystemLabel(entry.subsystem)}-Störung`;
     }
   }
   return null;

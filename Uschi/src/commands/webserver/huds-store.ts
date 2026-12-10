@@ -57,6 +57,7 @@ export const HUD_MODULES = [
   "spotify",
   "washing",
   "unifi",
+  "unifidetail",
   "soccer",
   "school",
   "newsticker",

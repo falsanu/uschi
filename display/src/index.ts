@@ -12,6 +12,7 @@ import { BvgModule } from "./modules/bvg.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
 import { UnifiModule, UnifiProxyClient } from "./modules/unifi.js";
 import { UnifiDetailModule } from "./modules/unifidetail.js";
+import { AmbienceModule } from "./modules/ambience.js";
 import { SpotifyModule, SpotifyApiClient } from "./modules/spotify.js";
 import { WashingModule, HomeConnectApiClient } from "./modules/washing.js";
 import { CustomHudModule } from "./modules/customhud.js";
@@ -50,6 +51,10 @@ const FRAME_MS: Record<string, number> = {
   newsticker: 100, // smooth ticker scrolling
   kidsnews: 100, // smooth entry fades
   jokeoftheday: 100, // smooth scrolling of long jokes
+  // the ambience moods (#68): flicker works at 10 fps, lava melts
+  // lazily anyway - less LED bus load than 20 ms
+  lava: 100,
+  campfire: 100,
 };
 
 /**
@@ -370,6 +375,10 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
 
   // the three original standalone children, now display modules
   registry["screensaver"] = () => new ScreensaverModule();
+  // the ambience moods (issue #68): full-panel lava lamp and campfire,
+  // always registered (no secrets), deliberate mood light like draw
+  registry["lava"] = () => new AmbienceModule("lava");
+  registry["campfire"] = () => new AmbienceModule("campfire");
   registry["imageslider"] = () =>
     new ImageSliderModule(
       process.env.IMAGE_FOLDER ?? dataDir("images"),
@@ -465,10 +474,10 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
    * without a child respawn. Children come from the same registry as
    * the built-in routes, cached per HUD+module: re-activating a HUD
    * pauses and resumes its children instead of refetching everything.
-   * draw, video and screensaver own the full panel, a hud never
+   * draw, video, screensaver, lava and campfire own the full panel, a hud never
    * rotates itself - those are rejected here, unknown names likewise.
    */
-  const NOT_ROTATABLE = new Set(["hud", "draw", "screensaver", "video"]);
+  const NOT_ROTATABLE = new Set(["hud", "draw", "screensaver", "video", "lava", "campfire"]);
   const childCache = new Map<string, Module>();
   const hudsFile = () => runtimeDataFile("huds.json");
   const resolveDynamic = (name: string): (() => Module) | undefined => {

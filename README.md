@@ -42,6 +42,8 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Watch faces: pixel clocks (digital, analog, binary) in the full content area | `watchfaces` | optional `WATCHFACE`, or the face picker in the web UI |
 | Video | `video` | `VIDEO_FILE` |
 | Screensaver | `screensaver` | – |
+| Ambience: lava lamp (rising blobs, full panel) | `lava` | – |
+| Ambience: campfire (flickering flames + sparks, full panel) | `campfire` | – |
 | Schimpfolino insults | `schimpfolino` | – |
 | Joke of the day (witzapi.de, local fallback `display/data/jokes.json`) | `jokeoftheday` | optional `JOKE_URL` |
 | Status: Uschi version + system state (hostname, IP, OS, CPU temp, RAM, uptime, keys in the house blue; the node version only via `GET /api/status`) and Mistral token consumption („Tokens: heute / total", only with `MISTRAL_API_KEY`), credits in the footer strip | `status`, also `GET /api/status` for frontends (there: `mistralTokensToday` / `mistralTokensTotal`, counted at the MistralClient seam into `data/mistral-tokens.json`) | `MISTRAL_API_KEY` only for the Tokens line (a `NEWS_FOOTER_STATUS` ticker displaces the credits) |

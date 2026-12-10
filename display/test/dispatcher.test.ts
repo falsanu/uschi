@@ -28,6 +28,7 @@ function fakeModule(
     drawThrows?: boolean;
     preferredFrameMs?: () => number;
     drawFooter?: boolean;
+    fullPanel?: boolean;
   } = {}
 ): FakeModule {
   const module: any = {
@@ -47,6 +48,9 @@ function fakeModule(
       module.lastArea = area;
     },
   };
+  if (options.fullPanel) {
+    module.fullPanel = true;
+  }
   if (options.interactive) {
     module.onMessage = (message: any) => module.messages.push(message);
   }
@@ -402,5 +406,32 @@ describe("ModuleDispatcher crash net", () => {
 
     await dispatcher.activate("bad");
     expect(() => dispatcher.drawFrame(renderer)).not.toThrow();
+  });
+});
+
+describe("ModuleDispatcher full-panel modules (#68)", () => {
+  it("grants the full 192x128, draws no header and no footer strip", async () => {
+    const log: string[] = [];
+    const lava = fakeModule("lava", log, { fullPanel: true, drawFooter: true });
+    const dispatcher = makeDispatcher({ modules: { lava: () => lava }, log });
+
+    await dispatcher.activate("lava");
+    dispatcher.drawFrame(new MemoryRenderer());
+    expect(lava.lastArea).toEqual({ x: 0, y: 0, width: 192, height: 128 });
+    expect(log).not.toContain("header");
+    expect(log).not.toContain("footer-strip:lava");
+    expect(log).toContain("draw:lava");
+  });
+
+  it("keeps header and footer strip for a regular module (regression)", async () => {
+    const log: string[] = [];
+    const bvg = fakeModule("bvg", log, { drawFooter: true });
+    const dispatcher = makeDispatcher({ modules: { bvg: () => bvg }, log });
+
+    await dispatcher.activate("bvg");
+    dispatcher.drawFrame(new MemoryRenderer());
+    expect((bvg.lastArea as any).y).toBe(HEADER_HEIGHT + 3);
+    expect(log).toContain("header");
+    expect(log).toContain("footer-strip:bvg");
   });
 });

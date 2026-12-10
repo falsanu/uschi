@@ -130,8 +130,8 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
 # (hud, hudschool, soccer, bvg, fluidd, spotify, washing, unifi,
-# unifidetail, newsticker, kidsnews, imageslider, pixelgifs, screensaver,
-# schimpfolino, jokeoftheday, draw, video).
+# unifidetail, lava, campfire, newsticker, kidsnews, imageslider,
+# pixelgifs, screensaver, schimpfolino, jokeoftheday, draw, video).
 # The startup display from the /huds page wins over this (#58).
 # Default: draw
 # START_SERVICE=hudschool
@@ -269,6 +269,13 @@ Modules and their frontend routes:
   Pi), edited via the web frontend and served through the `/api/tasks`
   REST endpoints. The chores screen also rides along in the `hudschool`
   rotation.
+- `lava` / `campfire` — full-screen ambience (issue #68): a lava
+  lamp (four slow rising, pulsating blobs in the classic palette) or
+  a campfire (logs, heat-scaled flickering flame tongues, rising
+  sparks). First modules with the `fullPanel` capability: no header,
+  no footer strip, the full 192x128 at a 100 ms frame rate. Never in
+  a rotation - deliberate mood light, started per tile or
+  `START_SERVICE`.
 - footer ticker — a 10 px news strip below the module content, enabled per
   module with `NEWS_FOOTER_<MODULE>=<feed-url>` (module names: hud, school,
   soccer, bvg, fluidd, ...; never during `draw` and `newsticker`); the top 3

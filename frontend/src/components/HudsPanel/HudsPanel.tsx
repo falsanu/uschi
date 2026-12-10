@@ -92,6 +92,8 @@ const BUILTIN_ROUTES = [
   'washing',
   'unifi',
   'unifidetail',
+  'lava',
+  'campfire',
   'newsticker',
   'kidsnews',
   'wordoftheday',

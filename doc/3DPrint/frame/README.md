@@ -2,7 +2,7 @@
 
 Parametrischer Rahmen für die 3×2 LED-Matrix (6 Panels à 160×160 mm), gedruckt auf dem Snapmaker U1 (270×270 mm).
 
-Stil: Das Panel soll im Rahmen schweben. Es steht 4 mm vor der Rahmenvorderkante, ringsum läuft eine 8 mm breite Schattenfuge, und gehalten wird es nur von hinten. Sichtbar bleiben 12 mm Rahmenfläche.
+Stil: Das Panel soll im Rahmen schweben. Es steht 4 mm vor der Rahmenvorderkante, ringsum läuft eine 4 mm breite Schattenfuge, und gehalten wird es nur von hinten. Sichtbar bleiben 16 mm Rahmenfläche.
 
 | Datei | Inhalt |
 | --- | --- |
@@ -23,7 +23,7 @@ for p in corner_bl corner_br corner_tl corner_tr splice; do openscad -D "part=\"
 
 ## Druckhinweise
 
-- Ecken mit der Front nach unten drucken (je 260×180×70 mm). Die Halteleiste hinter dem Panel ragt 24 mm frei nach innen (über Schattenfuge und Panelrand) und braucht dort Stützen.
+- Ecken mit der Front nach unten drucken (je 260×180×70 mm). Die Halteleiste hinter dem Panel ragt 20 mm frei nach innen (über Schattenfuge und Panelrand) und braucht dort Stützen.
 - Laschen 4× drucken, flach.
 - Schablone flach, 1,2 mm.
 

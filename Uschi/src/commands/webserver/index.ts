@@ -121,6 +121,14 @@ export default class Webserver extends Command {
     // FRONTEND_DIST can override it.
     const frontendDist = process.env.FRONTEND_DIST || "../frontend/dist";
     app.use(express.static(frontendDist));
+    // the frontend's client-side pages: a reload or a bookmark on one of
+    // them gets the app shell, the router picks the page. An explicit list
+    // keeps unknown API paths a plain 404. Keep in step with
+    // frontend/src/Router.tsx.
+    const frontendPages = ["/malen", "/video", "/tasks", "/huds", "/einstellungen"];
+    app.get(frontendPages, (req: Request, res: Response) => {
+      res.sendFile(path.resolve(frontendDist, "index.html"));
+    });
 
     // two registrations, one handler: express routes match one path
     // segment per :param, so hud/<id> needs its own route (#58). The

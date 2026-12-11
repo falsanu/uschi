@@ -36,7 +36,7 @@ export function tokensSuffix(status: StatusData): string {
 }
 
 /**
- * The subtle version line at the bottom of the UschiConfigurator
+ * The subtle version line at the bottom of every page
  * (issue #44): "Uschi v1.0.0", the value from GET /api/status - never
  * hardcoded in the build (ADR-0004). Since #47 it carries the Mistral
  * token consumption when the endpoint reports it. Hidden until the

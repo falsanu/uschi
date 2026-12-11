@@ -52,6 +52,10 @@ export function TasksPanel() {
   const load = async () => {
     try {
       const response = await client.get<TasksData>('/api/tasks');
+      // a misrouted request (e.g. an HTML page) must not crash the page
+      if (!Array.isArray(response.data?.kids) || !Array.isArray(response.data?.persons)) {
+        throw new Error('unexpected /api/tasks response');
+      }
       setData(response.data);
       setChoreForm((previous) => {
         const next: Record<string, ChoreSet> = {};

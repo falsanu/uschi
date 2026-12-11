@@ -74,7 +74,8 @@ export function parsePropfind(xml: string): NextcloudVideo[] {
     const fileId = tag(block, "fileid");
     if (!href || !fileId || !VIDEO.test(type)) continue;
     const name = decodeURIComponent(href.replace(/\/+$/, "").split("/").pop() ?? "");
-    if (!isPlainName(name)) continue;
+    // hidden files: e.g. the transcoder's ".<name>.part.mp4" in progress
+    if (!isPlainName(name) || name.startsWith(".")) continue;
     videos.push({ name, fileId, size: Number(tag(block, "getcontentlength") ?? 0), type });
   }
   return videos.sort((a, b) => a.name.localeCompare(b.name, "de"));

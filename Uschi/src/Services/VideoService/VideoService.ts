@@ -23,7 +23,8 @@ export class VideoService extends Service {
       "--led-panel-type=FM6126A",
       // hardware pulsing unless LED_HARDWARE_PULSE=0 (ADR-0011)
       ...(process.env.LED_HARDWARE_PULSE === "0" ? ["--led-no-hardware-pulse"] : []),
-      "--led-no-drop-privs",
+      // no --led-no-drop-privs: after the hardware init the viewer drops
+      // root and decodes web videos (#75) as the unprivileged daemon user
       // Same GPIO slowdown the Node services use (gpioSlowdown: 4).
       // The C++ default of 1 flickers badly on a Pi 4.
       "--led-slowdown-gpio=4",

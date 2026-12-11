@@ -102,6 +102,32 @@ function ambienceBrightness(): number {
   return AMBIENCE_BRIGHTNESS_DEFAULT;
 }
 
+/**
+ * Content dimming for the campfire (issue #70): scales the fire
+ * palette's colors down while the matrix PWM brightness stays high.
+ * The FM6126A stripes come from short PWM pulses at low brightness
+ * values, not from the pixel values - a dark palette on full-length
+ * pulses should stay calm where the same look via brightness(13)
+ * flickered.
+ *
+ * Tunable via LED_AMBIENCE_CONTENT_SCALE (0-1, default 1 = untouched).
+ */
+function contentScale(): number {
+  const value = Number(process.env.LED_AMBIENCE_CONTENT_SCALE);
+  if (value > 0 && value <= 1) {
+    return value;
+  }
+  return 1;
+}
+
+/** Scales a 0xRRGGBB color towards black by the given factor. */
+function scaleColor(rgb: number, scale: number): number {
+  const r = Math.round(((rgb >> 16) & 0xff) * scale);
+  const g = Math.round(((rgb >> 8) & 0xff) * scale);
+  const b = Math.round((rgb & 0xff) * scale);
+  return (r << 16) | (g << 8) | b;
+}
+
 /** The campfire's wandering hot spot in the seed row. */
 interface HotSpot {
   x: number;
@@ -134,7 +160,7 @@ export class AmbienceModule implements Module {
   private heatWidth = 0;
   private hotSpot: HotSpot = { x: 0, vx: 0 };
   private flares: Flare[] = [];
-  private palette = firePalette();
+  private palette: number[] = [];
   /** Flicker-gate experiment switch: freeze the simulation and only
    * re-render the same frame - separates content artifacts from
    * scan artifacts (LED_AMBIENCE_FREEZE=1). */
@@ -144,6 +170,9 @@ export class AmbienceModule implements Module {
     this.preset = preset;
     this.name = preset;
     this.rand = rand;
+    const scale = contentScale();
+    this.palette =
+      scale === 1 ? firePalette() : firePalette().map((c) => scaleColor(c, scale));
   }
 
   start(): void {}

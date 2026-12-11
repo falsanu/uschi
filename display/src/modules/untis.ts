@@ -652,14 +652,21 @@ export class UntisFeed {
   failed = false;
   private updater: NodeJS.Timeout | null = null;
   private first: Promise<void> | null = null;
+  /** Running modules on this feed: one login serves all untis modules. */
+  private users = 0;
 
   constructor(
     private readonly kidName: string,
     private readonly fetcher: (from: Date) => Promise<UntisData>
   ) {}
 
-  /** Idempotent: the plan, homework and exam pages all call it. */
+  /**
+   * Counted: every untis module (the combined route, the plan, the
+   * homework and the exams module) starts the shared feed; the first
+   * start fetches and sets the interval, the others await that fetch.
+   */
   start(): Promise<void> {
+    this.users++;
     if (this.updater && this.first) {
       return this.first;
     }
@@ -668,7 +675,12 @@ export class UntisFeed {
     return this.first;
   }
 
+  /** The interval ends when the last module stopped. */
   stop(): void {
+    this.users = Math.max(0, this.users - 1);
+    if (this.users > 0) {
+      return;
+    }
     if (this.updater) {
       clearInterval(this.updater);
       this.updater = null;
@@ -704,6 +716,8 @@ const EXAM_COLOR = 0xd040ff;
 /** The School module's box color for the week grid. */
 const GRID_COLOR = 0x075078;
 const EXAMS_PER_PAGE = 3;
+/** A gap between draws longer than this means: hidden by a rotation. */
+const PAUSE_MS = 3000;
 /** The usual content area of the 192x128 panel, before the first draw. */
 const DEFAULT_AREA: DrawArea = { x: 3, y: 27, width: 186, height: 82 };
 
@@ -797,7 +811,10 @@ export interface UntisKid {
   feed: UntisFeed;
 }
 
+export type UntisView = "plan" | "homework" | "exams";
+
 type UntisPage =
+  | { kid: UntisKid; kind: "loading" }
   | { kid: UntisKid; kind: "plan" }
   | { kid: UntisKid; kind: "homework"; indices: number[]; font: "text" | "small"; total: number }
   | { kid: UntisKid; kind: "exams"; page: number; pages: number };
@@ -810,28 +827,50 @@ type UntisPage =
  * rebuilt whenever the sequence wraps around.
  */
 export class UntisModule implements Module {
-  readonly name = "untis";
+  readonly name: string;
   private pages: UntisPage[] = [];
   private pageIndex = 0;
   private pageStartedAt: number | null = null;
+  private lastDrawAt: number | null = null;
+  private started = false;
 
+  /**
+   * views: which pages this module shows - all three for the combined
+   * untis route, one for untis-plan / untis-homework / untis-exams,
+   * which a custom HUD can rotate on their own.
+   */
   constructor(
     private readonly kids: UntisKid[],
     private readonly fonts: { titleFont: FontInstance; textFont: FontInstance; smallFont: FontInstance },
-    private readonly timing: UntisTiming = DEFAULT_UNTIS_TIMING
+    private readonly timing: UntisTiming = DEFAULT_UNTIS_TIMING,
+    private readonly views: UntisView[] = ["plan", "homework", "exams"],
+    name = "untis"
   ) {
     if (!kids.length) {
       throw new Error("UntisModule needs at least one kid");
     }
+    if (!views.length) {
+      throw new Error("UntisModule needs at least one view");
+    }
+    this.name = name;
   }
 
   async start(): Promise<void> {
     this.pages = [];
     this.pageStartedAt = null;
+    this.lastDrawAt = null;
+    if (this.started) {
+      return; // balanced with stop(): the shared feeds are counted
+    }
+    this.started = true;
     await Promise.all(this.kids.map((kid) => kid.feed.start()));
   }
 
   stop(): void {
+    if (!this.started) {
+      return;
+    }
+    this.started = false;
     for (const kid of this.kids) {
       kid.feed.stop();
     }
@@ -844,27 +883,37 @@ export class UntisModule implements Module {
 
   private buildPages(now: Date, area: DrawArea): UntisPage[] {
     const pages: UntisPage[] = [];
+    const show = (view: UntisView) => this.views.includes(view);
     for (const kid of this.kids) {
-      pages.push({ kid, kind: "plan" });
       if (!kid.feed.loaded) {
+        // a short placeholder until the first data arrives
+        pages.push({ kid, kind: "loading" });
         continue;
       }
-      const homework = kid.feed.data.homework ?? [];
-      const groups = homeworkPages(homework, this.homeworkLayout(area));
-      // no homework still gets one page: "Keine offenen Hausaufgaben"
-      for (const { indices, font } of groups.length ? groups : [{ indices: [], font: "text" as const }]) {
-        pages.push({ kid, kind: "homework", indices, font, total: homework.length });
+      if (show("plan")) {
+        pages.push({ kid, kind: "plan" });
       }
-      const exams = upcomingExams(kid.feed.data.exams ?? [], now);
-      const examPages = Math.max(1, Math.ceil(exams.length / EXAMS_PER_PAGE));
-      for (let page = 0; page < examPages; page++) {
-        pages.push({ kid, kind: "exams", page, pages: examPages });
+      if (show("homework")) {
+        const homework = kid.feed.data.homework ?? [];
+        const groups = homeworkPages(homework, this.homeworkLayout(area));
+        // no homework still gets one page: "Keine offenen Hausaufgaben"
+        for (const { indices, font } of groups.length ? groups : [{ indices: [], font: "text" as const }]) {
+          pages.push({ kid, kind: "homework", indices, font, total: homework.length });
+        }
+      }
+      if (show("exams")) {
+        const exams = upcomingExams(kid.feed.data.exams ?? [], now);
+        const examPages = Math.max(1, Math.ceil(exams.length / EXAMS_PER_PAGE));
+        for (let page = 0; page < examPages; page++) {
+          pages.push({ kid, kind: "exams", page, pages: examPages });
+        }
       }
     }
     return pages;
   }
 
   private pageSeconds(page: UntisPage): number {
+    if (page.kind === "loading") return 2;
     if (page.kind === "plan") return this.timing.planSeconds;
     if (page.kind === "homework") {
       return page.total ? this.timing.homeworkSeconds : Math.min(5, this.timing.homeworkSeconds);
@@ -880,6 +929,12 @@ export class UntisModule implements Module {
       this.pageIndex = 0;
       this.pageStartedAt = nowMs;
     }
+    // hidden in a rotation (no draws for a while): the hidden time does
+    // not count, the next slot continues on the page where it left off
+    if (this.lastDrawAt !== null && nowMs - this.lastDrawAt > PAUSE_MS) {
+      this.pageStartedAt += nowMs - this.lastDrawAt;
+    }
+    this.lastDrawAt = nowMs;
     // advance by wall clock (ADR-0002), several pages if frames were sparse
     while (nowMs - (this.pageStartedAt as number) >= this.pageSeconds(this.pages[this.pageIndex]) * 1000) {
       this.pageStartedAt = (this.pageStartedAt as number) + this.pageSeconds(this.pages[this.pageIndex]) * 1000;
@@ -918,7 +973,7 @@ export class UntisModule implements Module {
     };
 
     const feed = page.kid.feed;
-    if (!feed.loaded) {
+    if (!feed.loaded || page.kind === "loading") {
       message(feed.failed ? "Untis nicht erreichbar" : "lade Untis...");
       return;
     }

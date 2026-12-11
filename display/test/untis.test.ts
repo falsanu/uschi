@@ -205,6 +205,16 @@ const texts = (m: UntisModule) => {
   return r.textOps.map((t) => t.text);
 };
 const at = (time: string) => vi.setSystemTime(new Date(time));
+/** Keeps drawing once a second up to the time: the module stays visible. */
+const watch = (m: UntisModule, time: string) => {
+  const end = new Date(time).getTime();
+  for (let t = Date.now() + 1000; t < end; t += 1000) {
+    vi.setSystemTime(t);
+    texts(m);
+  }
+  vi.setSystemTime(end);
+  return texts(m);
+};
 
 describe("UntisModule", () => {
   const data: UntisData = {
@@ -228,18 +238,14 @@ describe("UntisModule", () => {
     m.stop();
 
     expect(texts(m)).toEqual(expect.arrayContaining(["Helena", "ab 14.12.", "Mo", "Fr", "08:00", "09:45", "KA De", "Sp", "Mu"]));
-    at("2026-12-12T10:00:19");
-    expect(texts(m)).toContain("KA De");
-    at("2026-12-12T10:00:20");
-    const page = texts(m);
+    expect(watch(m, "2026-12-12T10:00:19")).toContain("KA De");
+    const page = watch(m, "2026-12-12T10:00:20");
     // both fit completely: one page, the whole texts, nothing cut off
     expect(page).toEqual(expect.arrayContaining(["Hausaufgaben 1-2/2", "bis Mi 16.12.", "Ma", "bis Do 17.12.", "Ku", "Bild fertig"]));
     expect(page.join(" ")).toContain("Berichtigung aller Aufgaben im Heft");
     expect(page.join(" ")).not.toContain("…");
-    at("2026-12-12T10:00:35");
-    expect(texts(m)).toEqual(expect.arrayContaining(["1 Arbeiten", "Mo 14.12. 08:00", "KA De", "Ballade"]));
-    at("2026-12-12T10:00:50");
-    expect(texts(m)).toContain("ab 14.12.");
+    expect(watch(m, "2026-12-12T10:00:35")).toEqual(expect.arrayContaining(["1 Arbeiten", "Mo 14.12. 08:00", "KA De", "Ballade"]));
+    expect(watch(m, "2026-12-12T10:00:50")).toContain("ab 14.12.");
   });
 
   it("shows a short page without homework and the empty hints", async () => {
@@ -253,10 +259,39 @@ describe("UntisModule", () => {
     await m.start();
     m.stop();
     expect(texts(m)).toContain("Keine Stunden in dieser Woche");
-    at("2026-12-12T10:00:20");
-    expect(texts(m)).toContain("Keine offenen Hausaufgaben");
-    at("2026-12-12T10:00:25");
-    expect(texts(m)).toContain("Keine Arbeiten angekündigt");
+    expect(watch(m, "2026-12-12T10:00:20")).toContain("Keine offenen Hausaufgaben");
+    expect(watch(m, "2026-12-12T10:00:25")).toContain("Keine Arbeiten angekündigt");
+  });
+
+  it("single-view modules share one feed and pause while hidden", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    at("2026-12-12T10:00");
+    const fetcher = vi.fn(async () => data);
+    const feed = feedOf(fetcher);
+    const kids = [{ name: "Helena", feed }];
+    const homework = new UntisModule(kids, allFonts, { ...timing, homeworkSeconds: 10 }, ["homework"], "untis-homework");
+    const exams = new UntisModule(kids, allFonts, timing, ["exams"], "untis-exams");
+    await homework.start();
+    await exams.start();
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(homework.name).toBe("untis-homework");
+
+    // homework only: no week grid, no exams
+    let t = texts(homework);
+    expect(t).toContain("Hausaufgaben 1-2/2");
+    expect(t).not.toContain("Mo");
+    expect(texts(exams)).toContain("1 Arbeiten");
+
+    // hidden for a minute by a rotation: the page did not run out meanwhile
+    at("2026-12-12T10:00:05");
+    texts(homework);
+    at("2026-12-12T10:01:05");
+    expect(texts(homework)).toContain("Hausaufgaben 1-2/2");
+
+    // the feed keeps running until the last module stopped
+    homework.stop();
+    homework.stop(); // balanced: a second stop changes nothing
+    exams.stop();
   });
 
   it("shows a hint before the first success", async () => {

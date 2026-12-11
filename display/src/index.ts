@@ -4,7 +4,7 @@ import { Module } from "@uschi/renderer";
 import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/real";
 import { DisplayHeader } from "./header.js";
 import { SchoolModule, LessonPlan } from "./modules/school.js";
-import { UntisModule, UntisClient, UntisFeed, untisAccountsFromEnv, untisTimingFromEnv } from "./modules/untis.js";
+import { UntisModule, UntisClient, UntisFeed, untisAccountsFromEnv, untisTimingFromEnv, type UntisView } from "./modules/untis.js";
 import { WeatherWidget, WeatherModule } from "./modules/weather.js";
 import { WeatherWeekModule } from "./modules/weatherweek.js";
 import { CalendarModule } from "./modules/calendar.js";
@@ -251,21 +251,22 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   // module per configured kid, registered only with complete logins.
   // Standalone route only - deliberately not in the school rotation.
   const untisAccounts = untisAccountsFromEnv(process.env);
-  // untis route: per kid week grid, one page per open homework, the
-  // exams; its own page sequence (timings from UNTIS_*_SECONDS)
-  const untisRoute = () =>
-    new UntisModule(
-      untisAccounts.map((account) => {
-        const client = new UntisClient(account);
-        return { name: account.name, feed: new UntisFeed(account.name, (today) => client.fetchAll(today)) };
-      }),
-      {
-        titleFont: fonts.titleFont,
-        textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
-        smallFont: fonts.smallFont, // 4x6: the week grid, like the School module
-      },
-      untisTimingFromEnv(process.env)
-    );
+  // untis: one shared feed per kid (one login per update, counted
+  // starts) behind four routes - the combined untis route and one
+  // module per page kind for custom HUDs: untis-plan, untis-homework,
+  // untis-exams. Timings from UNTIS_*_SECONDS.
+  const untisKids = untisAccounts.map((account) => {
+    const client = new UntisClient(account);
+    return { name: account.name, feed: new UntisFeed(account.name, (today) => client.fetchAll(today)) };
+  });
+  const untisFonts = {
+    titleFont: fonts.titleFont,
+    textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+    smallFont: fonts.smallFont, // 4x6: the week grid, like the School module
+  };
+  const untisTiming = untisTimingFromEnv(process.env);
+  const untisRoute = (name: string, views?: UntisView[]) => () =>
+    new UntisModule(untisKids, untisFonts, untisTiming, views, name);
 
   // kids news (issue #35): one service per factory call - the standalone
   // module and a kids footer each get their own instance. The translation
@@ -311,7 +312,10 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   }
   // untis (issue #26): the live timetable route
   if (untisAccounts.length) {
-    registry["untis"] = untisRoute;
+    registry["untis"] = untisRoute("untis");
+    registry["untis-plan"] = untisRoute("untis-plan", ["plan"]);
+    registry["untis-homework"] = untisRoute("untis-homework", ["homework"]);
+    registry["untis-exams"] = untisRoute("untis-exams", ["exams"]);
   }
   registry["soccer-bl1"] = () => new SoccerModule("bl1", fonts);
   registry["soccer-bl2"] = () => new SoccerModule("bl2", fonts);

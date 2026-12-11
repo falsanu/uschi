@@ -41,6 +41,7 @@ export function AppLayout() {
               onClick={toggle}
               hiddenFrom="md"
               size="sm"
+              color="var(--mantine-primary-color-filled)"
               aria-label="Navigation"
             />
             <UnstyledButton

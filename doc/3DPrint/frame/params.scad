@@ -9,13 +9,13 @@ rows = 2;
 fit  = 0.4;          // Luft rundum zwischen Panelfeld und Rahmen
 
 /* [Rahmen] */
-rim     = 20;        // sichtbarer Rand vorne
-depth   = 70;        // Gesamttiefe
+rim     = 20;        // Abstand Panelkante bis Außenkante (Schattenfuge + Rahmenfläche)
+depth   = 70;        // Gesamttiefe ab Rahmenvorderkante
 wall    = 3;         // Außenwand
-lip     = 3;         // Frontblende
-glass   = 3;         // Nut für Rauchglas (Dicke)
-glass_overlap = 6;   // wie weit die Scheibe unter die Blende greift
-guide   = 2;         // Führungswand direkt am Panelrand
+face_t  = 3;         // Stärke der sichtbaren Rahmenfläche vorne
+shadow  = 8;         // Schattenfuge zwischen Panelkante und Rahmen
+return_t = 3;        // Innenwand der Schattenfuge
+proud   = 4;         // so weit steht das Panel vor der Rahmenvorderkante ("schwebt")
 ledge   = 3;         // Halteleiste hinter dem Panel
 ledge_in = 16;       // wie weit die Halteleiste über die Panelrückseite greift
 
@@ -30,8 +30,7 @@ field_w = cols * panel_size;               // 480
 field_h = rows * panel_size;               // 320
 outer_w = field_w + 2 * rim;               // 520
 outer_h = field_h + 2 * rim;               // 360
-glass_z = lip;                             // Scheibe liegt direkt hinter der Blende
-panel_z = lip + glass;                     // Vorderseite der Panels
+panel_z = -proud;                          // Vorderseite der Panels (vor dem Rahmen)
 back_z  = panel_z + panel_depth;           // Rückseite der Panels
 split_x = field_w / 2;                     // Stoß oben/unten
 split_y = field_h / 2;                     // Stoß links/rechts (= Panelfuge)

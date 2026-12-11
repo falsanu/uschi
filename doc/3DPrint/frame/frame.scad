@@ -1,6 +1,7 @@
 // Uschi LED-Rahmen (Issue #72).
 // Teil wählen mit -D 'part="..."':
 //   assembly    Gesamtansicht mit Panels (nur Vorschau)
+//   front       Ansicht von vorn, zusammengebaut
 //   corner_bl / corner_br / corner_tl / corner_tr   die vier L-Ecken (druckfertig, Front nach unten)
 //   splice      Verbindungslasche (4× drucken)
 //   full        ganzer Rahmen in einem Stück (nur Vorschau, passt nicht aufs Bett)
@@ -57,12 +58,10 @@ module frame_full() {
         union() {
             // Außenwand
             ring(rim, rim - wall, 0, depth);
-            // Frontblende
-            ring(rim, 0, 0, lip);
-            // Scheibenzone: massiv bis zur Glaskante, innen Tasche für die Rauchglasscheibe
-            ring(rim, glass_overlap + fit, lip, panel_z);
-            // Führungswand am Panelrand
-            ring(fit + guide, fit, panel_z, back_z);
+            // Sichtbare Rahmenfläche vorne, endet an der Schattenfuge
+            ring(rim, shadow, 0, face_t);
+            // Innenwand der Schattenfuge, reicht bis zur Halteleiste
+            ring(shadow + return_t, shadow, 0, back_z);
             // Halteleiste hinter dem Panel, wird in die Messingeinsätze geschraubt
             ring(rim - E, -ledge_in, back_z, back_z + ledge);
             // Hinterer Flansch mit 45°-Fase, damit er ohne Stützen druckbar ist (Front nach unten)
@@ -81,13 +80,13 @@ module frame_full() {
         // Aussparungen für die Connector an den Panelfugen
         for (c = [1 : cols - 1]) {
             x = c * panel_size;
-            box(x - seam_cut, -fit, x + seam_cut, ledge_in + E, back_z - E, back_z + ledge + E);
-            box(x - seam_cut, field_h - ledge_in - E, x + seam_cut, field_h + fit, back_z - E, back_z + ledge + E);
+            box(x - seam_cut, fit, x + seam_cut, ledge_in + E, back_z - E, back_z + ledge + E);
+            box(x - seam_cut, field_h - ledge_in - E, x + seam_cut, field_h - fit, back_z - E, back_z + ledge + E);
         }
         for (r = [1 : rows - 1]) {
             y = r * panel_size;
-            box(-fit, y - seam_cut, ledge_in + E, y + seam_cut, back_z - E, back_z + ledge + E);
-            box(field_w - ledge_in - E, y - seam_cut, field_w + fit, y + seam_cut, back_z - E, back_z + ledge + E);
+            box(fit, y - seam_cut, ledge_in + E, y + seam_cut, back_z - E, back_z + ledge + E);
+            box(field_w - ledge_in - E, y - seam_cut, field_w - fit, y + seam_cut, back_z - E, back_z + ledge + E);
         }
         // Lüftungsschlitze oben und unten
         vz = (back_z + ledge + depth - flange_t - flange) / 2;
@@ -147,7 +146,10 @@ module panels() {
     color("#ff3c78", 0.9) translate([0, 0, panel_z - 0.2]) cube([field_w, field_h, 0.2]);
 }
 
-if (part == "assembly") {
+if (part == "front") {
+    color("#d8d8d8") frame_full();
+    panels();
+} else if (part == "assembly") {
     gap = 6; // Explosionsabstand zwischen den Ecken
     for (qx = [0, 1], qy = [0, 1])
         translate([qx * gap, qy * gap, 0]) color(["#3a7bd5", "#5aa0e6", "#2f6bbf", "#4b8fdd"][qx + 2 * qy]) corner(qx, qy);
@@ -158,7 +160,7 @@ if (part == "assembly") {
     // Querschnitt durch den unteren Rahmenschenkel, mit Panel
     intersection() {
         union() { frame_full(); panels(); }
-        box(100, -rim - 1, 130, 60, -1, depth + 1);
+        box(100, -rim - 1, 130, 60, panel_z - 1, depth + 1);
     }
 } else if (part == "full") {
     frame_full();

@@ -2,6 +2,8 @@
 
 Parametrischer Rahmen für die 3×2 LED-Matrix (6 Panels à 160×160 mm), gedruckt auf dem Snapmaker U1 (270×270 mm).
 
+Stil: Das Panel soll im Rahmen schweben. Es steht 4 mm vor der Rahmenvorderkante, ringsum läuft eine 8 mm breite Schattenfuge, und gehalten wird es nur von hinten. Sichtbar bleiben 12 mm Rahmenfläche.
+
 | Datei | Inhalt |
 | --- | --- |
 | `params.scad` | alle Maße: Panel, Rand, Tiefe, Lochbild der Messingeinsätze |
@@ -17,11 +19,11 @@ openscad -o stl/template.stl template.scad
 for p in corner_bl corner_br corner_tl corner_tr splice; do openscad -D "part=\"$p\"" -o stl/$p.stl frame.scad; done
 ```
 
-`part="assembly"` zeigt alles zusammen mit angedeuteten Panels, `part="section"` einen Querschnitt.
+`part="assembly"` zeigt alles von hinten mit angedeuteten Panels, `part="front"` die Vorderansicht, `part="section"` einen Querschnitt.
 
 ## Druckhinweise
 
-- Ecken mit der Front nach unten drucken (je 260×180×70 mm). Die Halteleiste hinter dem Panel ragt 16 mm frei nach innen und braucht dort Stützen.
+- Ecken mit der Front nach unten drucken (je 260×180×70 mm). Die Halteleiste hinter dem Panel ragt 24 mm frei nach innen (über Schattenfuge und Panelrand) und braucht dort Stützen.
 - Laschen 4× drucken, flach.
 - Schablone flach, 1,2 mm.
 
@@ -31,6 +33,6 @@ for p in corner_bl corner_br corner_tl corner_tr splice; do openscad -D "part=\"
 2. Vier Ecken um das Panelfeld legen, an den Stößen hinten mit den Laschen und M3-Schrauben verbinden.
 3. Halteleiste mit M3-Schrauben in die Messingeinsätze an den Außenkanten schrauben.
 
-Die Rauchglasscheibe für die Nut muss 492×332×3 mm groß sein (sie greift 6 mm unter die Blende).
+Eine Rauchglasscheibe wäre im Schwebe-Stil 480×320 mm groß und säße direkt auf den Panels.
 
 Noch offen laut Issue: Querstrebe mit Pi- und Netzteilhalter, Schlüssellöcher, Füße.

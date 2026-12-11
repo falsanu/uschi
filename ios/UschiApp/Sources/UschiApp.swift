@@ -34,15 +34,15 @@ struct UschiApp: App {
 }
 
 /// The areas of the app, reachable from the tab bar (iPhone) or the
-/// sidebar (iPad, like the reference app's session list). Todos are the
-/// everyday tool and sit above Tasks.
+/// sidebar (iPad, like the reference app's session list), in Jan's order:
+/// Module, Video, Tasks, Text first (the iPhone tab bar shows four plus More).
 enum Destination: String, Hashable, CaseIterable, Identifiable {
     case modules
-    case text
-    case draw
     case video
-    case todos
     case tasks
+    case text
+    case todos
+    case draw
     case settings
 
     var id: String { rawValue }

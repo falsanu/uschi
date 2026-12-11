@@ -39,6 +39,7 @@ describe("parsePropfind", () => {
     ${entry("/remote.php/dav/files/uschi/Videos/Zebra.mp4", "video/mp4", "12")}
     ${entry("/remote.php/dav/files/uschi/Videos/Unterordner/", "", "13", true)}
     ${entry("/remote.php/dav/files/uschi/Videos/notes.txt", "text/plain", "14")}
+    ${entry("/remote.php/dav/files/uschi/Videos/.Zebra.part.mp4", "video/mp4", "16")}
     ${entry("/remote.php/dav/files/uschi/Videos/Affe%20tanzt.gif", "image/gif", "15")}
   </d:multistatus>`;
 

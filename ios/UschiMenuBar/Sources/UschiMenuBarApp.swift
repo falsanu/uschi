@@ -5,6 +5,7 @@ struct UschiMenuBarApp: App {
     @StateObject private var settings = SettingsStore()
     @StateObject private var model: MenuBarModel
     @StateObject private var autostart: AutostartController
+    @StateObject private var video: VideoModel
     private let client: UschiClient
 
     init() {
@@ -20,6 +21,7 @@ struct UschiMenuBarApp: App {
             appVersion: VersionInfo.appVersion() ?? "—"
         ))
         _autostart = StateObject(wrappedValue: AutostartController())
+        _video = StateObject(wrappedValue: VideoModel(client: client))
 
         // headless smoke verification (see MenuBarSmoke)
         if CommandLine.arguments.contains("--smoke") {
@@ -29,12 +31,13 @@ struct UschiMenuBarApp: App {
 
     var body: some Scene {
         MenuBarExtra("Uschi", image: "MenuBarIcon") {
-            MenuBarContentView(model: model, settings: settings, autostart: autostart)
+            MenuBarContentView(model: model, settings: settings, autostart: autostart, video: video)
                 // refreshes the "Uschi v…" line and the custom HUDs every
                 // time the menu opens
                 .task {
                     await model.refreshVersion()
                     await model.refreshHuds()
+                    await video.load()
                 }
                 .onAppear {
                     client.baseURL = settings.baseURL

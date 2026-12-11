@@ -11,6 +11,7 @@ struct MenuBarContentView: View {
     @ObservedObject var model: MenuBarModel
     @ObservedObject var settings: SettingsStore
     @ObservedObject var autostart: AutostartController
+    @ObservedObject var video: VideoModel
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -41,6 +42,40 @@ struct MenuBarContentView: View {
                 }
             }
             .pickerStyle(.inline)
+        }
+
+        Divider()
+
+        // video (#75): link field, last links, Nextcloud folder, stop
+        TextField("Video-Link (MP4, WebM, HLS, GIF)", text: $video.link)
+            .textFieldStyle(.roundedBorder)
+            .autocorrectionDisabled()
+            .frame(width: 260)
+            .onSubmit { Task { await video.playLink() } }
+        HStack {
+            Button("Abspielen") { Task { await video.playLink() } }
+                .disabled(!video.canPlayLink)
+            Button("Video stoppen") { Task { await video.stop() } }
+        }
+        if let error = video.errorText {
+            Text(error)
+                .foregroundStyle(.red)
+                .lineLimit(2)
+                .frame(maxWidth: 260)
+        }
+        if !video.recent.isEmpty {
+            Menu("Zuletzt gespielt") {
+                ForEach(video.recent, id: \.self) { link in
+                    Button(link) { Task { await video.play(link) } }
+                }
+            }
+        }
+        if !video.cloud.isEmpty {
+            Menu("Nextcloud") {
+                ForEach(video.cloud) { item in
+                    Button(item.name) { Task { await video.play(item) } }
+                }
+            }
         }
 
         Divider()

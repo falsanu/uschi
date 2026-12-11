@@ -72,6 +72,9 @@ ssh ${SSH_OPTS} "${REMOTE}" '
     rm -rf /tmp/rpi-rgb-led-matrix
     echo "video-viewer built"
   fi
+  # the viewer drops root after the hardware init and runs as daemon (#75):
+  # the Video folder and its files must be readable for it
+  chmod 755 /opt/uschi2026/Video
 '
 
 step "7/7 systemd service ${SERVICE_NAME}"

@@ -311,6 +311,8 @@ Modules and their frontend routes:
 - standalone C++ application (`video-viewer`); the host passes a path to a
   file. The only display program that is not a module, by design.
 - The video should be prepared (scaled to LED screen size) in order to reduce flickering through heavy computing. See https://github.com/hzeller/rpi-rgb-led-matrix for further information.
+- The viewer drops root after the hardware init (no `--led-no-drop-privs`)
+  and runs as `daemon`: `Video/` and `VIDEO_FILE` must be world-readable.
 - **Video links (#75):** `POST /api/video` with `{ "url": "https://…" }` plays
   a video from the web once: MP4/MOV (H.264), WebM, HLS (`.m3u8`), GIF. Only
   http(s) links; the webserver checks the link first (HEAD, ranged-GET

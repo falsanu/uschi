@@ -320,7 +320,9 @@ Modules and their frontend routes:
   `GET /api/video` lists the last 5 links (`data/video-links.json`, never
   synced). Nextcloud share links work with `/download` appended. Nothing
   extra to install: the video-viewer's FFmpeg opens https itself. Tested on
-  klaus: 360p/30 fps and 1080p/60 fps H.264 decode every frame.
+  klaus (Pi 4, 2 free cores): up to 1080p at 30 fps plays in real time
+  (360p ~12 %, 720p ~25 %, 1080p ~64 % per core); 1080p at 60 fps is too
+  much and plays at roughly half speed.
 
 ### Building blocks
 - [packages/renderer](../packages/renderer) — the Renderer abstraction every

@@ -113,3 +113,38 @@ import Foundation
     #expect(model.activeRoute == "hud/wochenende")
     #expect(started == ["hud/wochenende"])
 }
+
+// The live search: typing filters case-insensitively over the labels
+// of catalog, custom HUDs and "off"; an empty search shows everything.
+@MainActor
+@Test func searchFiltersTheEntriesByLabel() async {
+    let model = MenuBarModel(
+        fetchHuds: {
+            [ServiceEntry(route: "hud/flitzer", label: "Flitzer-HUD", icon: "square.grid.2x2")]
+        }
+    )
+    await model.refreshHuds()
+
+    // without a search: catalog + hud + off
+    #expect(model.filteredEntries.count == serviceCatalog.count + 2)
+
+    model.searchText = "fl"
+    let labels = model.filteredEntries.map(\.label)
+    #expect(labels.contains("Fluidd"))
+    #expect(labels.contains("Flitzer-HUD"))
+    #expect(!labels.contains("HUD"))
+    #expect(!labels.contains("Aus"))
+    #expect(labels.count == 2)
+
+    // whitespace-only counts as no search
+    model.searchText = "   "
+    #expect(model.filteredEntries.count == serviceCatalog.count + 2)
+
+    // no match: empty result, the view shows "Keine Treffer"
+    model.searchText = "qq"
+    #expect(model.filteredEntries.isEmpty)
+
+    // a search term that only survives in the huds
+    model.searchText = "Flitzer"
+    #expect(model.filteredEntries.map(\.label) == ["Flitzer-HUD"])
+}

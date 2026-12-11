@@ -23,7 +23,7 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     PRODUCT_BUNDLE_IDENTIFIER: de.falsanu.uschi
-    MARKETING_VERSION: "2.5.0"
+    MARKETING_VERSION: "2.6.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -46,7 +46,7 @@ targets:
       path: UschiApp/Resources/Info.plist
       properties:
         CFBundleDisplayName: Uschi
-        CFBundleShortVersionString: "2.5.0"
+        CFBundleShortVersionString: "2.6.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
@@ -116,12 +116,12 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.falsanu.uschi.menubar
         INFOPLIST_FILE: UschiMenuBar/Resources/Info.plist
-        MARKETING_VERSION: "2.5.0"
+        MARKETING_VERSION: "2.6.0"
     info:
       path: UschiMenuBar/Resources/Info.plist
       properties:
         CFBundleDisplayName: Uschi
-        CFBundleShortVersionString: "2.5.0"
+        CFBundleShortVersionString: "2.6.0"
         CFBundleVersion: "1"
         # menu bar app: no Dock icon, no main window
         LSUIElement: true

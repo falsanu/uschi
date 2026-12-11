@@ -20,6 +20,10 @@ final class MenuBarModel: ObservableObject {
     /// The custom HUDs (GET /api/huds, issue #58) behind the built-in
     /// services; empty while the API is down or has none.
     @Published private(set) var huds: [ServiceEntry] = []
+    /// Live search over the menu entries: typing filters
+    /// case-insensitively over the labels of catalog, custom HUDs and
+    /// "off"; an empty (or whitespace-only) search shows everything.
+    @Published var searchText = ""
 
     private let startService: (_ route: String) async throws -> Void
     private let fetchVersion: () async -> String?
@@ -46,6 +50,14 @@ final class MenuBarModel: ObservableObject {
     /// The menu entries: the services from the catalog, then the custom
     /// HUDs in file order (#58), then "off".
     var allEntries: [ServiceEntry] { serviceCatalog + huds + [offEntry] }
+
+    /// The entries after the search filter: every label containing the
+    /// typed text (case-insensitive), or all entries without a search.
+    var filteredEntries: [ServiceEntry] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return allEntries }
+        return allEntries.filter { $0.label.localizedCaseInsensitiveContains(query) }
+    }
 
     /// Both IDs on one line: the app version (App-ID) and the Uschi
     /// version on the Pi (UschiID from GET /api/status). "—" marks an

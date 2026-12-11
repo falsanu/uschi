@@ -1,6 +1,6 @@
 {
   "name": "@uschi/renderer",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Renderer abstraction over the LED matrix: one drawing interface for the real hardware and for tests",
   "type": "module",
   "main": "dist/index.js",

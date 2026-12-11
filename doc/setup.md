@@ -311,6 +311,16 @@ Modules and their frontend routes:
 - standalone C++ application (`video-viewer`); the host passes a path to a
   file. The only display program that is not a module, by design.
 - The video should be prepared (scaled to LED screen size) in order to reduce flickering through heavy computing. See https://github.com/hzeller/rpi-rgb-led-matrix for further information.
+- **Video links (#75):** `POST /api/video` with `{ "url": "https://…" }` plays
+  a video from the web once: MP4/MOV (H.264), WebM, HLS (`.m3u8`), GIF. Only
+  http(s) links; the webserver checks the link first (HEAD, ranged-GET
+  fallback) and rejects webpages such as YouTube with "Das ist kein
+  Video-Link" while the old module keeps running. At the end of the video,
+  or on `POST /api/video/stop`, Uschi returns to the module that ran before.
+  `GET /api/video` lists the last 5 links (`data/video-links.json`, never
+  synced). Nextcloud share links work with `/download` appended. Nothing
+  extra to install: the video-viewer's FFmpeg opens https itself. Tested on
+  klaus: 360p/30 fps and 1080p/60 fps H.264 decode every frame.
 
 ### Building blocks
 - [packages/renderer](../packages/renderer) — the Renderer abstraction every

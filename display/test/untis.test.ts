@@ -238,4 +238,28 @@ describe("UntisClient", () => {
     await expect(client.fetchLessons(new Date(), new Date())).rejects.toThrow("no right");
     expect(methods).toEqual(["authenticate", "getTimetable", "logout"]);
   });
+
+  it("picks the child of a parent login made with the app secret", async () => {
+    const posts: any[] = [];
+    const http: any = {
+      post: vi.fn(async (url: string, body: any) => {
+        posts.push({ url, body });
+        if (body.method === "getUserData2017") {
+          expect(body.params[0].auth.otp).toMatch(/^\d{6}$/);
+          return { data: { result: {} }, headers: { "set-cookie": ["JSESSIONID=S9; Path=/WebUntis"] } };
+        }
+        if (body.method === "getTimetable") {
+          return { data: { result: [] } };
+        }
+        return { data: { result: null } };
+      }),
+      get: vi.fn(async () => ({
+        data: { data: { loginServiceConfig: { user: { personId: 16, persons: [{ id: 12, type: 5, displayName: "Muster Helena" }] } } } },
+      })),
+    };
+    const client = new UntisClient({ ...account, password: undefined, secret: "GEZDGNBV" }, http);
+    await client.fetchLessons(new Date(), new Date());
+    const timetable = posts.find((p) => p.body.method === "getTimetable");
+    expect(timetable.body.params.options.element).toEqual({ id: 12, type: 5 });
+  });
 });

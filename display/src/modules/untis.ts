@@ -33,8 +33,9 @@ export interface UntisAccount {
   /** App secret (base32) - wins over the password when both are set. */
   secret?: string;
   /**
-   * Optional student element id: needed when the login is a parent
-   * account, whose own person is not the one with a timetable.
+   * Optional student element id. A parent login picks its child on
+   * its own (the only child, or the one matching the name); this
+   * overrides that choice.
    */
   studentId?: number;
 }
@@ -271,6 +272,13 @@ function sameDay(a: Date, b: Date): boolean {
 // ---------------------------------------------------------------------
 // the WebUntis client
 
+type UntisSession = {
+  sessionId: string;
+  personId?: number;
+  personType?: number;
+  children?: Array<{ id: number; name: string }>;
+};
+
 function sessionCookie(setCookie: string[] | string | undefined): string | undefined {
   const all = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
   for (const line of all) {
@@ -326,8 +334,8 @@ export class UntisClient {
     return data.result;
   }
 
-  /** Login: session id plus the element whose timetable is shown. */
-  private async login(): Promise<{ sessionId: string; personId?: number; personType?: number }> {
+  /** Login: session id, the own person and (parent logins) the children. */
+  private async login(): Promise<UntisSession> {
     if (this.account.secret) {
       return this.secretLogin(this.account.secret);
     }
@@ -366,23 +374,53 @@ export class UntisClient {
       headers: { Cookie: this.cookies(sessionId) },
     });
     const user = config.data?.data?.loginServiceConfig?.user;
-    const person = (user?.persons ?? []).find((p: any) => p.id === user?.personId);
-    return { sessionId, personId: user?.personId, personType: person?.type };
+    const persons: any[] = user?.persons ?? [];
+    const own = persons.find((p) => p.id === user?.personId);
+    // a parent (legal guardian) login lists its children as persons
+    const children = persons
+      .filter((p) => p.type === STUDENT_TYPE && p.id !== user?.personId)
+      .map((p) => ({ id: p.id as number, name: String(p.displayName ?? "") }));
+    return { sessionId, personId: user?.personId, personType: own?.type, children };
+  }
+
+  /**
+   * Whose timetable: the configured student id, else the own person
+   * when it is a student, else the parent login's child - the only one,
+   * or the one whose name contains the kid's name.
+   */
+  private element(session: UntisSession): { id: number; type: number } {
+    if (this.account.studentId) {
+      return { id: this.account.studentId, type: STUDENT_TYPE };
+    }
+    if (session.personId && (session.personType === undefined || session.personType === STUDENT_TYPE) && !session.children?.length) {
+      return { id: session.personId, type: session.personType ?? STUDENT_TYPE };
+    }
+    const children = session.children ?? [];
+    const wanted = this.account.name.toLowerCase();
+    const child =
+      children.length === 1
+        ? children[0]
+        : children.find((c) => c.name.toLowerCase().split(/[\s,]+/).includes(wanted));
+    if (child) {
+      return { id: child.id, type: STUDENT_TYPE };
+    }
+    if (session.personId && session.personType !== undefined) {
+      return { id: session.personId, type: session.personType };
+    }
+    throw new Error(
+      `no timetable person for ${this.account.name} - set UNTIS_<KID>_STUDENT_ID`
+    );
   }
 
   async fetchLessons(from: Date, to: Date): Promise<UntisLesson[]> {
     const session = await this.login();
     try {
-      const elementId = this.account.studentId ?? session.personId;
-      const elementType = this.account.studentId ? STUDENT_TYPE : session.personType ?? STUDENT_TYPE;
-      if (!elementId) {
-        throw new Error("login has no person - set UNTIS_<KID>_STUDENT_ID for parent accounts");
-      }
+      const element = this.element(session);
       const periods = await this.rpc(
         "getTimetable",
         {
           options: {
-            element: { id: elementId, type: elementType },
+            element,
             startDate: toUntisDate(from),
             endDate: toUntisDate(to),
             showSubstText: true,

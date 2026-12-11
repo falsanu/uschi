@@ -1,7 +1,18 @@
 import { useEffect } from 'react';
 import { Outlet, NavLink as RouterNavLink, useLocation } from 'react-router-dom';
-import { AppShell, Burger, Button, Container, Group, NavLink, Text } from '@mantine/core';
+import {
+  AppShell,
+  Burger,
+  Button,
+  Container,
+  Group,
+  Image,
+  NavLink,
+  Text,
+  UnstyledButton,
+} from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import logo from '../../logo.svg';
 import { VersionFooter } from '../VersionFooter/VersionFooter';
 import { NAV_ITEMS } from './navigation';
 
@@ -32,16 +43,21 @@ export function AppLayout() {
               size="sm"
               aria-label="Navigation"
             />
-            <Text
+            <UnstyledButton
               component={RouterNavLink}
               to="/"
-              fw={900}
-              size="xl"
-              variant="gradient"
-              gradient={{ from: 'uschi.3', to: 'uschi.7' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
             >
-              Uschi
-            </Text>
+              <Image src={logo} alt="" w={32} h={32} radius="sm" />
+              <Text
+                fw={900}
+                size="xl"
+                variant="gradient"
+                gradient={{ from: 'uschi.3', to: 'uschi.7' }}
+              >
+                Uschi
+              </Text>
+            </UnstyledButton>
           </Group>
           <Group gap={4} visibleFrom="md" wrap="nowrap">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (

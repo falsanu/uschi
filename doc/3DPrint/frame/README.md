@@ -1,0 +1,36 @@
+# LED-Rahmen (Issue #72)
+
+Parametrischer Rahmen für die 3×2 LED-Matrix (6 Panels à 160×160 mm), gedruckt auf dem Snapmaker U1 (270×270 mm).
+
+| Datei | Inhalt |
+| --- | --- |
+| `params.scad` | alle Maße: Panel, Rand, Tiefe, Lochbild der Messingeinsätze |
+| `template.scad` | Testschablone fürs Lochbild (zuerst drucken) |
+| `frame.scad` | Rahmen; Teil per `part` wählen |
+| `stl/` | exportierte Teile |
+| `preview/` | Vorschaubilder |
+
+## Teile exportieren
+
+```bash
+openscad -o stl/template.stl template.scad
+for p in corner_bl corner_br corner_tl corner_tr splice; do openscad -D "part=\"$p\"" -o stl/$p.stl frame.scad; done
+```
+
+`part="assembly"` zeigt alles zusammen mit angedeuteten Panels, `part="section"` einen Querschnitt.
+
+## Druckhinweise
+
+- Ecken mit der Front nach unten drucken (je 260×180×70 mm). Die Halteleiste hinter dem Panel ragt 16 mm frei nach innen und braucht dort Stützen.
+- Laschen 4× drucken, flach.
+- Schablone flach, 1,2 mm.
+
+## Aufbau
+
+1. Schablone auf ein Panel legen. Wenn ein Loch nicht über dem Messingeinsatz sitzt, `insert_inset` / `insert_along` in `params.scad` anpassen und neu exportieren.
+2. Vier Ecken um das Panelfeld legen, an den Stößen hinten mit den Laschen und M3-Schrauben verbinden.
+3. Halteleiste mit M3-Schrauben in die Messingeinsätze an den Außenkanten schrauben.
+
+Die Rauchglasscheibe für die Nut muss 492×332×3 mm groß sein (sie greift 6 mm unter die Blende).
+
+Noch offen laut Issue: Querstrebe mit Pi- und Netzteilhalter, Schlüssellöcher, Füße.

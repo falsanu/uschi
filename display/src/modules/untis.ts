@@ -10,6 +10,10 @@ import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
  * teacher - with the running lesson highlighted, cancelled lessons red
  * and struck through, substitutions orange.
  *
+ * Besides the plan, each kid gets a homework page (open homework, due
+ * date and subject) and an exams page (announced Klassenarbeiten and
+ * tests); exam lessons are marked in the plan too.
+ *
  * Data source: the WebUntis JSON-RPC API (jsonrpc.do). Login either
  * with the user's password (`authenticate`) or with the app secret from
  * the Untis app ("Profil -> Freigaben"), which generates a TOTP like
@@ -49,6 +53,8 @@ export interface UntisLesson {
   cancelled: boolean;
   /** Substitution, room or teacher change ("irregular" in Untis). */
   changed: boolean;
+  /** Set when an exam falls into this lesson: its short kind (KA, LEK). */
+  exam?: string;
 }
 
 /** Days fetched ahead: enough to bridge weekends and short holidays. */
@@ -412,7 +418,68 @@ export class UntisClient {
     );
   }
 
-  async fetchLessons(from: Date, to: Date): Promise<UntisLesson[]> {
+  private async intern(method: string, params: Record<string, unknown>, sessionId: string): Promise<any> {
+    const secret = this.account.secret as string;
+    const now = Date.now();
+    const response = await this.http.post(
+      "/WebUntis/jsonrpc_intern.do",
+      {
+        id: "uschi",
+        method,
+        params: [{ ...params, auth: { clientTime: now, user: this.account.user, otp: totp(secret, now) } }],
+        jsonrpc: "2.0",
+      },
+      {
+        params: { m: method, school: this.account.school, v: "i2.2" },
+        headers: { Cookie: this.cookies(sessionId) },
+      }
+    );
+    if (response.data?.error) {
+      throw new Error(`${method}: ${response.data.error.message ?? "failed"}`);
+    }
+    return response.data?.result;
+  }
+
+  private async fetchHomework(sessionId: string, from: Date, to: Date): Promise<UntisHomework[]> {
+    const response = await this.http.get("/WebUntis/api/homeworks/lessons", {
+      params: { startDate: toUntisDate(addDays(from, -21)), endDate: toUntisDate(to) },
+      headers: { Cookie: this.cookies(sessionId) },
+    });
+    if (!response.data?.data) {
+      throw new Error(`homeworks: unexpected answer`);
+    }
+    return homeworkFromResponse(response.data.data, from);
+  }
+
+  private async fetchExams(sessionId: string, studentId: number, from: Date, to: Date): Promise<UntisExam[]> {
+    if (this.account.secret) {
+      // the mobile app's call - the web endpoint answers parents with 403
+      const result = await this.intern(
+        "getExams2017",
+        { id: studentId, type: "STUDENT", startDate: isoDate(from), endDate: isoDate(to) },
+        sessionId
+      );
+      return examsFromIntern(result?.exams ?? []);
+    }
+    const response = await this.http.get("/WebUntis/api/exams", {
+      params: {
+        startDate: toUntisDate(from),
+        endDate: toUntisDate(to),
+        studentId,
+        klasseId: -1,
+        withGrades: false,
+      },
+      headers: { Cookie: this.cookies(sessionId) },
+    });
+    return examsFromRest(response.data?.data?.exams ?? []);
+  }
+
+  /**
+   * One login for everything: the timetable (required - its failure
+   * fails the update), homework and exams (each guarded on its own:
+   * when one is not available the other data still arrives).
+   */
+  async fetchAll(from: Date): Promise<UntisData> {
     const session = await this.login();
     try {
       const element = this.element(session);
@@ -422,7 +489,7 @@ export class UntisClient {
           options: {
             element,
             startDate: toUntisDate(from),
-            endDate: toUntisDate(to),
+            endDate: toUntisDate(addDays(from, LOOKAHEAD_DAYS)),
             showSubstText: true,
             showLsText: true,
             subjectFields: ["name", "longname"],
@@ -432,7 +499,23 @@ export class UntisClient {
         },
         session.sessionId
       );
-      return lessonsFromTimetable(Array.isArray(periods) ? periods : []);
+      const lessons = lessonsFromTimetable(Array.isArray(periods) ? periods : []);
+      const homework = await this.fetchHomework(session.sessionId, from, addDays(from, HOMEWORK_DAYS)).catch(
+        (error) => {
+          console.error(`[Untis] homework for ${this.account.name} unavailable:`, error?.message ?? error);
+          return undefined;
+        }
+      );
+      const exams = await this.fetchExams(session.sessionId, element.id, from, addDays(from, EXAM_DAYS)).catch(
+        (error) => {
+          console.error(`[Untis] exams for ${this.account.name} unavailable:`, error?.message ?? error);
+          return undefined;
+        }
+      );
+      if (exams) {
+        markExamLessons(lessons, exams);
+      }
+      return { lessons, homework, exams };
     } finally {
       // free the session right away; a failing logout changes nothing
       await this.rpc("logout", {}, session.sessionId).catch(() => undefined);
@@ -441,21 +524,195 @@ export class UntisClient {
 }
 
 // ---------------------------------------------------------------------
+// homework and exams
+
+export interface UntisHomework {
+  due: Date;
+  subject: string;
+  text: string;
+}
+
+export interface UntisExam {
+  start: Date;
+  end: Date;
+  subject: string;
+  /** Short kind: KA (Klassenarbeit), LEK (Lernerfolgskontrolle), ... */
+  kind: string;
+  text: string;
+}
+
+export interface UntisData {
+  lessons: UntisLesson[];
+  /** undefined: not available (fetch failed or no right). */
+  homework?: UntisHomework[];
+  exams?: UntisExam[];
+}
+
+/** Homework window: due within the next weeks. */
+const HOMEWORK_DAYS = 28;
+/** Exams are announced weeks ahead. */
+const EXAM_DAYS = 56;
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+function isoDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function untisDay(date: number): Date {
+  return fromUntis(date, 0);
+}
+
+const oneLine = (text: unknown) => String(text ?? "").replace(/\s+/g, " ").trim();
+
+/** Open homework (not completed, due today or later), soonest first. */
+export function homeworkFromResponse(data: any, today: Date): UntisHomework[] {
+  const subjects = new Map<number, string>(
+    (data?.lessons ?? []).map((l: any) => [l.id, String(l.subject ?? "")])
+  );
+  const todayKey = toUntisDate(today);
+  return (data?.homeworks ?? [])
+    .filter((h: any) => !h.completed && typeof h.dueDate === "number" && h.dueDate >= todayKey)
+    .map((h: any) => ({
+      due: untisDay(h.dueDate),
+      subject: subjects.get(h.lessonId) ?? "?",
+      text: oneLine(h.text) || oneLine(h.remark),
+    }))
+    .sort((a: UntisHomework, b: UntisHomework) => a.due.getTime() - b.due.getTime());
+}
+
+export function examKind(examType: unknown): string {
+  const type = oneLine(examType);
+  const known: Record<string, string> = {
+    klassenarbeit: "KA",
+    lernerfolgskontrolle: "LEK",
+    test: "Test",
+    klausur: "Klausur",
+  };
+  return known[type.toLowerCase()] ?? (type.split(" ")[0] || "Test").slice(0, 7);
+}
+
+/** Untis writes local times with a misleading Z: "2026-12-14T08:00Z". */
+function localDateTime(value: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!m) {
+    return new Date(NaN);
+  }
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+}
+
+export function examsFromIntern(exams: any[]): UntisExam[] {
+  return exams
+    .map((e) => ({
+      start: localDateTime(String(e.startDateTime ?? "")),
+      end: localDateTime(String(e.endDateTime ?? "")),
+      subject: oneLine(e.name) || "?",
+      kind: examKind(e.examType),
+      text: oneLine(e.text),
+    }))
+    .filter((e) => !isNaN(e.start.getTime()))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+export function examsFromRest(exams: any[]): UntisExam[] {
+  return exams
+    .filter((e) => typeof e.examDate === "number")
+    .map((e) => ({
+      start: fromUntis(e.examDate, e.startTime ?? 0),
+      end: fromUntis(e.examDate, e.endTime ?? 0),
+      subject: oneLine(e.subject) || oneLine(e.name) || "?",
+      kind: examKind(e.examType),
+      text: oneLine(e.text) || oneLine(e.name),
+    }))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+/** Lessons overlapping an exam carry its kind (shown in the plan). */
+export function markExamLessons(lessons: UntisLesson[], exams: UntisExam[]): void {
+  for (const lesson of lessons) {
+    const exam = exams.find(
+      (e) => e.start.getTime() < lesson.end.getTime() && lesson.start.getTime() < e.end.getTime()
+    );
+    if (exam) {
+      lesson.exam = exam.kind;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------
+// the shared feed: one fetch per kid serves plan, homework and exams
+
+export class UntisFeed {
+  data: UntisData = { lessons: [] };
+  loaded = false;
+  failed = false;
+  private updater: NodeJS.Timeout | null = null;
+  private first: Promise<void> | null = null;
+
+  constructor(
+    private readonly kidName: string,
+    private readonly fetcher: (from: Date) => Promise<UntisData>
+  ) {}
+
+  /** Idempotent: the plan, homework and exam pages all call it. */
+  start(): Promise<void> {
+    if (this.updater && this.first) {
+      return this.first;
+    }
+    this.first = this.update();
+    this.updater = setInterval(() => void this.update(), UPDATE_MS);
+    return this.first;
+  }
+
+  stop(): void {
+    if (this.updater) {
+      clearInterval(this.updater);
+      this.updater = null;
+    }
+    this.first = null;
+  }
+
+  private async update(): Promise<void> {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    try {
+      const next = await this.fetcher(today);
+      // a homework/exam call that failed this time keeps its last list
+      this.data = {
+        lessons: next.lessons,
+        homework: next.homework ?? this.data.homework,
+        exams: next.exams ?? this.data.exams,
+      };
+      this.loaded = true;
+      this.failed = false;
+    } catch (error: any) {
+      this.failed = true;
+      console.error(`[Untis] update for ${this.kidName} failed, keeping last data:`, error?.message ?? error);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------
 // the module
 
 const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const EXAM_COLOR = 0xd040ff;
+/** Homework/exam pages: three two-line entries, 5 s per page. */
+const ENTRIES_PER_PAGE = 3;
+const PAGE_MS = 5000;
 
 function hhmm(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
-/** The day label right of the name: heute, morgen or "Mo 14.12.". */
+/** heute, morgen or "Mo 14.12.". */
 export function dayLabel(day: Date, now: Date): string {
   if (sameDay(day, now)) {
     return "heute";
   }
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  if (sameDay(day, tomorrow)) {
+  if (sameDay(day, addDays(now, 1))) {
     return "morgen";
   }
   return `${WEEKDAYS[day.getDay()]} ${day.getDate()}.${day.getMonth() + 1}.`;
@@ -473,86 +730,90 @@ export function upcomingDay(lessons: UntisLesson[], now: Date): UntisLesson[] {
   return lessons.filter((l) => sameDay(l.start, next.start) && l.end.getTime() > now.getTime());
 }
 
+export type UntisView = "plan" | "homework" | "exams";
+
+const VIEW_TITLES: Record<UntisView, string> = {
+  plan: "",
+  homework: "Hausaufgaben",
+  exams: "Arbeiten & Tests",
+};
+
+/**
+ * One page of a kid's Untis data: the plan, the open homework or the
+ * announced exams. The three pages of a kid share one UntisFeed.
+ */
 export class UntisModule implements Module {
   readonly name = "untis";
-  private lessons: UntisLesson[] = [];
-  private loaded = false;
-  private failed = false;
-  private updater: NodeJS.Timeout | null = null;
+  private shownAt: number | null = null;
+  private lastDrawAt = 0;
 
   constructor(
     private readonly kidName: string,
-    private readonly fetcher: (from: Date, to: Date) => Promise<UntisLesson[]>,
-    private readonly fonts: { titleFont: FontInstance; textFont: FontInstance }
+    private readonly feed: UntisFeed,
+    private readonly fonts: { titleFont: FontInstance; textFont: FontInstance },
+    private readonly view: UntisView = "plan"
   ) {}
 
   async start(): Promise<void> {
-    await this.update();
-    // idempotent: a second start() replaces the old interval
-    if (this.updater) {
-      clearInterval(this.updater);
-    }
-    this.updater = setInterval(() => void this.update(), UPDATE_MS);
+    this.shownAt = null;
+    await this.feed.start();
   }
 
   stop(): void {
-    if (this.updater) {
-      clearInterval(this.updater);
-      this.updater = null;
-    }
-  }
-
-  private async update(): Promise<void> {
-    const now = new Date();
-    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + LOOKAHEAD_DAYS);
-    try {
-      this.lessons = await this.fetcher(from, to);
-      this.loaded = true;
-      this.failed = false;
-    } catch (error: any) {
-      this.failed = true;
-      console.error(
-        `[Untis] update for ${this.kidName} failed, keeping last lessons:`,
-        error?.message ?? error
-      );
-    }
+    this.feed.stop();
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
     const { titleFont, textFont } = this.fonts;
     const now = new Date();
-    const day = upcomingDay(this.lessons, now);
-
     renderer.font(titleFont);
     renderer.fgColor(NAME_COLOR);
     renderer.drawText(this.kidName, area.x, area.y);
-
     renderer.font(textFont);
-    const titleHeight = titleFont.height();
-    if (day.length) {
-      const label = dayLabel(day[0].start, now);
+
+    const top = area.y + titleFont.height() + 1;
+    const label = (text: string) => {
       renderer.fgColor(DIM_COLOR);
       renderer.drawText(
-        label,
-        area.x + area.width - textFont.stringWidth(label),
-        area.y + titleHeight - textFont.height() - 2
+        text,
+        area.x + area.width - textFont.stringWidth(text),
+        area.y + titleFont.height() - textFont.height() - 2
       );
-    }
-
-    const top = area.y + titleHeight + 1;
-    const lineHeight = textFont.height() + 2;
-    if (!day.length) {
-      const message = !this.loaded
-        ? this.failed
-          ? "Untis nicht erreichbar"
-          : "lade Stundenplan..."
-        : "Keine Schule in Sicht";
+    };
+    const message = (text: string) => {
       renderer.fgColor(DIM_COLOR);
-      renderer.drawText(message, area.x, top + 2);
+      renderer.drawText(text, area.x, top + 2);
+    };
+
+    if (!this.feed.loaded) {
+      if (VIEW_TITLES[this.view]) label(VIEW_TITLES[this.view]);
+      message(this.feed.failed ? "Untis nicht erreichbar" : "lade Untis...");
       return;
     }
+    if (this.view === "plan") {
+      this.drawPlan(renderer, area, top, now, label, message);
+    } else {
+      this.drawEntries(renderer, area, top, now, label, message);
+    }
+  }
 
+  private drawPlan(
+    renderer: Renderer,
+    area: DrawArea,
+    top: number,
+    now: Date,
+    label: (text: string) => void,
+    message: (text: string) => void
+  ): void {
+    const { textFont } = this.fonts;
+    const day = upcomingDay(this.feed.data.lessons, now);
+    if (!day.length) {
+      message("Keine Schule in Sicht");
+      return;
+    }
+    label(dayLabel(day[0].start, now));
+
+    const lineHeight = textFont.height() + 2;
     const maxLines = Math.max(1, Math.floor((area.y + area.height - top) / lineHeight));
     // column layout for the 5x8 font: time, subject, room, teacher
     const colSubject = area.x + textFont.stringWidth("00:00 ");
@@ -565,22 +826,91 @@ export class UntisModule implements Module {
       const running = lesson.start.getTime() <= now.getTime() && now.getTime() < lesson.end.getTime();
       const color = lesson.cancelled
         ? CANCELLED_COLOR
-        : lesson.changed
-          ? CHANGED_COLOR
-          : running
-            ? NOW_COLOR
-            : TEXT_COLOR;
+        : lesson.exam
+          ? EXAM_COLOR
+          : lesson.changed
+            ? CHANGED_COLOR
+            : running
+              ? NOW_COLOR
+              : TEXT_COLOR;
+      const subject = lesson.exam && !lesson.cancelled ? `${lesson.exam} ${lesson.subject}` : lesson.subject;
 
       renderer.fgColor(running ? NOW_COLOR : TIME_COLOR);
       renderer.drawText(hhmm(lesson.start), area.x, y);
       renderer.fgColor(color);
-      renderer.drawText(clip(lesson.subject, textFont, colRoom - colSubject - 2), colSubject, y);
+      renderer.drawText(clip(subject, textFont, colRoom - colSubject - 2), colSubject, y);
       renderer.drawText(clip(lesson.room, textFont, colTeacher - colRoom - 2), colRoom, y);
       renderer.drawText(clip(lesson.teacher, textFont, right - colTeacher), colTeacher, y);
       if (lesson.cancelled) {
         const strikeY = y + Math.floor(textFont.height() / 2);
         renderer.drawLine(colSubject, strikeY, right - 1, strikeY);
       }
+    });
+  }
+
+  /** Homework or exams: two lines per entry (when + subject, then text). */
+  private drawEntries(
+    renderer: Renderer,
+    area: DrawArea,
+    top: number,
+    now: Date,
+    label: (text: string) => void,
+    message: (text: string) => void
+  ): void {
+    const { textFont } = this.fonts;
+    const entries =
+      this.view === "homework"
+        ? this.feed.data.homework?.map((h) => ({
+            when: dayLabel(h.due, now),
+            whenColor: sameDay(h.due, now) ? CHANGED_COLOR : sameDay(h.due, addDays(now, 1)) ? NOW_COLOR : TIME_COLOR,
+            head: h.subject,
+            headColor: TEXT_COLOR,
+            text: h.text,
+          }))
+        : this.feed.data.exams
+            ?.filter((e) => e.end.getTime() > now.getTime())
+            .map((e) => ({
+              when: `${dayLabel(e.start, now)} ${hhmm(e.start)}`,
+              whenColor: e.start.getTime() - now.getTime() < 3 * 24 * 3600 * 1000 ? NOW_COLOR : TIME_COLOR,
+              head: e.subject === e.kind ? e.kind : `${e.kind} ${e.subject}`,
+              headColor: EXAM_COLOR,
+              text: e.text,
+            }));
+
+    if (!entries) {
+      label(VIEW_TITLES[this.view]);
+      message(this.view === "homework" ? "Hausaufgaben nicht verfügbar" : "Arbeiten nicht verfügbar");
+      return;
+    }
+    if (!entries.length) {
+      label(VIEW_TITLES[this.view]);
+      message(this.view === "homework" ? "Keine offenen Hausaufgaben" : "Keine Arbeiten angekündigt");
+      return;
+    }
+
+    // wall-clock paging (modules run at different frame rates); every
+    // new rotation slot (a gap in the draws) starts again at page 1
+    const nowMs = now.getTime();
+    if (this.shownAt === null || nowMs - this.lastDrawAt > 2000) {
+      this.shownAt = nowMs;
+    }
+    this.lastDrawAt = nowMs;
+    const pages = Math.ceil(entries.length / ENTRIES_PER_PAGE);
+    const page = Math.floor((nowMs - this.shownAt) / PAGE_MS) % pages;
+    const title = this.view === "homework" ? `${entries.length} Hausaufg.` : `${entries.length} Arbeiten`;
+    label(pages > 1 ? `${title} ${page + 1}/${pages}` : title);
+
+    const lineHeight = textFont.height() + 2;
+    const right = area.x + area.width;
+    entries.slice(page * ENTRIES_PER_PAGE, (page + 1) * ENTRIES_PER_PAGE).forEach((entry, i) => {
+      const y = top + i * 2 * lineHeight;
+      renderer.fgColor(entry.whenColor);
+      renderer.drawText(entry.when, area.x, y);
+      const headX = area.x + textFont.stringWidth(`${entry.when} `);
+      renderer.fgColor(entry.headColor);
+      renderer.drawText(clip(entry.head, textFont, right - headX), headX, y);
+      renderer.fgColor(TEXT_COLOR);
+      renderer.drawText(clip(entry.text, textFont, area.width - 4), area.x + 4, y + lineHeight);
     });
   }
 }
@@ -590,8 +920,8 @@ function clip(text: string, font: FontInstance, maxWidth: number): string {
     return text;
   }
   let cut = text;
-  while (cut.length > 1 && font.stringWidth(cut) > maxWidth) {
+  while (cut.length > 1 && font.stringWidth(`${cut}…`) > maxWidth) {
     cut = cut.slice(0, -1);
   }
-  return cut;
+  return `${cut.trimEnd()}…`;
 }

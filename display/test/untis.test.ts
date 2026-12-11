@@ -4,6 +4,13 @@ import {
   UntisClient,
   UntisModule,
   UntisLesson,
+  UntisData,
+  UntisFeed,
+  examKind,
+  examsFromIntern,
+  examsFromRest,
+  homeworkFromResponse,
+  markExamLessons,
   dayLabel,
   lessonsFromTimetable,
   normalizeServer,
@@ -148,45 +155,145 @@ describe("day selection", () => {
   });
 });
 
+const feedOf = (data: UntisData | (() => Promise<UntisData>)) =>
+  new UntisFeed("Helena", typeof data === "function" ? data : async () => data);
+
 describe("UntisModule", () => {
-  it("draws name, day label and the remaining lessons, highlighting the running one", async () => {
+  it("draws name, day label and the remaining lessons, marking exams", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T08:10"));
-    const m = new UntisModule(
-      "Helena",
-      async () => [
-        lesson("2026-12-11T08:00", "2026-12-11T08:45", "De"),
+    const feed = feedOf({
+      lessons: [
+        lesson("2026-12-11T08:00", "2026-12-11T08:45", "De", { exam: "KA" }),
         lesson("2026-12-11T08:50", "2026-12-11T09:35", "Sp", { cancelled: true }),
       ],
-      fonts
-    );
+    });
+    const m = new UntisModule("Helena", feed, fonts);
     await m.start();
     m.stop();
     const r = new MemoryRenderer(192, 128);
     m.draw(r, area);
     const texts = r.textOps.map((t) => t.text);
-    expect(texts).toEqual(expect.arrayContaining(["Helena", "heute", "08:00", "De", "08:50", "Sp", "R1", "Mül"]));
+    expect(texts).toEqual(expect.arrayContaining(["Helena", "heute", "08:00", "KA De", "08:50", "Sp", "R1", "Mül"]));
     for (const t of r.textOps) {
       expect(t.x).toBeGreaterThanOrEqual(area.x);
       expect(t.y).toBeLessThan(area.y + area.height);
     }
   });
 
-  it("keeps the last lessons when a fetch fails and shows a hint before the first success", async () => {
+  it("pages through open homework, three entries per 5 s", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-11T08:10"));
-    const fetcher = vi.fn().mockRejectedValue(new Error("offline"));
-    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const m = new UntisModule("Helena", fetcher, fonts);
+    vi.setSystemTime(new Date("2026-12-11T15:00"));
+    const homework = ["Ku", "Ph", "De", "Ma"].map((subject, i) => ({
+      due: new Date(2026, 11, 12 + i),
+      subject,
+      text: `Aufgabe ${subject}`,
+    }));
+    const m = new UntisModule("Helena", feedOf({ lessons: [], homework }), fonts, "homework");
+    await m.start();
+    m.stop();
+    let r = new MemoryRenderer(192, 128);
+    m.draw(r, area);
+    let texts = r.textOps.map((t) => t.text);
+    expect(texts).toEqual(expect.arrayContaining(["4 Hausaufg. 1/2", "morgen", "Ku", "Aufgabe Ku", "De"]));
+    expect(texts).not.toContain("Ma");
+    for (let second = 1; second <= 5; second++) {
+      vi.setSystemTime(new Date(`2026-12-11T15:00:0${second}`));
+      r = new MemoryRenderer(192, 128);
+      m.draw(r, area);
+    }
+    texts = r.textOps.map((t) => t.text);
+    expect(texts).toEqual(expect.arrayContaining(["4 Hausaufg. 2/2", "Ma", "Aufgabe Ma"]));
+    // a new rotation slot (gap in the draws) starts at page 1 again
+    vi.setSystemTime(new Date("2026-12-11T15:01:00"));
+    r = new MemoryRenderer(192, 128);
+    m.draw(r, area);
+    expect(r.textOps.map((t) => t.text)).toContain("4 Hausaufg. 1/2");
+    for (const t of r.textOps) {
+      expect(t.y).toBeLessThan(area.y + area.height);
+    }
+  });
+
+  it("lists upcoming exams and says so when there are none", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T15:00"));
+    const exams = [
+      { start: new Date("2026-12-03T12:00"), end: new Date("2026-12-03T12:45"), subject: "Bi", kind: "LEK", text: "Wald" },
+      { start: new Date("2026-12-14T08:00"), end: new Date("2026-12-14T09:25"), subject: "De", kind: "KA", text: "Ballade" },
+    ];
+    const m = new UntisModule("Helena", feedOf({ lessons: [], exams }), fonts, "exams");
     await m.start();
     m.stop();
     const r = new MemoryRenderer(192, 128);
     m.draw(r, area);
+    const texts = r.textOps.map((t) => t.text);
+    expect(texts).toEqual(expect.arrayContaining(["1 Arbeiten", "Mo 14.12. 08:00", "KA De", "Ballade"]));
+    expect(texts).not.toContain("Wald");
+
+    const empty = new UntisModule("Helena", feedOf({ lessons: [], exams: [] }), fonts, "exams");
+    await empty.start();
+    empty.stop();
+    const r2 = new MemoryRenderer(192, 128);
+    empty.draw(r2, area);
+    expect(r2.textOps.map((t) => t.text)).toContain("Keine Arbeiten angekündigt");
+  });
+
+  it("shows a hint before the first success and fetches once for all pages", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T08:10"));
+    const fetcher = vi.fn().mockRejectedValue(new Error("offline"));
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const feed = feedOf(fetcher);
+    const plan = new UntisModule("Helena", feed, fonts, "plan");
+    const hw = new UntisModule("Helena", feed, fonts, "homework");
+    await plan.start();
+    await hw.start();
+    plan.stop();
+    expect(fetcher).toHaveBeenCalledOnce();
+    const r = new MemoryRenderer(192, 128);
+    hw.draw(r, area);
     expect(r.textOps.map((t) => t.text)).toContain("Untis nicht erreichbar");
     errors.mockRestore();
   });
 });
 
+describe("homework and exam parsing", () => {
+  it("keeps open homework due from today, with the lesson's subject", () => {
+    const hw = homeworkFromResponse(
+      {
+        lessons: [{ id: 1, subject: "Ku" }, { id: 2, subject: "Ph" }],
+        homeworks: [
+          { id: 1, lessonId: 1, dueDate: 20261217, text: "Bild\n fertig malen", completed: false },
+          { id: 2, lessonId: 2, dueDate: 20261210, text: "alt", completed: false },
+          { id: 3, lessonId: 2, dueDate: 20261212, text: "erledigt", completed: true },
+          { id: 4, lessonId: 2, dueDate: 20261211, text: "heute", completed: false },
+        ],
+      },
+      new Date(2026, 11, 11)
+    );
+    expect(hw.map((h) => [h.subject, h.text])).toEqual([
+      ["Ph", "heute"],
+      ["Ku", "Bild fertig malen"],
+    ]);
+  });
+
+  it("reads mobile and web exams as local times and marks their lessons", () => {
+    const intern = examsFromIntern([
+      { startDateTime: "2026-12-14T08:00Z", endDateTime: "2026-12-14T09:25Z", name: "De", examType: "Klassenarbeit", text: "Ballade" },
+    ]);
+    expect(intern[0]).toMatchObject({ subject: "De", kind: "KA", text: "Ballade" });
+    expect(intern[0].start.getHours()).toBe(8);
+    const rest = examsFromRest([
+      { examDate: 20261215, startTime: 945, endTime: 1030, subject: "Ma", examType: "Lernerfolgskontrolle", text: "" , name: "Brüche" },
+    ]);
+    expect(rest[0]).toMatchObject({ subject: "Ma", kind: "LEK", text: "Brüche" });
+    expect(examKind("Präsentation")).toBe("Präsent");
+
+    const lessons = [lesson("2026-12-14T08:00", "2026-12-14T09:25", "De"), lesson("2026-12-14T09:45", "2026-12-14T11:10", "Sp")];
+    markExamLessons(lessons, intern);
+    expect(lessons.map((l) => l.exam)).toEqual(["KA", undefined]);
+  });
+});
 describe("UntisClient", () => {
   const account = {
     name: "Helena",
@@ -211,8 +318,10 @@ describe("UntisClient", () => {
       }),
     };
     const client = new UntisClient(account, http);
-    const lessons = await client.fetchLessons(new Date(2026, 11, 11), new Date(2026, 11, 18));
-    expect(lessons.map((l) => l.subject)).toEqual(["De"]);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const data = await client.fetchAll(new Date(2026, 11, 11));
+    errors.mockRestore();
+    expect(data.lessons.map((l) => l.subject)).toEqual(["De"]);
     expect(calls.map((c) => c.method)).toEqual(["authenticate", "getTimetable", "logout"]);
     expect(calls[1].params.options.element).toEqual({ id: 42, type: 5 });
     expect(calls[1].params.options.startDate).toBe(20261211);
@@ -235,7 +344,7 @@ describe("UntisClient", () => {
       }),
     };
     const client = new UntisClient({ ...account, studentId: 99 }, http);
-    await expect(client.fetchLessons(new Date(), new Date())).rejects.toThrow("no right");
+    await expect(client.fetchAll(new Date())).rejects.toThrow("no right");
     expect(methods).toEqual(["authenticate", "getTimetable", "logout"]);
   });
 
@@ -249,17 +358,34 @@ describe("UntisClient", () => {
           return { data: { result: {} }, headers: { "set-cookie": ["JSESSIONID=S9; Path=/WebUntis"] } };
         }
         if (body.method === "getTimetable") {
-          return { data: { result: [] } };
+          return { data: { result: [{ date: 20261214, startTime: 800, endTime: 925, su: [{ name: "De" }] }] } };
+        }
+        if (body.method === "getExams2017") {
+          return {
+            data: {
+              result: {
+                exams: [{ startDateTime: "2026-12-14T08:00Z", endDateTime: "2026-12-14T09:25Z", name: "De", examType: "Klassenarbeit", text: "Ballade" }],
+              },
+            },
+          };
         }
         return { data: { result: null } };
       }),
-      get: vi.fn(async () => ({
-        data: { data: { loginServiceConfig: { user: { personId: 16, persons: [{ id: 12, type: 5, displayName: "Muster Helena" }] } } } },
-      })),
+      get: vi.fn(async (url: string) =>
+        url.includes("homeworks")
+          ? { data: { data: { lessons: [{ id: 5, subject: "Ku" }], homeworks: [{ lessonId: 5, dueDate: 20261217, text: "Bild", completed: false }] } } }
+          : { data: { data: { loginServiceConfig: { user: { personId: 16, persons: [{ id: 12, type: 5, displayName: "Muster Helena" }] } } } } }
+      ),
     };
     const client = new UntisClient({ ...account, password: undefined, secret: "GEZDGNBV" }, http);
-    await client.fetchLessons(new Date(), new Date());
+    const data = await client.fetchAll(new Date(2026, 11, 11));
     const timetable = posts.find((p) => p.body.method === "getTimetable");
     expect(timetable.body.params.options.element).toEqual({ id: 12, type: 5 });
+    // exams through the mobile API for the child, homework via the web API
+    const exams = posts.find((p) => p.body.method === "getExams2017");
+    expect(exams.body.params[0]).toMatchObject({ id: 12, type: "STUDENT", startDate: "2026-12-11" });
+    expect(data.exams?.[0]).toMatchObject({ kind: "KA", subject: "De" });
+    expect(data.homework?.map((h) => h.subject)).toEqual(["Ku"]);
+    expect(data.lessons[0].exam).toBe("KA");
   });
 });

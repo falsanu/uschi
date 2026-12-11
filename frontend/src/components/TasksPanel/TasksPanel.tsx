@@ -135,6 +135,64 @@ export function TasksPanel() {
   return (
     <>
       <Card withBorder shadow="sm" padding="md">
+        <Title order={4}>ToDos</Title>
+        <Text size="sm" c="dimmed">
+          Deine eigene Liste: hinzufügen, abhaken, aufräumen
+        </Text>
+        <Space h="sm" />
+        <Select
+          size="xs"
+          value={todoPerson}
+          onChange={(person) => setTodoPerson(person)}
+          data={(data.persons ?? []).map((person) => ({
+            value: person,
+            label: person,
+          }))}
+        />
+        <Space h="sm" />
+        <Stack gap="xs">
+          {(data.todos[todoPerson ?? ''] ?? []).map((todo) => (
+            <Checkbox
+              key={todo.id}
+              size="xs"
+              checked={todo.done}
+              onChange={() => void toggleTodo(todo.id)}
+              label={
+                <Text
+                  size="sm"
+                  style={todo.done ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}
+                >
+                  {todo.text}
+                </Text>
+              }
+            />
+          ))}
+        </Stack>
+        <Divider my="sm" />
+        <TextInput
+          size="xs"
+          placeholder="Neues ToDo …"
+          value={newTodo}
+          onChange={(event) => setNewTodo(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              void addTodo();
+            }
+          }}
+        />
+        <Space h="sm" />
+        <Button size="xs" onClick={() => void addTodo()}>
+          Hinzufügen
+        </Button>
+        <Space h="sm" />
+        <Button size="xs" variant="light" color="gray" onClick={() => void cleanupTodos()}>
+          Erledigte aufräumen
+        </Button>
+      </Card>
+
+      <Space h="md" />
+
+      <Card withBorder shadow="sm" padding="md">
         <Title order={4}>Wochenaufgaben</Title>
         <Text size="sm" c="dimmed">
           2 Pflicht- und 2 freiwillige Aufgaben pro Kind
@@ -258,65 +316,7 @@ export function TasksPanel() {
         </Grid>
         <Space h="sm" />
         <Button size="xs" variant="light" color="red" onClick={() => void newMonth()}>
-          Neuer Monat (Haken zuruecksetzen)
-        </Button>
-      </Card>
-
-      <Space h="md" />
-
-      <Card withBorder shadow="sm" padding="md">
-        <Title order={4}>Todos</Title>
-        <Text size="sm" c="dimmed">
-          Deine eigene Liste - hinzufugen, abhaken, aufraeumen
-        </Text>
-        <Space h="sm" />
-        <Select
-          size="xs"
-          value={todoPerson}
-          onChange={(person) => setTodoPerson(person)}
-          data={(data.persons ?? []).map((person) => ({
-            value: person,
-            label: person,
-          }))}
-        />
-        <Space h="sm" />
-        <Stack gap="xs">
-          {(data.todos[todoPerson ?? ''] ?? []).map((todo) => (
-            <Checkbox
-              key={todo.id}
-              size="xs"
-              checked={todo.done}
-              onChange={() => void toggleTodo(todo.id)}
-              label={
-                <Text
-                  size="sm"
-                  style={todo.done ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}
-                >
-                  {todo.text}
-                </Text>
-              }
-            />
-          ))}
-        </Stack>
-        <Divider my="sm" />
-        <TextInput
-          size="xs"
-          placeholder="Neues Todo..."
-          value={newTodo}
-          onChange={(event) => setNewTodo(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              void addTodo();
-            }
-          }}
-        />
-        <Space h="sm" />
-        <Button size="xs" onClick={() => void addTodo()}>
-          Hinzufugen
-        </Button>
-        <Space h="sm" />
-        <Button size="xs" variant="light" color="gray" onClick={() => void cleanupTodos()}>
-          Erledigte aufraeumen
+          Neuer Monat (Haken zurücksetzen)
         </Button>
       </Card>
     </>

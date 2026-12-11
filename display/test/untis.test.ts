@@ -17,6 +17,7 @@ import {
   totp,
   untisAccountsFromEnv,
   displayedWeek,
+  homeworkPages,
   untisTimingFromEnv,
   weekGrid,
   wrapLines,
@@ -166,6 +167,20 @@ describe("week selection", () => {
     expect(wrapLines("abcdefghijkl", fonts.textFont, 25)).toEqual(["abcde", "fghij", "kl"]);
   });
 
+  it("packs two homework per page, texts always complete", () => {
+    const hw = (text: string) => ({ due: new Date(2026, 11, 16), subject: "Ma", text });
+    const small = { stringWidth: (t: string) => t.length * 4, height: () => 6 };
+    const layout = { textFont: fonts.textFont, smallFont: small, width: 186, height: 64 };
+    const medium = "wort ".repeat(20).trim(); // 100 chars: 3 lines 5x8, 3 lines 4x6
+    const long = "wort ".repeat(60).trim(); // 300 chars: alone, 4x6
+    expect(homeworkPages([hw("kurz"), hw("auch kurz"), hw(medium), hw(medium), hw(long), hw("kurz")], layout)).toEqual([
+      { indices: [0, 1], font: "text" },
+      { indices: [2, 3], font: "small" },
+      { indices: [4], font: "small" },
+      { indices: [5], font: "text" },
+    ]);
+  });
+
   it("reads timings from the env with sane fallbacks", () => {
     expect(untisTimingFromEnv({ UNTIS_HOMEWORK_SECONDS: "20", UNTIS_PLAN_SECONDS: "x" })).toEqual({
       planSeconds: 20,
@@ -217,14 +232,13 @@ describe("UntisModule", () => {
     expect(texts(m)).toContain("KA De");
     at("2026-12-12T10:00:20");
     const page = texts(m);
-    expect(page).toEqual(expect.arrayContaining(["Hausaufgabe 1/2", "bis Mi 16.12.", "Ma"]));
-    // the whole text, wrapped over several lines, nothing cut off
+    // both fit completely: one page, the whole texts, nothing cut off
+    expect(page).toEqual(expect.arrayContaining(["Hausaufgaben 1-2/2", "bis Mi 16.12.", "Ma", "bis Do 17.12.", "Ku", "Bild fertig"]));
     expect(page.join(" ")).toContain("Berichtigung aller Aufgaben im Heft");
+    expect(page.join(" ")).not.toContain("…");
     at("2026-12-12T10:00:35");
-    expect(texts(m)).toEqual(expect.arrayContaining(["Hausaufgabe 2/2", "Ku", "Bild fertig"]));
-    at("2026-12-12T10:00:50");
     expect(texts(m)).toEqual(expect.arrayContaining(["1 Arbeiten", "Mo 14.12. 08:00", "KA De", "Ballade"]));
-    at("2026-12-12T10:01:05");
+    at("2026-12-12T10:00:50");
     expect(texts(m)).toContain("ab 14.12.");
   });
 

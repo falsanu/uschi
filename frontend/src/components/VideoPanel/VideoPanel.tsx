@@ -99,7 +99,7 @@ export function VideoPanel() {
             {cloud.map((video) => (
               <UnstyledButton key={video.fileId} onClick={() => playCloud(video.name)}>
                 <Image
-                  src={`${import.meta.env.VITE_API_BASE ?? ''}/api/nextcloud/preview/${video.fileId}`}
+                  src={`${import.meta.env.VITE_API_BASE ?? ''}/api/nextcloud/preview/${video.fileId}?v=2`}
                   h={64}
                   fit="cover"
                   radius="sm"

@@ -6,7 +6,7 @@
 #
 # Runs in its own service of the Nextcloud compose setup (same image with
 # ffmpeg, same volumes, as www-data), every INTERVAL seconds. Only new or
-# changed videos are converted; afterwards Nextcloud rescans the folder.
+# changed videos are converted; Nextcloud rescans after each one.
 #
 # Env: NC_OWNER   Nextcloud user who owns the folder (not "uschi")
 #      NC_FOLDER  path inside the owner's files, e.g. Share/ThrottelsFPV/Public
@@ -17,7 +17,6 @@ DST="${SRC}/uschi"
 
 run() {
   mkdir -p "$DST"
-  changed=0
   for f in "$SRC"/*; do
     [ -f "$f" ] || continue
     case "$(printf %s "$f" | tr 'A-Z' 'a-z')" in
@@ -33,15 +32,13 @@ run() {
         -vf "fps=30,scale=192:128:force_original_aspect_ratio=decrease:force_divisible_by=2" \
         -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart "$tmp"; then
       mv "$tmp" "$out"
-      changed=1
+      # rescan after every file: long videos must not hide the finished ones
+      php /var/www/html/occ files:scan --path="${NC_OWNER}/files/${NC_FOLDER}/uschi" -q
     else
       rm -f "$tmp"
       echo "uschi-transcode: failed: $name" >&2
     fi
   done
-  if [ "$changed" = 1 ]; then
-    php /var/www/html/occ files:scan --path="${NC_OWNER}/files/${NC_FOLDER}/uschi" -q
-  fi
 }
 
 while true; do

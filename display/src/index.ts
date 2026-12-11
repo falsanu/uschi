@@ -4,6 +4,7 @@ import { Module } from "@uschi/renderer";
 import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/real";
 import { DisplayHeader } from "./header.js";
 import { SchoolModule, LessonPlan } from "./modules/school.js";
+import { UntisModule, UntisClient, untisAccountsFromEnv } from "./modules/untis.js";
 import { WeatherWidget, WeatherModule } from "./modules/weather.js";
 import { WeatherWeekModule } from "./modules/weatherweek.js";
 import { CalendarModule } from "./modules/calendar.js";
@@ -246,6 +247,20 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       fonts.textFont
     );
 
+  // untis (issue #26): the kids' live timetables from WebUntis; one
+  // module per configured kid, registered only with complete logins.
+  // One instance per factory call like the others: route and school
+  // rotation each log in on their own.
+  const untisAccounts = untisAccountsFromEnv(process.env);
+  const perKidUntis = () =>
+    untisAccounts.map((account) => {
+      const client = new UntisClient(account);
+      return new UntisModule(account.name, (from, to) => client.fetchLessons(from, to), {
+        titleFont: fonts.titleFont,
+        textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
+      });
+    });
+
   // kids news (issue #35): one service per factory call - the standalone
   // module and a kids footer each get their own instance. The translation
   // cache is deploy-excluded, it lives only on the Pi.
@@ -261,6 +276,8 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
     school: () => {
       const children: Module[] = [
         new SchoolModule(kids, fonts),
+        // the live timetables (#26) ride along right after the static plans
+        ...perKidUntis(),
         // the weekly chores screen rides along in the school rotation
         new TasksModule("schoolchores", runtimeDataFile("tasks.json"), {
           titleFont: fonts.titleFont,
@@ -287,6 +304,14 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   if (process.env.CALENDAR_URL) {
     registry["calendar"] = () =>
       new CalendarModule(process.env.CALENDAR_URL as string, fonts.textFont);
+  }
+  // untis (issue #26): the live timetable route; several kids alternate
+  // 15 s each like the static plans
+  if (untisAccounts.length) {
+    registry["untis"] = () => {
+      const kidModules = perKidUntis();
+      return kidModules.length === 1 ? kidModules[0] : new RotationModule("untis", kidModules, 15);
+    };
   }
   registry["soccer-bl1"] = () => new SoccerModule("bl1", fonts);
   registry["soccer-bl2"] = () => new SoccerModule("bl2", fonts);

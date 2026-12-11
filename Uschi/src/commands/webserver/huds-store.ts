@@ -60,6 +60,7 @@ export const HUD_MODULES = [
   "unifidetail",
   "soccer",
   "school",
+  "untis",
   "newsticker",
   "kidsnews",
   "wordoftheday",

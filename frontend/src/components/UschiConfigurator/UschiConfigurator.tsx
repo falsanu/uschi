@@ -27,6 +27,7 @@ import {
   IconPower,
   IconPrinter,
   IconSchool,
+  IconCalendarTime,
   IconSearch,
   IconWash,
   IconX,
@@ -94,6 +95,7 @@ const SERVICE_BUTTONS: Array<{
 }> = [
   { service: 'hud', label: 'HUD', icon: IconLayoutDashboard },
   { service: 'hudschool', label: 'School', icon: IconSchool },
+  { service: 'untis', label: 'Stundenplan', icon: IconCalendarTime },
   { service: 'soccer', label: 'Soccer', icon: IconBallFootball },
   { service: 'bvg', label: 'BVG', icon: IconBus },
   { service: 'fluidd', label: 'Fluidd', icon: IconPrinter },

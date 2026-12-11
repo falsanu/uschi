@@ -41,7 +41,8 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Word of the day (DWDS „Artikel des Tages") | `wordoftheday` | optional `WORD_OF_THE_DAY_URL` (defaults to DWDS) |
 | Untis: the kids' school week live from WebUntis - week grid with start times (like School; running lesson yellow, substitutions orange, cancellations red and struck through, exams purple), then the open homework two per page, always with the full text, then the announced exams (Klassenarbeiten, LEKs) | `untis` (all three), `untis-plan`, `untis-homework`, `untis-exams` (single pages for custom HUDs) | `UNTIS_KIDS`, `UNTIS_SERVER`, `UNTIS_SCHOOL`, per kid `UNTIS_<KID>_USER` + `_PASSWORD` or `_SECRET` (see `.env.sample`) |
 | Watch faces: pixel clocks (digital, analog, binary) in the full content area | `watchfaces` | optional `WATCHFACE`, or the face picker in the web UI |
-| Video | `video` | `VIDEO_FILE` |
+| Video (prepared file, looped) | `video` | `VIDEO_FILE` |
+| Video link (http(s) MP4/WebM/HLS/GIF, once, then back; `POST /api/video`, `POST /api/video/stop`, last 5 in `data/video-links.json`) | – | – |
 | Screensaver | `screensaver` | – |
 | Ambience: lava lamp (rising blobs, full panel) | `lava` | – |
 | Ambience: campfire (flickering flames + sparks, full panel) | `campfire` | – |

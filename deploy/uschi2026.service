@@ -5,7 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=janfanslau
+# root: hardware OE pulsing needs /dev/mem (ADR-0011, issue #70)
+User=root
 WorkingDirectory=/opt/uschi2026/Uschi
 ExecStart=/usr/local/bin/node /opt/uschi2026/Uschi/bin/run webserver
 Restart=on-failure

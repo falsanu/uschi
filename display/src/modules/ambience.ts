@@ -80,52 +80,28 @@ const LAVA_WAX = 0xff5a00;
 const LAVA_CORE = 0xffc400;
 
 /**
- * The ambience modules run darker than the information modules: the
- * dispatcher resets brightness to 20 every frame, the mood light
- * lowers it again - less current per row scan, so the bench supply
- * does not sag and flash random horizontal stripes on bright rows
- * (the VideoService documented the same sag, see its notes). A mood
- * light is allowed to be cozy.
+ * Mood-light brightness per preset. The dispatcher resets brightness to
+ * 20 every frame; the ambience modules set their own. The low values
+ * used to stripe - not from the supply or the FM6126A, but from
+ * software OE pulsing (issue #70): with hardware pulsing
+ * (LED_HARDWARE_PULSE, packages/shared/src/config.ts) even 13 is calm.
+ * The campfire runs at 50 - "muggelig warm"; the lava lamp stays cozy.
  */
-const AMBIENCE_BRIGHTNESS_DEFAULT = 13;
+const AMBIENCE_BRIGHTNESS_DEFAULT: Record<AmbiencePreset, number> = {
+  campfire: 50,
+  lava: 13,
+};
 
 /**
- * Tunable via LED_AMBIENCE_BRIGHTNESS (1-100, default 13): the flicker
- * gate experiments sweep this together with the PWM env overrides in
- * packages/shared/src/config.ts - no rebuild needed for either.
+ * Tunable via LED_AMBIENCE_BRIGHTNESS (1-100): overrides both presets'
+ * defaults - no rebuild needed.
  */
-function ambienceBrightness(): number {
+function ambienceBrightness(preset: AmbiencePreset): number {
   const value = Number(process.env.LED_AMBIENCE_BRIGHTNESS);
   if (Number.isInteger(value) && value >= 1 && value <= 100) {
     return value;
   }
-  return AMBIENCE_BRIGHTNESS_DEFAULT;
-}
-
-/**
- * Content dimming for the campfire (issue #70): scales the fire
- * palette's colors down while the matrix PWM brightness stays high.
- * The FM6126A stripes come from short PWM pulses at low brightness
- * values, not from the pixel values - a dark palette on full-length
- * pulses should stay calm where the same look via brightness(13)
- * flickered.
- *
- * Tunable via LED_AMBIENCE_CONTENT_SCALE (0-1, default 1 = untouched).
- */
-function contentScale(): number {
-  const value = Number(process.env.LED_AMBIENCE_CONTENT_SCALE);
-  if (value > 0 && value <= 1) {
-    return value;
-  }
-  return 1;
-}
-
-/** Scales a 0xRRGGBB color towards black by the given factor. */
-function scaleColor(rgb: number, scale: number): number {
-  const r = Math.round(((rgb >> 16) & 0xff) * scale);
-  const g = Math.round(((rgb >> 8) & 0xff) * scale);
-  const b = Math.round((rgb & 0xff) * scale);
-  return (r << 16) | (g << 8) | b;
+  return AMBIENCE_BRIGHTNESS_DEFAULT[preset];
 }
 
 /** The campfire's wandering hot spot in the seed row. */
@@ -160,7 +136,7 @@ export class AmbienceModule implements Module {
   private heatWidth = 0;
   private hotSpot: HotSpot = { x: 0, vx: 0 };
   private flares: Flare[] = [];
-  private palette: number[] = [];
+  private palette = firePalette();
   /** Flicker-gate experiment switch: freeze the simulation and only
    * re-render the same frame - separates content artifacts from
    * scan artifacts (LED_AMBIENCE_FREEZE=1). */
@@ -170,16 +146,12 @@ export class AmbienceModule implements Module {
     this.preset = preset;
     this.name = preset;
     this.rand = rand;
-    const scale = contentScale();
-    this.palette =
-      scale === 1 ? firePalette() : firePalette().map((c) => scaleColor(c, scale));
   }
 
   start(): void {}
 
   draw(renderer: Renderer, area: DrawArea): void {
-    // cozier than the information modules: less current per row scan
-    renderer.brightness(ambienceBrightness());
+    renderer.brightness(ambienceBrightness(this.preset));
     // buffers are placed on the first draw, when the area is known
     if (!this.placed) {
       this.placed = true;

@@ -23,8 +23,8 @@ export class VideoService extends Service {
       "--led-chain=3",
       "--led-parallel=2",
       "--led-panel-type=FM6126A",
-      // hardware pulsing only with LED_HARDWARE_PULSE=1 (root, audio off)
-      ...(process.env.LED_HARDWARE_PULSE === "1" ? [] : ["--led-no-hardware-pulse"]),
+      // hardware pulsing unless LED_HARDWARE_PULSE=0 (ADR-0011)
+      ...(process.env.LED_HARDWARE_PULSE === "0" ? ["--led-no-hardware-pulse"] : []),
       "--led-no-drop-privs",
       // Same GPIO slowdown the Node services use (gpioSlowdown: 4).
       // The C++ default of 1 flickers badly on a Pi 4.

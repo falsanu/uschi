@@ -20,19 +20,21 @@ const envGpioSlowdown = envInt("LED_GPIO_SLOWDOWN");
 // 0 (the library default) means no limit; typical values 60-120
 const envRefreshHz = Number(process.env.LED_LIMIT_REFRESH_HZ);
 /**
- * Hardware pulsing (LED_HARDWARE_PULSE=1, issue #70): the OE pulses come
+ * Hardware pulsing (default on, LED_HARDWARE_PULSE=0 switches it off,
+ * issue #70, ADR-0011): the OE pulses come
  * from the Pi's PWM peripheral instead of a software busy-wait. The
  * software pulses are too imprecise for short PWM pulses at low
  * brightness - the A/B on klaus (demo -D4, brightness 20, identical
  * flags) striped with software pulsing and stayed calm with hardware
- * pulsing. Needs root and the onboard audio off (snd_bcm2835).
+ * pulsing. Needs root and the onboard audio off (snd_bcm2835) -
+ * the uschi2026 service runs as root, bootstrap-pi.sh blacklists audio.
  */
-export const hardwarePulse = process.env.LED_HARDWARE_PULSE === "1";
+export const hardwarePulse = process.env.LED_HARDWARE_PULSE !== "0";
 
 /**
  * THE matrix configuration - the single copy that used to exist seven
  * times with three different behaviors. Unified on the values that are
- * proven stable on the panel (klaus): software pulsing (non-root),
+ * proven stable on the panel (klaus): hardware pulsing (root, ADR-0011),
  * GPIO slowdown 4, FM6126A panels, 3 chained x 2 parallel.
  * If you change anything here, re-run the human flicker gate (ADR-0001).
  */
@@ -42,9 +44,9 @@ export const matrixOptions: MatrixOptions = {
   cols: 64,
   chainLength: 3,
   hardwareMapping: GpioMapping.Regular,
-  // Hardware pulsing requires root and the onboard audio off; without
-  // LED_HARDWARE_PULSE=1 uschi runs non-root with setcap and software
-  // pulsing (stripes at low brightness, issue #70).
+  // Hardware pulsing requires root and the onboard audio off; with
+  // LED_HARDWARE_PULSE=0 it falls back to software pulsing (stripes at
+  // low brightness, issue #70).
   disableHardwarePulsing: !hardwarePulse,
   parallel: 2,
   panelType: "FM6126A",

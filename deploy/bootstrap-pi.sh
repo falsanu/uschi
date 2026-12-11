@@ -73,9 +73,13 @@ ssh ${SSH_OPTS} "${REMOTE}" '
 '
 
 step "7/7 systemd service ${SERVICE_NAME}"
+# Hardware pulsing (ADR-0011) conflicts with the onboard audio driver:
+# dtparam=audio=off alone did not stop snd_bcm2835 loading on klaus,
+# the blacklist does. Takes effect after the next reboot.
+ssh ${SSH_OPTS} "${REMOTE}" "sudo sed -i 's/^dtparam=audio=on\$/dtparam=audio=off/' /boot/firmware/config.txt && echo 'blacklist snd_bcm2835' | sudo tee /etc/modprobe.d/blacklist-rgb-matrix.conf > /dev/null && echo 'onboard audio off (reboot needed)'"
 ssh ${SSH_OPTS} "${REMOTE}" "sudo install -m 644 ${REMOTE_INSTALL_DIR}/deploy/uschi2026.service /etc/systemd/system/${SERVICE_NAME}.service && sudo systemctl daemon-reload && sudo systemctl enable ${SERVICE_NAME} && echo 'service installed and enabled'"
 
 step "Done. Next:"
 echo "  1. scp the real .env to ${REMOTE_INSTALL_DIR}/.env (secrets - deliberate manual step)"
-echo "  2. sudo systemctl start ${SERVICE_NAME} on the Pi"
+echo "  2. reboot the Pi (onboard audio off), the service starts on boot"
 echo "  3. human flicker gate at the panel (ADR-0001) before trusting the rig"

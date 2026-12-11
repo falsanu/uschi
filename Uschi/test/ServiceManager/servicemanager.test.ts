@@ -242,3 +242,31 @@ describe("ServiceManager video and service interplay", () => {
     expect(video.spawnedModules).toEqual([undefined]);
   });
 });
+
+describe("ServiceManager one-shot video (#75)", () => {
+  it("returns to the previous module when the video ends", async () => {
+    const { display, video, manager } = makeManager();
+    await manager.runService("DisplayService", "soccer");
+    await manager.runService("VideoService", "url:https://a/v.mp4", { returnAfter: true });
+    expect(manager.returnTo).toEqual({ service: "DisplayService", module: "soccer" });
+
+    video.onExit?.(0, null); // video finished on its own
+    await Promise.resolve();
+    expect(manager.activeService).toBe(display);
+    expect(manager.activeModule).toBe("soccer");
+    expect(manager.returnTo).toBeNull();
+  });
+
+  it("stop returns to the previous module, a normal switch forgets it", async () => {
+    const { display, manager } = makeManager();
+    await manager.runService("DisplayService", "hud");
+    await manager.runService("VideoService", "url:https://a/v.mp4", { returnAfter: true });
+    await manager.stopVideo();
+    expect(manager.activeService).toBe(display);
+    expect(manager.activeModule).toBe("hud");
+
+    await manager.runService("VideoService", "url:https://a/v.mp4", { returnAfter: true });
+    await manager.runService("DisplayService", "draw");
+    expect(manager.returnTo).toBeNull();
+  });
+});

@@ -22,6 +22,11 @@ const RESPAWN_DELAY_MS = 2000;
 export class ServiceManager {
   activeService: Service | null;
   activeModule: string | undefined;
+  /**
+   * Where a one-shot video returns to when it ends or is stopped (#75):
+   * the service/module that ran before it. Cleared by any other switch.
+   */
+  returnTo: { service: string; module?: string } | null = null;
   services: Array<Service> = [];
   private respawnTimer: NodeJS.Timeout | null = null;
 
@@ -44,7 +49,14 @@ export class ServiceManager {
    * spawning the next one, so two children never hold the matrix at once.
    * Re-requesting the active service with the same module is a no-op.
    */
-  public async runService(service: string, module?: string): Promise<boolean> {
+  public async runService(
+    service: string,
+    module?: string,
+    options: { returnAfter?: boolean } = {}
+  ): Promise<boolean> {
+    if (!options.returnAfter) {
+      this.returnTo = null; // a normal switch: nothing to return to
+    }
     const nextService = this.pickService(service);
 
     if (!nextService) {
@@ -67,6 +79,9 @@ export class ServiceManager {
 
     if (this.activeService) {
       const previous = this.activeService;
+      if (options.returnAfter && previous !== nextService) {
+        this.returnTo = { service: previous.name, module: this.activeModule };
+      }
       // unregister before the kill: the exit handler must see the kill
       // was deliberate and must not respawn the child
       this.activeService = null;
@@ -83,6 +98,14 @@ export class ServiceManager {
         return; // a deliberate kill unregistered us before dying
       }
       this.activeService = null;
+      if (this.returnTo && !isSwitchable(nextService)) {
+        // a one-shot video ended (or failed): back to what ran before
+        const back = this.returnTo;
+        this.returnTo = null;
+        console.log(`[${nextService.name}] ended, returning to ${back.service}:${back.module ?? ""}`);
+        void this.runService(back.service, back.module);
+        return;
+      }
       if (isSwitchable(nextService)) {
         console.log(
           `[${nextService.name}] died unexpectedly (code=${code} signal=${signal}), respawning in ${RESPAWN_DELAY_MS}ms`
@@ -135,7 +158,18 @@ export class ServiceManager {
     });
   }
 
+  /** Stops a one-shot video: back to the previous module, or off. */
+  public async stopVideo(): Promise<void> {
+    const back = this.returnTo;
+    if (back) {
+      await this.runService(back.service, back.module);
+    } else if (this.activeService?.name === "VideoService") {
+      this.stopAll();
+    }
+  }
+
   public stopAll(): void {
+    this.returnTo = null;
     this.clearRespawnTimer();
     const service = this.activeService;
     if (service) {

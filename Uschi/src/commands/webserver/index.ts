@@ -13,6 +13,12 @@ import { TasksStore, CHORE_KIDS } from "./tasks-store.js";
 import { HudsStore, HudInput, ValidationError, isValidHudId } from "./huds-store.js";
 import { readSystemStatus } from "./status.js";
 import { Server } from "socket.io";
+import {
+  parseVideoUrl,
+  probeVideoUrl,
+  pushRecent,
+  toModuleToken,
+} from "../../Services/VideoService/videolink.js";
 
 // frontend route param -> internal service name
 const SERVICES: Record<string, string> = {
@@ -167,6 +173,51 @@ export default class Webserver extends Command {
     };
     app.get("/startservice/:service", startService);
     app.get("/startservice/hud/:id", startService);
+
+    // Video links (#75): the last 5 played links live in data/ (shared by
+    // web, iOS and the menu bar app); deploy-excluded like the other stores
+    const recentFile = path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "video-links.json");
+    const readRecent = (): string[] => {
+      try {
+        const list = JSON.parse(fs.readFileSync(recentFile, "utf8"));
+        return Array.isArray(list) ? list.filter((u) => typeof u === "string") : [];
+      } catch {
+        return [];
+      }
+    };
+    app.get("/api/video", (req: Request, res: Response) => {
+      res.json({ recent: readRecent() });
+    });
+    // { url }: checks the link first (the old module keeps running), then
+    // plays it once and returns to the previous module at its end
+    app.post("/api/video", async (req: Request, res: Response): Promise<any> => {
+      const url = parseVideoUrl(req.body?.url);
+      if (!url) {
+        return res.status(400).json({ error: "Nur http(s)-Links" });
+      }
+      const probe = await probeVideoUrl(url);
+      if (!probe.ok) {
+        return res.status(422).json({ error: probe.error });
+      }
+      const ok = await this.serviceManager.runService("VideoService", toModuleToken(url), {
+        returnAfter: true,
+      });
+      if (!ok) {
+        return res.status(500).json({ error: "Video konnte nicht starten" });
+      }
+      const recent = pushRecent(readRecent(), url);
+      try {
+        fs.mkdirSync(path.dirname(recentFile), { recursive: true });
+        fs.writeFileSync(recentFile, JSON.stringify(recent, null, 2));
+      } catch (e) {
+        console.error("video-links.json not writable:", e);
+      }
+      res.json({ service: "video", url, recent });
+    });
+    app.post("/api/video/stop", async (req: Request, res: Response) => {
+      await this.serviceManager.stopVideo();
+      res.json({ stopped: true });
+    });
 
     app.post("/message", (req: Request, res: Response): any => {
       const data = req.body;

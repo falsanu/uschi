@@ -48,6 +48,7 @@ import {
 } from '@mantine/core';
 import { DrawComponent } from '../DrawComponent/DrawComponent';
 import { TasksPanel } from '../TasksPanel/TasksPanel';
+import { VideoPanel } from '../VideoPanel/VideoPanel';
 import { VersionFooter } from '../VersionFooter/VersionFooter';
 
 // same-origin by default: the frontend is served by the uschi webserver
@@ -314,6 +315,10 @@ export function UschiConfigurator() {
                 Anzeigen
               </Button>
             </Group>
+          </Box>
+
+          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+            <VideoPanel />
           </Box>
 
           <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">

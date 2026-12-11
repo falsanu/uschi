@@ -125,7 +125,7 @@ export default class Webserver extends Command {
     // them gets the app shell, the router picks the page. An explicit list
     // keeps unknown API paths a plain 404. Keep in step with
     // frontend/src/Router.tsx.
-    const frontendPages = ["/malen", "/video", "/tasks", "/huds", "/einstellungen"];
+    const frontendPages = ["/video", "/tasks", "/huds", "/malen", "/uhr", "/gifs"];
     app.get(frontendPages, (req: Request, res: Response) => {
       res.sendFile(path.resolve(frontendDist, "index.html"));
     });

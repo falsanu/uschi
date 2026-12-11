@@ -19,6 +19,15 @@ const envDitherBits = envInt("LED_PWM_DITHER_BITS");
 const envGpioSlowdown = envInt("LED_GPIO_SLOWDOWN");
 // 0 (the library default) means no limit; typical values 60-120
 const envRefreshHz = Number(process.env.LED_LIMIT_REFRESH_HZ);
+/**
+ * Hardware pulsing (LED_HARDWARE_PULSE=1, issue #70): the OE pulses come
+ * from the Pi's PWM peripheral instead of a software busy-wait. The
+ * software pulses are too imprecise for short PWM pulses at low
+ * brightness - the A/B on klaus (demo -D4, brightness 20, identical
+ * flags) striped with software pulsing and stayed calm with hardware
+ * pulsing. Needs root and the onboard audio off (snd_bcm2835).
+ */
+export const hardwarePulse = process.env.LED_HARDWARE_PULSE === "1";
 
 /**
  * THE matrix configuration - the single copy that used to exist seven
@@ -33,8 +42,10 @@ export const matrixOptions: MatrixOptions = {
   cols: 64,
   chainLength: 3,
   hardwareMapping: GpioMapping.Regular,
-  // Hardware pulsing requires root; uschi runs non-root with setcap.
-  disableHardwarePulsing: true,
+  // Hardware pulsing requires root and the onboard audio off; without
+  // LED_HARDWARE_PULSE=1 uschi runs non-root with setcap and software
+  // pulsing (stripes at low brightness, issue #70).
+  disableHardwarePulsing: !hardwarePulse,
   parallel: 2,
   panelType: "FM6126A",
   showRefreshRate: false,

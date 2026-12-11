@@ -15,7 +15,7 @@ wall    = 3;         // Außenwand
 face_t  = 3;         // Stärke der sichtbaren Rahmenfläche vorne
 shadow  = 4;         // Schattenfuge zwischen Panelkante und Rahmen
 return_t = 3;        // Innenwand der Schattenfuge
-proud   = 4;         // so weit steht das Panel vor der Rahmenvorderkante ("schwebt")
+proud   = 0;         // Überstand des Panels vor der Rahmenvorderkante (0 = bündig)
 ledge   = 3;         // Halteleiste hinter dem Panel
 ledge_in = 16;       // wie weit die Halteleiste über die Panelrückseite greift
 

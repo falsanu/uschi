@@ -4,6 +4,8 @@
 //   front       Ansicht von vorn, zusammengebaut
 //   corner_bl / corner_br / corner_tl / corner_tr   die vier L-Ecken (druckfertig, Front nach unten)
 //   splice      Verbindungslasche (4× drucken)
+//   accent_bl / accent_br / accent_tl / accent_tr   Akzentstreifen der jeweiligen Ecke (zweite Farbe, gleiche Lage wie corner_*)
+//   accent      Akzentstreifen komplett (nur Vorschau)
 //   full        ganzer Rahmen in einem Stück (nur Vorschau, passt nicht aufs Bett)
 include <params.scad>
 
@@ -53,6 +55,11 @@ module slot(p, z0, z1) {
                 translate([s * slot_len / 2, 0, 0]) cylinder(d = screw_d, h = z1 - z0);
 }
 
+// Akzentstreifen: Ring in der Rahmenfläche, als eigener Körper für den Mehrfarbdruck
+module accent() {
+    if (accent_w > 0) ring(rim - accent_inset, rim - accent_inset - accent_w, 0, accent_d);
+}
+
 module frame_full() {
     difference() {
         union() {
@@ -75,6 +82,7 @@ module frame_full() {
                 }
             }
         }
+        accent();
         // Langlöcher für die Messingeinsätze
         for (p = insert_points()) slot(p, back_z - E, back_z + ledge + E);
         // Aussparungen für die Connector an den Panelfugen
@@ -124,9 +132,9 @@ module splice() {
 }
 
 // Viertel: qx/qy = 0 (links/unten) oder 1 (rechts/oben)
-module corner(qx, qy) {
+module corner(qx, qy, what = "frame") {
     intersection() {
-        frame_full();
+        if (what == "accent") accent(); else frame_full();
         box(qx == 0 ? -rim - 1 : split_x, qy == 0 ? -rim - 1 : split_y,
             qx == 0 ? split_x : field_w + rim + 1, qy == 0 ? split_y : field_h + rim + 1,
             -1, depth + 1);
@@ -134,8 +142,8 @@ module corner(qx, qy) {
 }
 
 // Druckfertig: an den Ursprung schieben, Front liegt auf dem Bett
-module corner_print(qx, qy) {
-    translate([qx == 0 ? rim : -split_x, qy == 0 ? rim : -split_y, 0]) corner(qx, qy);
+module corner_print(qx, qy, what = "frame") {
+    translate([qx == 0 ? rim : -split_x, qy == 0 ? rim : -split_y, 0]) corner(qx, qy, what);
 }
 
 module panels() {
@@ -162,16 +170,26 @@ if (part == "front") {
         union() { frame_full(); panels(); }
         box(100, -rim - 1, 130, 60, panel_z - 1, depth + 1);
     }
+} else if (part == "accent") {
+    accent();
 } else if (part == "full") {
     frame_full();
 } else if (part == "corner_bl") {
     corner_print(0, 0);
+} else if (part == "accent_bl") {
+    corner_print(0, 0, "accent");
 } else if (part == "corner_br") {
     corner_print(1, 0);
+} else if (part == "accent_br") {
+    corner_print(1, 0, "accent");
 } else if (part == "corner_tl") {
     corner_print(0, 1);
+} else if (part == "accent_tl") {
+    corner_print(0, 1, "accent");
 } else if (part == "corner_tr") {
     corner_print(1, 1);
+} else if (part == "accent_tr") {
+    corner_print(1, 1, "accent");
 } else if (part == "splice") {
     splice();
 }

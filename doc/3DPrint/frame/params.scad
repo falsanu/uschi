@@ -16,6 +16,9 @@ face_t  = 3;         // Stärke der sichtbaren Rahmenfläche vorne
 shadow  = 4;         // Schattenfuge zwischen Panelkante und Rahmen
 return_t = 3;        // Innenwand der Schattenfuge
 proud   = 0;         // Überstand des Panels vor der Rahmenvorderkante (0 = bündig)
+accent_w     = 1.5;  // farbiger Akzentstreifen in der Rahmenfläche (0 = keiner)
+accent_inset = 3;    // Abstand des Streifens von der Außenkante
+accent_d     = 0.6;  // Tiefe der Einlage (erste Druckschichten in Akzentfarbe)
 ledge   = 3;         // Halteleiste hinter dem Panel
 ledge_in = 16;       // wie weit die Halteleiste über die Panelrückseite greift
 

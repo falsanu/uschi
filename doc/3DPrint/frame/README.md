@@ -16,10 +16,16 @@ Stil: Das Panel soll im Rahmen schweben. Es liegt bündig mit der Rahmenvorderka
 
 ```bash
 openscad -o stl/template.stl template.scad
-for p in corner_bl corner_br corner_tl corner_tr splice; do openscad -D "part=\"$p\"" -o stl/$p.stl frame.scad; done
+for p in corner_bl corner_br corner_tl corner_tr accent_bl accent_br accent_tl accent_tr splice; do openscad -D "part=\"$p\"" -o stl/$p.stl frame.scad; done
 ```
 
 `part="assembly"` zeigt alles von hinten mit angedeuteten Panels, `part="front"` die Vorderansicht, `part="section"` einen Querschnitt.
+
+## Farbe
+
+Rahmen und Schattenfuge matt schwarz, dazu ein 1,5 mm Akzentstreifen in Uschis Lime (#D3FC03), 3 mm von der Außenkante, 0,6 mm tief eingelegt. Für den Mehrfarbdruck je Ecke `corner_xx.stl` und `accent_xx.stl` gemeinsam als ein Objekt mit zwei Teilen laden und dem Streifen das zweite Filament zuweisen. `accent_w = 0` in `params.scad` schaltet den Streifen ab.
+
+Fotorealistische Vorschau mit Blender (`render/scene.py`, erwartet `frame.stl`, `accent.stl` und `leds.png` daneben): siehe `preview/render-*.png`.
 
 ## Druckhinweise
 

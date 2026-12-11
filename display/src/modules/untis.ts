@@ -704,6 +704,8 @@ const EXAM_COLOR = 0xd040ff;
 /** The School module's box color for the week grid. */
 const GRID_COLOR = 0x075078;
 const EXAMS_PER_PAGE = 3;
+/** The usual content area of the 192x128 panel, before the first draw. */
+const DEFAULT_AREA: DrawArea = { x: 3, y: 27, width: 186, height: 82 };
 
 function hhmm(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -766,7 +768,7 @@ export function weekGrid(lessons: UntisLesson[], monday: Date) {
 export interface UntisTiming {
   /** The week grid, per kid. */
   planSeconds: number;
-  /** Per homework entry - every homework gets its own page. */
+  /** Per homework page (up to two entries). */
   homeworkSeconds: number;
   /** Per exams page (three exams each). */
   examsSeconds: number;
@@ -797,7 +799,7 @@ export interface UntisKid {
 
 type UntisPage =
   | { kid: UntisKid; kind: "plan" }
-  | { kid: UntisKid; kind: "homework"; index: number; total: number }
+  | { kid: UntisKid; kind: "homework"; indices: number[]; font: "text" | "small"; total: number }
   | { kid: UntisKid; kind: "exams"; page: number; pages: number };
 
 /**
@@ -835,7 +837,12 @@ export class UntisModule implements Module {
     }
   }
 
-  private buildPages(now: Date): UntisPage[] {
+  private homeworkLayout(area: DrawArea): HomeworkLayout {
+    const { titleFont, textFont, smallFont } = this.fonts;
+    return { textFont, smallFont, width: area.width, height: area.height - titleFont.height() - 2 };
+  }
+
+  private buildPages(now: Date, area: DrawArea): UntisPage[] {
     const pages: UntisPage[] = [];
     for (const kid of this.kids) {
       pages.push({ kid, kind: "plan" });
@@ -843,10 +850,10 @@ export class UntisModule implements Module {
         continue;
       }
       const homework = kid.feed.data.homework ?? [];
+      const groups = homeworkPages(homework, this.homeworkLayout(area));
       // no homework still gets one page: "Keine offenen Hausaufgaben"
-      const total = Math.max(1, homework.length);
-      for (let index = 0; index < total; index++) {
-        pages.push({ kid, kind: "homework", index, total: homework.length });
+      for (const { indices, font } of groups.length ? groups : [{ indices: [], font: "text" as const }]) {
+        pages.push({ kid, kind: "homework", indices, font, total: homework.length });
       }
       const exams = upcomingExams(kid.feed.data.exams ?? [], now);
       const examPages = Math.max(1, Math.ceil(exams.length / EXAMS_PER_PAGE));
@@ -866,10 +873,10 @@ export class UntisModule implements Module {
   }
 
   /** The page on screen at the given wall-clock time. */
-  currentPage(now: Date): UntisPage {
+  currentPage(now: Date, area: DrawArea = DEFAULT_AREA): UntisPage {
     const nowMs = now.getTime();
     if (!this.pages.length || this.pageStartedAt === null) {
-      this.pages = this.buildPages(now);
+      this.pages = this.buildPages(now, area);
       this.pageIndex = 0;
       this.pageStartedAt = nowMs;
     }
@@ -878,7 +885,7 @@ export class UntisModule implements Module {
       this.pageStartedAt = (this.pageStartedAt as number) + this.pageSeconds(this.pages[this.pageIndex]) * 1000;
       this.pageIndex++;
       if (this.pageIndex >= this.pages.length) {
-        this.pages = this.buildPages(now);
+        this.pages = this.buildPages(now, area);
         this.pageIndex = 0;
       }
     }
@@ -887,7 +894,7 @@ export class UntisModule implements Module {
 
   draw(renderer: Renderer, area: DrawArea): void {
     const now = new Date();
-    const page = this.currentPage(now);
+    const page = this.currentPage(now, area);
     const { titleFont, textFont } = this.fonts;
     renderer.font(titleFont);
     renderer.fgColor(NAME_COLOR);
@@ -918,7 +925,7 @@ export class UntisModule implements Module {
     if (page.kind === "plan") {
       this.drawWeek(renderer, area, top, feed, now, label, message);
     } else if (page.kind === "homework") {
-      this.drawHomework(renderer, area, top, feed, page.index, now, label, message);
+      this.drawHomework(renderer, area, top, feed, page.indices, page.font, now, label, message);
     } else {
       this.drawExams(renderer, area, top, feed, page.page, page.pages, now, label, message);
     }
@@ -998,50 +1005,60 @@ export class UntisModule implements Module {
     }
   }
 
-  /** One homework per page: due date, subject, the whole text wrapped. */
+  /**
+   * Up to two homework entries per page: due date + subject, then the
+   * whole text wrapped in the page's font - never cut off.
+   */
   private drawHomework(
     renderer: Renderer,
     area: DrawArea,
     top: number,
     feed: UntisFeed,
-    index: number,
+    indices: number[],
+    fontKind: "text" | "small",
     now: Date,
     label: (text: string) => void,
     message: (text: string) => void
   ): void {
-    const { textFont } = this.fonts;
+    const { textFont, smallFont } = this.fonts;
     const homework = feed.data.homework;
     if (!homework) {
       label("Hausaufgaben");
       message("Hausaufgaben nicht verfügbar");
       return;
     }
-    const entry = homework[index];
-    if (!entry) {
+    const entries = indices.map((i) => homework[i]).filter(Boolean);
+    if (!entries.length) {
       label("Hausaufgaben");
       message("Keine offenen Hausaufgaben");
       return;
     }
-    label(`Hausaufgabe ${index + 1}/${homework.length}`);
+    const first = indices[0] + 1;
+    const last = indices[indices.length - 1] + 1;
+    label(`Hausaufgaben ${first === last ? first : `${first}-${last}`}/${homework.length}`);
 
-    const lineHeight = textFont.height() + 2;
-    const when = `bis ${dayLabel(entry.due, now)}`;
-    renderer.fgColor(
-      sameDay(entry.due, now) ? CHANGED_COLOR : sameDay(entry.due, addDays(now, 1)) ? NOW_COLOR : TIME_COLOR
-    );
-    renderer.drawText(when, area.x, top + 1);
-    renderer.fgColor(TEXT_COLOR);
-    renderer.drawText(entry.subject, area.x + textFont.stringWidth(`${when} `), top + 1);
+    const layout = this.homeworkLayout(area);
+    const font = fontKind === "small" ? smallFont : textFont;
+    let y = top + 1;
+    for (const entry of entries) {
+      const when = `bis ${dayLabel(entry.due, now)}`;
+      renderer.font(textFont);
+      renderer.fgColor(
+        sameDay(entry.due, now) ? CHANGED_COLOR : sameDay(entry.due, addDays(now, 1)) ? NOW_COLOR : TIME_COLOR
+      );
+      renderer.drawText(when, area.x, y);
+      renderer.fgColor(TEXT_COLOR);
+      renderer.drawText(entry.subject, area.x + textFont.stringWidth(`${when} `), y);
+      y += lineStep(textFont, layout);
 
-    const textTop = top + 1 + lineHeight + 2;
-    const maxLines = Math.max(1, Math.floor((area.y + area.height - textTop) / lineHeight));
-    const lines = wrapLines(entry.text, textFont, area.width);
-    const shown = lines.slice(0, maxLines);
-    if (lines.length > maxLines) {
-      shown[maxLines - 1] = clip(`${shown[maxLines - 1]} ${lines[maxLines]}`, textFont, area.width);
+      renderer.font(font);
+      for (const line of wrapLines(entry.text, font, area.width)) {
+        if (y + font.height() > area.y + area.height) break; // physical limit only
+        renderer.drawText(line, area.x, y);
+        y += lineStep(font, layout);
+      }
+      y += HOMEWORK_GAP;
     }
-    renderer.fgColor(TEXT_COLOR);
-    shown.forEach((line, i) => renderer.drawText(line, area.x, textTop + i * lineHeight));
   }
 
   /** Announced exams, three per page: when + kind/subject, then topic. */
@@ -1086,6 +1103,62 @@ export class UntisModule implements Module {
       renderer.drawText(clip(exam.text, textFont, area.width - 4), area.x + 4, y + lineHeight);
     });
   }
+}
+
+export interface HomeworkPage {
+  indices: number[];
+  /** "text" = 5x8, "small" = 4x6 for the wrapped homework text. */
+  font: "text" | "small";
+}
+
+export interface HomeworkLayout {
+  textFont: FontInstance;
+  smallFont: FontInstance;
+  width: number;
+  /** Pixel height below the name line. */
+  height: number;
+}
+
+const HOMEWORK_GAP = 3;
+
+function lineStep(font: FontInstance, layout: HomeworkLayout): number {
+  return font === layout.textFont ? font.height() + 2 : font.height() + 1;
+}
+
+/** Pixel height of one entry: date + subject row, the wrapped text
+ * (the last line needs only its glyph height, no spacing below). */
+function homeworkHeight(entry: UntisHomework, font: FontInstance, layout: HomeworkLayout): number {
+  const lines = Math.max(1, wrapLines(entry.text, font, layout.width).length);
+  return lineStep(layout.textFont, layout) + (lines - 1) * lineStep(font, layout) + font.height();
+}
+
+/**
+ * Packs homework into pages of two, texts always complete: two share
+ * a page in the 5x8 font when both fit, else in the 4x6 font; an
+ * entry that fits neither way with its neighbour gets a page alone
+ * (5x8 when it fits, else 4x6).
+ */
+export function homeworkPages(homework: UntisHomework[], layout: HomeworkLayout): HomeworkPage[] {
+  const fits = (entries: UntisHomework[], font: FontInstance) =>
+    entries.reduce((sum, e) => sum + homeworkHeight(e, font, layout), 0) +
+      (entries.length - 1) * HOMEWORK_GAP <=
+    layout.height;
+  const pages: HomeworkPage[] = [];
+  let i = 0;
+  while (i < homework.length) {
+    const pair = homework.slice(i, i + 2);
+    if (pair.length === 2 && fits(pair, layout.textFont)) {
+      pages.push({ indices: [i, i + 1], font: "text" });
+      i += 2;
+    } else if (pair.length === 2 && fits(pair, layout.smallFont)) {
+      pages.push({ indices: [i, i + 1], font: "small" });
+      i += 2;
+    } else {
+      pages.push({ indices: [i], font: fits([homework[i]], layout.textFont) ? "text" : "small" });
+      i += 1;
+    }
+  }
+  return pages;
 }
 
 export function upcomingExams(exams: UntisExam[], now: Date): UntisExam[] {

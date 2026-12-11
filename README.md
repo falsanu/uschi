@@ -39,7 +39,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |
 | Animated pixel-art GIFs (local folder, optionally filled from Giphy) | `pixelgifs`, one gif slot in the `hudschool` rotation | `PIXEL_GIF_FOLDER`, optional `GIPHY_API_KEY`, `GIPHY_QUERY` |
 | Word of the day (DWDS „Artikel des Tages") | `wordoftheday` | optional `WORD_OF_THE_DAY_URL` (defaults to DWDS) |
-| Untis: the kids' school week live from WebUntis - week grid with start times (like School; running lesson yellow, substitutions orange, cancellations red and struck through, exams purple), then every open homework on its own page with the full text, then the announced exams (Klassenarbeiten, LEKs) | `untis` (standalone route) | `UNTIS_KIDS`, `UNTIS_SERVER`, `UNTIS_SCHOOL`, per kid `UNTIS_<KID>_USER` + `_PASSWORD` or `_SECRET` (see `.env.sample`) |
+| Untis: the kids' school week live from WebUntis - week grid with start times (like School; running lesson yellow, substitutions orange, cancellations red and struck through, exams purple), then the open homework two per page, always with the full text, then the announced exams (Klassenarbeiten, LEKs) | `untis` (standalone route) | `UNTIS_KIDS`, `UNTIS_SERVER`, `UNTIS_SCHOOL`, per kid `UNTIS_<KID>_USER` + `_PASSWORD` or `_SECRET` (see `.env.sample`) |
 | Watch faces: pixel clocks (digital, analog, binary) in the full content area | `watchfaces` | optional `WATCHFACE`, or the face picker in the web UI |
 | Video | `video` | `VIDEO_FILE` |
 | Screensaver | `screensaver` | – |

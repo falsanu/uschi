@@ -326,6 +326,16 @@ Modules and their frontend routes:
   (360p ~12 %, 720p ~25 %, 1080p ~64 % per core); 1080p at 60 fps is too
   much and plays at roughly half speed.
 
+- **Nextcloud videos (#75):** set `NEXTCLOUD_URL`, `NEXTCLOUD_USER`,
+  `NEXTCLOUD_APP_PASSWORD`, `NEXTCLOUD_VIDEO_FOLDER` in `.env` (dedicated user
+  with a read-only share of one folder, no subfolders). The webserver lists
+  the folder (`GET /api/nextcloud/videos`), proxies previews
+  (`/api/nextcloud/preview/<fileId>`) and streams with Range support
+  (`/api/nextcloud/stream/<name>`); `POST /api/nextcloud/play { name }`
+  plays through that local proxy, so the app password never reaches a
+  client or the video-viewer. If the cloud's public name resolves outside
+  the LAN, map it to the local IP in klaus' `/etc/hosts`.
+
 ### Building blocks
 - [packages/renderer](../packages/renderer) — the Renderer abstraction every
   module draws against, plus the frame clock (RealClock/MemoryRenderer)

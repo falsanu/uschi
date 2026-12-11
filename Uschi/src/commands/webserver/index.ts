@@ -19,6 +19,17 @@ import {
   pushRecent,
   toModuleToken,
 } from "../../Services/VideoService/videolink.js";
+import { Readable } from "stream";
+import {
+  authHeader,
+  fileUrl,
+  folderUrl,
+  isPlainName,
+  nextcloudConfig,
+  parsePropfind,
+  previewUrl,
+  PROPFIND_BODY,
+} from "../../Services/VideoService/nextcloud.js";
 
 // frontend route param -> internal service name
 const SERVICES: Record<string, string> = {
@@ -213,6 +224,68 @@ export default class Webserver extends Command {
         console.error("video-links.json not writable:", e);
       }
       res.json({ service: "video", url, recent });
+    });
+    // Nextcloud videos (#75): list, previews and streams are proxied with
+    // the app password from .env - it never reaches a client or the
+    // video-viewer's argv. Unconfigured: { configured: false }.
+    const nextcloud = nextcloudConfig();
+    /** Proxies a Nextcloud GET, forwarding Range so MP4 seeking works. */
+    const proxy = async (req: Request, res: Response, url: string) => {
+      const headers: Record<string, string> = { Authorization: authHeader(nextcloud!) };
+      if (req.headers.range) headers.Range = req.headers.range;
+      try {
+        const upstream = await fetch(url, { headers });
+        res.status(upstream.status);
+        for (const h of ["content-type", "content-length", "content-range", "accept-ranges", "last-modified"]) {
+          const v = upstream.headers.get(h);
+          if (v) res.setHeader(h, v);
+        }
+        if (!upstream.body) return res.end();
+        Readable.fromWeb(upstream.body as any).on("error", () => res.end()).pipe(res);
+      } catch {
+        res.status(502).end();
+      }
+    };
+    app.get("/api/nextcloud/videos", async (req: Request, res: Response): Promise<any> => {
+      if (!nextcloud) return res.json({ configured: false, videos: [] });
+      try {
+        const answer = await fetch(folderUrl(nextcloud), {
+          method: "PROPFIND",
+          headers: { Authorization: authHeader(nextcloud), Depth: "1", "Content-Type": "application/xml" },
+          body: PROPFIND_BODY,
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!answer.ok) {
+          return res.status(502).json({ error: `Nextcloud antwortet mit ${answer.status}` });
+        }
+        res.json({ configured: true, videos: parsePropfind(await answer.text()) });
+      } catch {
+        res.status(502).json({ error: "Nextcloud nicht erreichbar" });
+      }
+    });
+    app.get("/api/nextcloud/preview/:fileId", async (req: Request, res: Response): Promise<any> => {
+      const fileId = String(req.params.fileId);
+      if (!nextcloud || !/^\d+$/.test(fileId)) return res.status(404).end();
+      res.setHeader("Cache-Control", "max-age=86400");
+      await proxy(req, res, previewUrl(nextcloud, fileId));
+    });
+    app.get("/api/nextcloud/stream/:name", async (req: Request, res: Response): Promise<any> => {
+      const name = String(req.params.name);
+      if (!nextcloud || !isPlainName(name)) return res.status(404).end();
+      await proxy(req, res, fileUrl(nextcloud, name));
+    });
+    // { name }: plays a file of the folder through the local stream proxy,
+    // then returns to the previous module like a video link
+    app.post("/api/nextcloud/play", async (req: Request, res: Response): Promise<any> => {
+      const name = req.body?.name;
+      if (!nextcloud) return res.status(404).json({ error: "Nextcloud ist nicht eingerichtet" });
+      if (!isPlainName(name)) return res.status(400).json({ error: "Ungültiger Dateiname" });
+      const local = `http://127.0.0.1:${port}/api/nextcloud/stream/${encodeURIComponent(name)}`;
+      const ok = await this.serviceManager.runService("VideoService", toModuleToken(local), {
+        returnAfter: true,
+      });
+      if (!ok) return res.status(500).json({ error: "Video konnte nicht starten" });
+      res.json({ service: "video", name });
     });
     app.post("/api/video/stop", async (req: Request, res: Response) => {
       await this.serviceManager.stopVideo();

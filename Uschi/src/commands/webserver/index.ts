@@ -230,12 +230,15 @@ export default class Webserver extends Command {
     // video-viewer's argv. Unconfigured: { configured: false }.
     const nextcloud = nextcloudConfig();
     /** Proxies a Nextcloud GET, forwarding Range so MP4 seeking works. */
-    const proxy = async (req: Request, res: Response, url: string) => {
+    const proxy = async (req: Request, res: Response, url: string, cacheSeconds = 0) => {
       const headers: Record<string, string> = { Authorization: authHeader(nextcloud!) };
       if (req.headers.range) headers.Range = req.headers.range;
       try {
         const upstream = await fetch(url, { headers });
         res.status(upstream.status);
+        // cache only real answers: a 404 from before the previews existed
+        // must not stick in the browser
+        res.setHeader("Cache-Control", upstream.ok && cacheSeconds ? `max-age=${cacheSeconds}` : "no-store");
         for (const h of ["content-type", "content-length", "content-range", "accept-ranges", "last-modified"]) {
           const v = upstream.headers.get(h);
           if (v) res.setHeader(h, v);
@@ -266,8 +269,7 @@ export default class Webserver extends Command {
     app.get("/api/nextcloud/preview/:fileId", async (req: Request, res: Response): Promise<any> => {
       const fileId = String(req.params.fileId);
       if (!nextcloud || !/^\d+$/.test(fileId)) return res.status(404).end();
-      res.setHeader("Cache-Control", "max-age=86400");
-      await proxy(req, res, previewUrl(nextcloud, fileId));
+      await proxy(req, res, previewUrl(nextcloud, fileId), 86400);
     });
     app.get("/api/nextcloud/stream/:name", async (req: Request, res: Response): Promise<any> => {
       const name = String(req.params.name);

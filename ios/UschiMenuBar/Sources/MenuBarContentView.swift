@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The menu bar menu (v1 scope, issue #49): the services plus "off"
 /// as entries with a checkmark on the locally-tracked active service,
-/// then base URL, "Beim Anmelden starten", the "Uschi v…" line from
-/// GET /api/status and Quit. Text, drawing and tasks are later phases.
+/// Base URL, "Beim Anmelden starten", the version line with both IDs
+/// (App-ID from the bundle, UschiID from GET /api/status) and Quit.
+/// Text, drawing and tasks are later phases.
 struct MenuBarContentView: View {
     @ObservedObject var model: MenuBarModel
     @ObservedObject var settings: SettingsStore
@@ -36,9 +37,11 @@ struct MenuBarContentView: View {
                 .frame(maxWidth: 260)
         }
 
-        Text(model.versionLabel)
+        Text(model.versionLine)
             .font(.caption)
-            .foregroundStyle(.secondary)
+            // gentle warning tint (the design's orange) only on a real
+            // mismatch of both known versions, neutral otherwise
+            .foregroundStyle(model.isOutOfSync ? .orange : .secondary)
 
         Divider()
 

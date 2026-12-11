@@ -9,7 +9,7 @@ import Foundation
 @Test func menuStartsWithoutAssumption() {
     let model = MenuBarModel()
     #expect(model.activeRoute == nil)
-    #expect(model.versionLabel == "Uschi v—")
+    #expect(model.versionLine == "App v— · Uschi v—")
     #expect(model.errorText == nil)
 }
 
@@ -56,14 +56,21 @@ import Foundation
 }
 
 @MainActor
-@Test func versionLabelFollowsTheStatusEndpoint() async {
-    let model = MenuBarModel(fetchVersion: { "1.1.0" })
+@Test func versionLineCarriesBothIdsAndHighlightsDrift() async {
+    let model = MenuBarModel(fetchVersion: { "1.1.0" }, appVersion: "2.5.0")
     await model.refreshVersion()
-    #expect(model.versionLabel == "Uschi v1.1.0")
+    #expect(model.versionLine == "App v2.5.0 · Uschi v1.1.0")
+    #expect(model.isOutOfSync == true)
 
-    let offline = MenuBarModel(fetchVersion: { nil })
+    let synced = MenuBarModel(fetchVersion: { "2.5.0" }, appVersion: "2.5.0")
+    await synced.refreshVersion()
+    #expect(synced.versionLine == "App v2.5.0 · Uschi v2.5.0")
+    #expect(synced.isOutOfSync == false)
+
+    let offline = MenuBarModel(fetchVersion: { nil }, appVersion: "2.5.0")
     await offline.refreshVersion()
-    #expect(offline.versionLabel == "Uschi v—")
+    #expect(offline.versionLine == "App v2.5.0 · Uschi v—")
+    #expect(offline.isOutOfSync == false)
 }
 
 // The custom HUDs (issue #58): they append behind the catalog, in file

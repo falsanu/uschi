@@ -17,6 +17,8 @@ struct SettingsScreenView: View {
     @State private var testState: TestState = .idle
     @State private var showProgress = false
     @State private var uschiVersion: String?
+    /// The app's own marketing version (App-ID); constant for the run
+    @State private var appVersion = VersionInfo.appVersion() ?? "—"
 
     var body: some View {
         NavigationStack {
@@ -55,13 +57,21 @@ struct SettingsScreenView: View {
                 }
 
                 Section {
-                    LabeledContent("Version") {
-                        Text("Uschi v\(uschiVersion ?? "—")")
+                    // both IDs side by side (ADR-0004 bumps them in
+                    // lockstep): a known mismatch gets the gentle
+                    // orange warning tint, the design's warning color
+                    LabeledContent("App") {
+                        Text("v\(appVersion)")
+                            .foregroundStyle(versionsOutOfSync ? Color.orange : .primary)
+                    }
+                    LabeledContent("Uschi") {
+                        Text("v\(uschiVersion ?? "—")")
+                            .foregroundStyle(versionsOutOfSync ? Color.orange : .primary)
                     }
                 } header: {
                     Text("Über")
                 } footer: {
-                    Text("iPad und Raspberry Pi müssen sich im selben WLAN befinden; unsicheres http:// ist für das lokale Netzwerk erlaubt (ATS-Ausnahme in Info.plist). Die Version liefert GET /api/status (Issue #44).")
+                    Text("iPad und Raspberry Pi müssen sich im selben WLAN befinden; unsicheres http:// ist für das lokale Netzwerk erlaubt (ATS-Ausnahme in Info.plist). Die Uschi-Version liefert GET /api/status (Issue #44); laufen die Versionen auseinander, werden beide orange hervorgehoben.")
                 }
             }
             .navigationTitle("Einstellungen")
@@ -88,6 +98,11 @@ struct SettingsScreenView: View {
     private var isRunning: Bool {
         if case .running = testState { return true }
         return false
+    }
+
+    /// Gentle highlight only on a real mismatch of both known versions
+    private var versionsOutOfSync: Bool {
+        VersionInfo.isOutOfSync(app: appVersion, server: uschiVersion)
     }
 
     private func normalize() {

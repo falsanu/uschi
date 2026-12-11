@@ -11,9 +11,9 @@ final class MenuBarModel: ObservableObject {
     /// The route of the last successfully switched service, nil until
     /// the first switch ("off" switches everything off, like the web).
     @Published private(set) var activeRoute: String?
-    /// "Uschi v<x.y.z>" from GET /api/status; "Uschi v—" when the Pi is
-    /// unreachable, older than issue #44, or the field is absent.
-    @Published private(set) var versionLabel = "Uschi v—"
+    /// The Uschi version from GET /api/status (issue #44); nil until
+    /// the first successful fetch or when the Pi is unreachable.
+    @Published private(set) var serverVersion: String?
     /// Short message of the last failed REST call, shown at the bottom
     /// of the menu; cleared by the next successful switch.
     @Published private(set) var errorText: String?
@@ -24,6 +24,9 @@ final class MenuBarModel: ObservableObject {
     private let startService: (_ route: String) async throws -> Void
     private let fetchVersion: () async -> String?
     private let fetchHuds: () async -> [ServiceEntry]
+    /// The app's own marketing version (App-ID), injected so the tests
+    /// stay deterministic; the app passes its bundle version.
+    let appVersion: String
 
     /// `startService`/`fetchVersion`/`fetchHuds` are injected as closures
     /// so the menu logic stays testable without a live server; the app
@@ -31,16 +34,31 @@ final class MenuBarModel: ObservableObject {
     init(
         startService: @escaping (_ route: String) async throws -> Void = { _ in },
         fetchVersion: @escaping () async -> String? = { nil },
-        fetchHuds: @escaping () async -> [ServiceEntry] = { [] }
+        fetchHuds: @escaping () async -> [ServiceEntry] = { [] },
+        appVersion: String = "—"
     ) {
         self.startService = startService
         self.fetchVersion = fetchVersion
         self.fetchHuds = fetchHuds
+        self.appVersion = appVersion
     }
 
     /// The menu entries: the services from the catalog, then the custom
     /// HUDs in file order (#58), then "off".
     var allEntries: [ServiceEntry] { serviceCatalog + huds + [offEntry] }
+
+    /// Both IDs on one line: the app version (App-ID) and the Uschi
+    /// version on the Pi (UschiID from GET /api/status). "—" marks an
+    /// unknown version.
+    var versionLine: String {
+        "App v\(appVersion) · Uschi v\(serverVersion ?? "—")"
+    }
+
+    /// A known mismatch gets the gentle orange warning tint; unknown
+    /// versions stay neutral (see VersionInfo).
+    var isOutOfSync: Bool {
+        VersionInfo.isOutOfSync(app: appVersion, server: serverVersion)
+    }
 
     func isActive(_ entry: ServiceEntry) -> Bool {
         activeRoute == entry.route
@@ -60,8 +78,7 @@ final class MenuBarModel: ObservableObject {
     }
 
     func refreshVersion() async {
-        let version = await fetchVersion()
-        versionLabel = version.map { "Uschi v\($0)" } ?? "Uschi v—"
+        serverVersion = await fetchVersion()
     }
 
     /// Reloads the custom HUDs (#58); a failed fetch keeps the last list

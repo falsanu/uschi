@@ -16,7 +16,8 @@ struct UschiMenuBarApp: App {
         _model = StateObject(wrappedValue: MenuBarModel(
             startService: { try await client.startService($0) },
             fetchVersion: { await client.fetchVersion() },
-            fetchHuds: { (try? await client.fetchHuds()) ?? [] }
+            fetchHuds: { (try? await client.fetchHuds()) ?? [] },
+            appVersion: VersionInfo.appVersion() ?? "—"
         ))
         _autostart = StateObject(wrappedValue: AutostartController())
 

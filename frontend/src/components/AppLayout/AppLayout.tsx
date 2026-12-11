@@ -48,7 +48,7 @@ export function AppLayout() {
               to="/"
               style={{ display: 'flex', alignItems: 'center', gap: 8 }}
             >
-              <Image src={logo} alt="" w={32} h={32} radius="sm" />
+              <Image src={logo} alt="" w={32} h={32} />
               <Text
                 fw={900}
                 size="xl"

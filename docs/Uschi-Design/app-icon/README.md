@@ -9,7 +9,7 @@ The blue follows the display header (`0x075078` in `display/src/header.ts`), bri
 | `menubar-template.svg` | macOS menu bar template image (18/36/54 px), crisp pixels, black on transparent |
 | `favicon.svg` | web favicon (`frontend/src/favicon.svg`) |
 
-`uschi-icon.svg` is also copied unchanged to `frontend/src/logo.svg`, the logo in the web header.
+`frontend/src/logo.svg`, the logo in the web header, is `uschi-icon.svg` without the black background and the unlit dots, its viewBox cropped to the lit ones.
 
 Regenerate the PNGs with `rsvg-convert` (Homebrew `librsvg`):
 

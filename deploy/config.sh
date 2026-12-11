@@ -25,9 +25,10 @@ SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p ${REMOTE_PO
 # NOTE: exclude patterns must NOT be quoted here — the variable is expanded
 # unquoted by the consuming scripts, and embedded quotes would become part
 # of the pattern. Patterns contain no spaces, so this is safe.
-# frontend/dist is explicitly re-included BEFORE the dist exclude: it is a
-# build product of the local machine and ships with every sync, so the
-# webserver can serve it from inside the deploy tree.
+# dist/ is excluded from the source sync: every dist (backend workspaces and
+# frontend) is a build product of the local machine and ships in a second,
+# per-directory rsync with --delete (see DIST_DIRS and sync.sh), so stale
+# files from an old build never linger on the Pi (issue #1).
 # .env is deliberately NOT bulk-synced: it holds live secrets (Moonraker API
 # key, published calendar URL) and must be pushed as a deliberate manual step.
 # data/ is runtime-mutated state on the Pi (tasks/todos via the web API):
@@ -43,8 +44,6 @@ SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -p ${REMOTE_PO
 # ios/ is the native iOS app's source (built and run from a Mac via
 # Xcode/XcodeGen); it has no place in the Pi's deploy tree.
 RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
---include=frontend/dist/ \
---include=frontend/dist/*** \
 --exclude=.git/ \
 --exclude=.git \
 --exclude=.worktrees/ \
@@ -59,6 +58,16 @@ RSYNC_OPTS="-avz --progress --no-perms --no-owner --no-group \
 --exclude=.yarn/ \
 --exclude=*.swp \
 --exclude=*.swo"
+
+# Build products shipped by sync.sh, one rsync --delete per directory.
+# The Pi never compiles TypeScript (issue #1): it only runs these. Order
+# follows the build order (shared -> renderer -> display -> cli).
+DIST_DIRS="packages/shared/dist packages/renderer/dist display/dist Uschi/dist frontend/dist"
+
+# Workspaces the Pi needs at runtime: installed there with --omit=dev.
+# Native modules (rpi-led-matrix) still compile on the Pi during that
+# install, since they must be built for ARM; that is node-gyp, not tsc.
+RUNTIME_WORKSPACES="@uschi/shared @uschi/renderer uschi-display uschi-cli"
 
 # Service name (future systemd unit for the uschi host process, Step 1)
 SERVICE_NAME="uschi2026"

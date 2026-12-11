@@ -79,3 +79,12 @@ export function parsePropfind(xml: string): NextcloudVideo[] {
   }
   return videos.sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
+
+/** The folder's "uschi" subfolder holds 192x128 copies (deploy/nextcloud). */
+export function preparedName(name: string): string {
+  return `${name.replace(/\.[^.]+$/, "")}.mp4`;
+}
+
+export function preparedUrl(config: NextcloudConfig, name: string): string {
+  return `${folderUrl(config)}uschi/${enc(preparedName(name))}`;
+}

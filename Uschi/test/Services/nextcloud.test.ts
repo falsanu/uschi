@@ -49,3 +49,12 @@ describe("parsePropfind", () => {
     ]);
   });
 });
+
+describe("prepared copies", () => {
+  it("point into the uschi subfolder as mp4", async () => {
+    const { preparedUrl } = await import("../../src/Services/VideoService/nextcloud.js");
+    expect(preparedUrl(config, "Tauchgang 1.m4v")).toBe(
+      "https://cloud.example/remote.php/dav/files/uschi/Shared%20Videos/uschi/Tauchgang%201.mp4"
+    );
+  });
+});

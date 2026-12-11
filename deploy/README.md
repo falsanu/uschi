@@ -29,12 +29,25 @@ device, and 64-bit flicker behavior is unproven.
 
 - `config.sh` — all settings, env-overridable defaults (`REMOTE_HOST`, `REMOTE_USER`, `REMOTE_PORT`, `REMOTE_INSTALL_DIR`, `LOCAL_PROJECT_DIR`). Source it for custom SSH/rsync commands.
 - `setup-remote.sh` — one-time: creates `/opt/uschi2026` on klaus (idempotent).
-- `bootstrap-pi.sh` — full fresh-Pi setup: Node 26, apt deps (incl. libavdevice-dev),
-  install root, sync + build, video-viewer from source, systemd unit. The
-  reproducible version of everything this README describes.
-- `sync.sh` — rsync the sources (never `.env`, `node_modules`, `dist`).
-- `push.sh` — the dev loop in one command: sync + build on the Pi + restart
-  the host when `uschi-cli` changed. Usage: `./deploy/push.sh [workspace ...]`.
+- `bootstrap-pi.sh` — full fresh-Pi setup: Node 26, apt deps (build-essential,
+  python3, libavdevice-dev, ...), install root, local build + sync, runtime deps
+  on the Pi, video-viewer from source, systemd unit. The reproducible version
+  of everything this README describes.
+- `build-local.sh` — builds every dist the Pi runs on the dev machine
+  (`@uschi/shared`, `@uschi/renderer`, `uschi-display`, `uschi-cli`, frontend).
+  `--backend` skips the frontend. A failing build stops before anything ships.
+- `sync.sh` — rsync the sources (never `.env`, `node_modules`), then each
+  locally built `dist/` from `DIST_DIRS` with `--delete`. Refuses to run when
+  a dist is missing.
+- `install-deps.sh` — `npm install --omit=dev` for the backend workspaces on
+  the Pi, only when `package.json`/`package-lock.json` changed since the last
+  install (stamp file `.deps-stamp` on the Pi; `FORCE_INSTALL=1` forces it).
+- `push.sh` — the dev loop in one command: build locally + sync + runtime deps
+  + restart the host when `uschi-cli` changed. Usage: `./deploy/push.sh [workspace ...]`.
+
+The Pi never compiles TypeScript (issue #1, ADR-0012): no `tsc`, no
+devDependencies there. The only compiling on the Pi is node-gyp building the
+native `rpi-led-matrix` addon for ARM during `npm install`.
 - `test-connection.sh` — the gate. Run before any deploy and after any
   network/config change. Exit code 0 = all green. Checks: SSH reachability,
   key auth, device facts (model/arch/RAM/node), install dir existence and
@@ -50,7 +63,9 @@ Never synced, deliberately:
 - `.env` — holds live secrets (Moonraker API key, published calendar URL,
   Spotify refresh token). Push
   it as an explicit manual `scp` step when the remote needs it. Never bulk-synced.
-- `node_modules/`, `dist/`, `tmp/` — buildable state; the Pi builds its own.
+- `node_modules/`, `tmp/` — the Pi installs its own runtime deps (`--omit=dev`).
+  `dist/` is not part of the source sync either: it ships in its own pass,
+  built locally (see `sync.sh`).
 - `data/` (repo root) — runtime-mutated state on the Pi: `tasks.json` /
   `watchface.json` / `pixelgifs-query.json` (written via the web API) and
   `mistral-tokens.json` (issue #47: the Mistral token ledger the display

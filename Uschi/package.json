@@ -30,7 +30,8 @@
     "dotenv": "^16.3.1",
     "express": "^4.21.2",
     "inquirer": "^9.2.7",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "tslib": "^2.5.3"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
@@ -39,7 +40,6 @@
     "@types/node": "^26.6.0",
     "oclif": "^4",
     "shx": "^0.3.3",
-    "tslib": "^2.5.3",
     "typescript": "^5",
     "vitest": "^2.1.6"
   },

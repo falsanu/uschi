@@ -12,7 +12,7 @@
 #   ./deploy/bootstrap-pi.sh
 #
 # What this does NOT do (deliberately):
-# - sync the repo sources  -> ./deploy/sync.sh or ./deploy/push.sh
+# - later deploys          -> ./deploy/push.sh
 # - push the real .env     -> deliberate manual scp (secrets, see config.sh)
 
 set -euo pipefail
@@ -24,8 +24,11 @@ NODE_VERSION="26.13.1"
 
 step() { echo; echo "== $1"; }
 
+# build-essential + python3: node-gyp compiles rpi-led-matrix for ARM during
+# npm install. That is the only compiling the Pi does: TypeScript is built
+# on the dev machine (issue #1).
 step "1/7 build tools and video dependencies"
-ssh ${SSH_OPTS} "${REMOTE}" 'sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libavcodec-dev libavformat-dev libswscale-dev libavdevice-dev > /dev/null && echo "apt deps ok"'
+ssh ${SSH_OPTS} "${REMOTE}" 'sudo apt-get update -qq && sudo apt-get install -y -qq build-essential python3 pkg-config libavcodec-dev libavformat-dev libswscale-dev libavdevice-dev > /dev/null && echo "apt deps ok"'
 
 step "2/7 Node ${NODE_VERSION} arm64"
 ssh ${SSH_OPTS} "${REMOTE}" "
@@ -48,13 +51,12 @@ ssh ${SSH_OPTS} "${REMOTE}" "
 step "3/7 install root ${REMOTE_INSTALL_DIR}"
 "${SCRIPT_DIR}/setup-remote.sh"
 
-step "4/7 sync sources and frontend build"
-echo "Building frontend locally..."
-(cd "${LOCAL_PROJECT_DIR}" && npm run build -w uschi-frontend > /dev/null)
+step "4/7 build locally, sync sources and dist"
+"${SCRIPT_DIR}/build-local.sh"
 "${SCRIPT_DIR}/sync.sh"
 
-step "5/7 workspace install + build on the Pi (backend workspaces)"
-ssh ${SSH_OPTS} "${REMOTE}" "cd ${REMOTE_INSTALL_DIR} && npm install -w @uschi/renderer -w @uschi/shared -w display -w uschi-cli --no-audit --no-fund && npm run build -w @uschi/shared -w @uschi/renderer -w display -w uschi-cli > /dev/null && echo 'install + build ok'"
+step "5/7 runtime dependencies on the Pi (npm install --omit=dev, no tsc)"
+FORCE_INSTALL=1 "${SCRIPT_DIR}/install-deps.sh"
 
 step "6/7 video-viewer from source"
 ssh ${SSH_OPTS} "${REMOTE}" '

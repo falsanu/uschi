@@ -40,6 +40,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
     case modules
     case text
     case draw
+    case video
     case todos
     case tasks
     case settings
@@ -51,6 +52,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .modules: return "Module"
         case .text: return "Text"
         case .draw: return "Zeichnen"
+        case .video: return "Video"
         case .todos: return "Todos"
         case .tasks: return "Tasks"
         case .settings: return "Einstellungen"
@@ -62,6 +64,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .modules: return "square.grid.2x2"
         case .text: return "textformat"
         case .draw: return "scribble.variable"
+        case .video: return "play.rectangle"
         case .todos: return "checklist"
         case .tasks: return "calendar"
         case .settings: return "gearshape"
@@ -83,10 +86,12 @@ struct RootView: View {
     let client: UschiClient
     // shared by the Todos and Tasks screens: one roster, one load
     @StateObject private var tasksModel: TasksViewModel
+    @StateObject private var videoModel: VideoModel
 
     init(client: UschiClient) {
         self.client = client
         _tasksModel = StateObject(wrappedValue: TasksViewModel(client: client))
+        _videoModel = StateObject(wrappedValue: VideoModel(client: client))
     }
 
     var body: some View {
@@ -135,6 +140,7 @@ struct RootView: View {
         case .modules: ModulesView()
         case .text: TextScreenView()
         case .draw: DrawScreenView()
+        case .video: VideoScreenView(model: videoModel)
         case .todos: TodosScreenView(model: tasksModel)
         case .tasks: TasksScreenView(model: tasksModel)
         case .settings: SettingsScreenView()

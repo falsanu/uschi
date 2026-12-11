@@ -224,7 +224,7 @@ final class UschiClient {
 
     // MARK: - Helpers
 
-    private func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (payload, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse }
         guard (200...299).contains(http.statusCode) else {

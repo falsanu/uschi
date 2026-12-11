@@ -89,7 +89,7 @@ export const SERVICE_GROUPS: Array<{ label: string; buttons: ServiceButton[] }> 
 
 const OFF_BUTTON: ServiceButton = { service: 'off', label: 'aus', icon: IconPower, color: 'red' };
 
-const activateService = async (service: string) => {
+export const activateService = async (service: string) => {
   try {
     await client.get(`/startService/${service}`);
   } catch (error) {

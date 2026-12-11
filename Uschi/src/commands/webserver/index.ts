@@ -35,6 +35,7 @@ const SERVICES: Record<string, string> = {
   newsticker: "DisplayService:newsticker",
   kidsnews: "DisplayService:kidsnews",
   wordoftheday: "DisplayService:wordoftheday",
+  untis: "DisplayService:untis",
   tasks: "DisplayService:tasks",
   imageslider: "DisplayService:imageslider",
   pixelgifs: "DisplayService:pixelgifs",

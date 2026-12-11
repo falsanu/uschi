@@ -19,6 +19,7 @@ struct ServiceEntry: Identifiable, Hashable {
 let serviceCatalog: [ServiceEntry] = [
     ServiceEntry(route: "hud", label: "HUD", icon: "gauge.with.dots.needle.bottom.50percent"),
     ServiceEntry(route: "hudschool", label: "School", icon: "book"),
+    ServiceEntry(route: "untis", label: "Stundenplan", icon: "calendar.badge.clock"),
     ServiceEntry(route: "soccer", label: "Soccer", icon: "sportscourt"),
     ServiceEntry(route: "bvg", label: "BVG", icon: "bus.doubledecker"),
     ServiceEntry(route: "fluidd", label: "Fluidd", icon: "printer"),

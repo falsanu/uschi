@@ -66,6 +66,7 @@ const CATALOG: Array<{ module: string; label: string }> = [
   { module: 'unifidetail', label: 'Netz-Details (UniFi)' },
   { module: 'soccer', label: 'Soccer' },
   { module: 'school', label: 'School' },
+  { module: 'untis', label: 'Stundenplan (Untis)' },
   { module: 'newsticker', label: 'News' },
   { module: 'kidsnews', label: 'Kids-News' },
   { module: 'wordoftheday', label: 'Wort des Tages' },
@@ -85,6 +86,7 @@ const CATALOG_LABEL = new Map(CATALOG.map(({ module, label }) => [module, label]
 const BUILTIN_ROUTES = [
   'hud',
   'hudschool',
+  'untis',
   'soccer',
   'bvg',
   'fluidd',

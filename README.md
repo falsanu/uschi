@@ -39,6 +39,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |
 | Animated pixel-art GIFs (local folder, optionally filled from Giphy) | `pixelgifs`, one gif slot in the `hudschool` rotation | `PIXEL_GIF_FOLDER`, optional `GIPHY_API_KEY`, `GIPHY_QUERY` |
 | Word of the day (DWDS „Artikel des Tages") | `wordoftheday` | optional `WORD_OF_THE_DAY_URL` (defaults to DWDS) |
+| Untis: the kids' timetables live from WebUntis - rest of today or the next school day, running lesson yellow, substitutions orange, cancellations red and struck through | `untis`, one slot per kid in the `hudschool` rotation | `UNTIS_KIDS`, `UNTIS_SERVER`, `UNTIS_SCHOOL`, per kid `UNTIS_<KID>_USER` + `_PASSWORD` or `_SECRET` (see `.env.sample`) |
 | Watch faces: pixel clocks (digital, analog, binary) in the full content area | `watchfaces` | optional `WATCHFACE`, or the face picker in the web UI |
 | Video | `video` | `VIDEO_FILE` |
 | Screensaver | `screensaver` | – |
@@ -55,7 +56,6 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/issues):
 [Snake](https://github.com/falsanu/uschi/issues/23),
 [Spotify now playing](https://github.com/falsanu/uschi/issues/30),
-[Untis timetable](https://github.com/falsanu/uschi/issues/26),
 [Footer news ticker](https://github.com/falsanu/uschi/issues/32),
 [text to speech](https://github.com/falsanu/uschi/issues/2),
 and the [migration map](https://github.com/falsanu/uschi/issues/5).

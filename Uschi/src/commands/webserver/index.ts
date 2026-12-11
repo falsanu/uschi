@@ -27,6 +27,7 @@ import {
   isPlainName,
   nextcloudConfig,
   parsePropfind,
+  preparedUrl,
   previewUrl,
   PROPFIND_BODY,
 } from "../../Services/VideoService/nextcloud.js";
@@ -274,7 +275,7 @@ export default class Webserver extends Command {
     app.get("/api/nextcloud/stream/:name", async (req: Request, res: Response): Promise<any> => {
       const name = String(req.params.name);
       if (!nextcloud || !isPlainName(name)) return res.status(404).end();
-      await proxy(req, res, fileUrl(nextcloud, name));
+      await proxy(req, res, req.query.prepared ? preparedUrl(nextcloud, name) : fileUrl(nextcloud, name));
     });
     // { name }: plays a file of the folder through the local stream proxy,
     // then returns to the previous module like a video link
@@ -282,12 +283,25 @@ export default class Webserver extends Command {
       const name = req.body?.name;
       if (!nextcloud) return res.status(404).json({ error: "Nextcloud ist nicht eingerichtet" });
       if (!isPlainName(name)) return res.status(400).json({ error: "Ungültiger Dateiname" });
-      const local = `http://127.0.0.1:${port}/api/nextcloud/stream/${encodeURIComponent(name)}`;
+      // the 192x128 copy from Public/uschi when it exists: the Pi decodes
+      // almost nothing (deploy/nextcloud/uschi-transcode.sh)
+      let prepared = false;
+      try {
+        const head = await fetch(preparedUrl(nextcloud, name), {
+          method: "HEAD",
+          headers: { Authorization: authHeader(nextcloud) },
+          signal: AbortSignal.timeout(5000),
+        });
+        prepared = head.ok;
+      } catch {
+        prepared = false;
+      }
+      const local = `http://127.0.0.1:${port}/api/nextcloud/stream/${encodeURIComponent(name)}${prepared ? "?prepared=1" : ""}`;
       const ok = await this.serviceManager.runService("VideoService", toModuleToken(local), {
         returnAfter: true,
       });
       if (!ok) return res.status(500).json({ error: "Video konnte nicht starten" });
-      res.json({ service: "video", name });
+      res.json({ service: "video", name, prepared });
     });
     app.post("/api/video/stop", async (req: Request, res: Response) => {
       await this.serviceManager.stopVideo();

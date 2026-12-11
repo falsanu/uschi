@@ -335,6 +335,13 @@ Modules and their frontend routes:
   plays through that local proxy, so the app password never reaches a
   client or the video-viewer. If the cloud's public name resolves outside
   the LAN, map it to the local IP in klaus' `/etc/hosts`.
+- **Prepared copies:** full-size 1080p/60 fps videos stutter on the Pi. Run
+  [deploy/nextcloud/uschi-transcode.sh](../deploy/nextcloud/uschi-transcode.sh)
+  next to Nextcloud: it writes 192x128 / 30 fps copies into the folder's
+  `uschi` subfolder, and `POST /api/nextcloud/play` uses the copy whenever
+  one exists (the response says `prepared: true`). Simpler, as on klaus:
+  point `NEXTCLOUD_VIDEO_FOLDER` at the `uschi` subfolder itself (e.g.
+  `Public/uschi`), then the apps list only the prepared copies.
 
 ### Building blocks
 - [packages/renderer](../packages/renderer) — the Renderer abstraction every

@@ -1,6 +1,6 @@
 {
   "name": "uschi-cli",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Command Line Interface for managing Uschi",
   "type": "module",
   "author": "Jan Fanslau",

@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
-import { Anchor, Button, Group, Image, SimpleGrid, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
-
-// same-origin by default, VITE_API_BASE retargets (see UschiConfigurator)
-const client = axios.create({ baseURL: import.meta.env.VITE_API_BASE });
+import {
+  Anchor,
+  Button,
+  Group,
+  Image,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+  UnstyledButton,
+} from '@mantine/core';
+import { client } from '@/api';
 
 /**
  * Video links (#75): paste an http(s) video link (MP4, WebM, HLS, GIF,
@@ -68,7 +76,12 @@ export function VideoPanel() {
         onKeyDown={(e) => e.key === 'Enter' && url && play(url)}
       />
       <Group gap="xs">
-        <Button loading={busy} disabled={!url} onClick={() => play(url)} leftSection={<IconPlayerPlay size={16} />}>
+        <Button
+          loading={busy}
+          disabled={!url}
+          onClick={() => play(url)}
+          leftSection={<IconPlayerPlay size={16} />}
+        >
           Abspielen
         </Button>
         <Button variant="default" onClick={stop} leftSection={<IconPlayerStop size={16} />}>

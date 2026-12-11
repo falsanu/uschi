@@ -4,8 +4,7 @@ import { Module } from "@uschi/renderer";
 import { RealRenderer, RealClock, loadFont } from "@uschi/renderer/real";
 import { DisplayHeader } from "./header.js";
 import { SchoolModule, LessonPlan } from "./modules/school.js";
-import { UntisModule, UntisClient, UntisFeed, untisAccountsFromEnv } from "./modules/untis.js";
-import type { RotationChild } from "./modules/rotation.js";
+import { UntisModule, UntisClient, UntisFeed, untisAccountsFromEnv, untisTimingFromEnv } from "./modules/untis.js";
 import { WeatherWidget, WeatherModule } from "./modules/weather.js";
 import { WeatherWeekModule } from "./modules/weatherweek.js";
 import { CalendarModule } from "./modules/calendar.js";
@@ -250,25 +249,23 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
 
   // untis (issue #26): the kids' live timetables from WebUntis; one
   // module per configured kid, registered only with complete logins.
-  // One instance per factory call like the others: route and school
-  // rotation each log in on their own.
+  // Standalone route only - deliberately not in the school rotation.
   const untisAccounts = untisAccountsFromEnv(process.env);
-  // Per kid three pages sharing one feed (one login per update): the
-  // plan 15 s, homework 15 s (up to three 5 s pages), exams 10 s.
-  const perKidUntis = (): RotationChild[] =>
-    untisAccounts.flatMap((account) => {
-      const client = new UntisClient(account);
-      const feed = new UntisFeed(account.name, (from) => client.fetchAll(from));
-      const untisFonts = {
+  // untis route: per kid week grid, one page per open homework, the
+  // exams; its own page sequence (timings from UNTIS_*_SECONDS)
+  const untisRoute = () =>
+    new UntisModule(
+      untisAccounts.map((account) => {
+        const client = new UntisClient(account);
+        return { name: account.name, feed: new UntisFeed(account.name, (today) => client.fetchAll(today)) };
+      }),
+      {
         titleFont: fonts.titleFont,
         textFont: fonts.textFont, // 5x8: Markus Kuhn's Unicode Fixed
-      };
-      return [
-        { module: new UntisModule(account.name, feed, untisFonts, "plan"), seconds: 15 },
-        { module: new UntisModule(account.name, feed, untisFonts, "homework"), seconds: 15 },
-        { module: new UntisModule(account.name, feed, untisFonts, "exams"), seconds: 10 },
-      ];
-    });
+        smallFont: fonts.smallFont, // 4x6: the week grid, like the School module
+      },
+      untisTimingFromEnv(process.env)
+    );
 
   // kids news (issue #35): one service per factory call - the standalone
   // module and a kids footer each get their own instance. The translation
@@ -283,10 +280,8 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
     // the school display: lesson plans, alternating with the calendar
     // when CALENDAR_URL is configured (same rotation pattern as soccer)
     school: () => {
-      const children: (Module | RotationChild)[] = [
+      const children: Module[] = [
         new SchoolModule(kids, fonts),
-        // the live timetables (#26) ride along right after the static plans
-        ...perKidUntis(),
         // the weekly chores screen rides along in the school rotation
         new TasksModule("schoolchores", runtimeDataFile("tasks.json"), {
           titleFont: fonts.titleFont,
@@ -314,10 +309,9 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
     registry["calendar"] = () =>
       new CalendarModule(process.env.CALENDAR_URL as string, fonts.textFont);
   }
-  // untis (issue #26): the live timetable route; per kid plan,
-  // homework and exams in turn
+  // untis (issue #26): the live timetable route
   if (untisAccounts.length) {
-    registry["untis"] = () => new RotationModule("untis", perKidUntis());
+    registry["untis"] = untisRoute;
   }
   registry["soccer-bl1"] = () => new SoccerModule("bl1", fonts);
   registry["soccer-bl2"] = () => new SoccerModule("bl2", fonts);

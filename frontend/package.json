@@ -3,7 +3,7 @@
   "description": "This is the Webfrontend for Uschi, your Not-AI powered personal helper. You say she does. Based on Mantine.dev",
   "private": true,
   "type": "module",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

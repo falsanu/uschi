@@ -3,16 +3,13 @@ import { createHmac } from "crypto";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 
 /**
- * Untis (issue #26): the kids' timetables live from WebUntis, the
+ * Untis (issue #26): the kids' school data live from WebUntis, the
  * dynamic counterpart of the static display/data/lesson-plans.json of
- * the School module. One module instance per kid shows the remaining
- * lessons of the current (or next) school day - time, subject, room,
- * teacher - with the running lesson highlighted, cancelled lessons red
- * and struck through, substitutions orange.
- *
- * Besides the plan, each kid gets a homework page (open homework, due
- * date and subject) and an exams page (announced Klassenarbeiten and
- * tests); exam lessons are marked in the plan too.
+ * the School module. Per kid: the week as a grid (start times left,
+ * Mon-Fri columns, like the School module) - cancelled lessons red and
+ * struck through, substitutions orange, exams purple, the running
+ * lesson yellow; then every open homework on its own page (due date,
+ * subject, whole text) and the announced exams (Klassenarbeiten, LEKs).
  *
  * Data source: the WebUntis JSON-RPC API (jsonrpc.do). Login either
  * with the user's password (`authenticate`) or with the app secret from
@@ -57,8 +54,8 @@ export interface UntisLesson {
   exam?: string;
 }
 
-/** Days fetched ahead: enough to bridge weekends and short holidays. */
-const LOOKAHEAD_DAYS = 7;
+/** Timetable range: this week and the next (the grid shows one week). */
+const TIMETABLE_DAYS = 14;
 const UPDATE_MS = 15 * 60 * 1000;
 /** Element type "student" in the Untis API. */
 const STUDENT_TYPE = 5;
@@ -488,8 +485,8 @@ export class UntisClient {
         {
           options: {
             element,
-            startDate: toUntisDate(from),
-            endDate: toUntisDate(addDays(from, LOOKAHEAD_DAYS)),
+            startDate: toUntisDate(weekStart(from)),
+            endDate: toUntisDate(addDays(weekStart(from), TIMETABLE_DAYS - 1)),
             showSubstText: true,
             showLsText: true,
             subjectFields: ["name", "longname"],
@@ -555,6 +552,11 @@ const EXAM_DAYS = 56;
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/** Monday of the date's week (local midnight). */
+export function weekStart(date: Date): Date {
+  return addDays(date, -((date.getDay() + 6) % 7));
 }
 
 function isoDate(date: Date): string {
@@ -699,12 +701,16 @@ export class UntisFeed {
 
 const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const EXAM_COLOR = 0xd040ff;
-/** Homework/exam pages: three two-line entries, 5 s per page. */
-const ENTRIES_PER_PAGE = 3;
-const PAGE_MS = 5000;
+/** The School module's box color for the week grid. */
+const GRID_COLOR = 0x075078;
+const EXAMS_PER_PAGE = 3;
 
 function hhmm(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function minutesOfDay(date: Date): number {
+  return date.getHours() * 60 + date.getMinutes();
 }
 
 /** heute, morgen or "Mo 14.12.". */
@@ -719,60 +725,178 @@ export function dayLabel(day: Date, now: Date): string {
 }
 
 /**
- * The lessons to show: the rest of the first day that still has a
- * lesson ahead (or running). Empty when nothing is ahead.
+ * The school week the grid shows: this week while it still has a
+ * lesson ahead, else the next one (from Friday afternoon on).
  */
-export function upcomingDay(lessons: UntisLesson[], now: Date): UntisLesson[] {
-  const next = lessons.find((l) => l.end.getTime() > now.getTime());
-  if (!next) {
-    return [];
-  }
-  return lessons.filter((l) => sameDay(l.start, next.start) && l.end.getTime() > now.getTime());
+export function displayedWeek(lessons: UntisLesson[], now: Date): Date {
+  const monday = weekStart(now);
+  const nextMonday = addDays(monday, 7);
+  const aheadThisWeek = lessons.some(
+    (l) => l.end.getTime() > now.getTime() && l.start.getTime() < nextMonday.getTime()
+  );
+  const weekend = now.getDay() === 0 || now.getDay() === 6;
+  return aheadThisWeek && !weekend ? monday : nextMonday;
 }
 
-export type UntisView = "plan" | "homework" | "exams";
+/**
+ * The week grid: Mon-Fri columns, one row per distinct lesson start
+ * time of the week. A lesson spans every row that starts inside it (a
+ * 90 minute block next to two 45 minute halves covers two rows).
+ */
+export function weekGrid(lessons: UntisLesson[], monday: Date) {
+  const friday = addDays(monday, 5);
+  const week = lessons.filter(
+    (l) => l.start.getTime() >= monday.getTime() && l.start.getTime() < friday.getTime()
+  );
+  const starts = [...new Set(week.map((l) => minutesOfDay(l.start)))].sort((a, b) => a - b);
+  const cells = week.map((lesson) => {
+    const day = (lesson.start.getDay() + 6) % 7;
+    const from = minutesOfDay(lesson.start);
+    const to = minutesOfDay(lesson.end);
+    const rows = starts
+      .map((start, index) => ({ start, index }))
+      .filter(({ start }) => start >= from && start < to)
+      .map(({ index }) => index);
+    return { lesson, day, firstRow: rows[0] ?? 0, rowSpan: Math.max(1, rows.length) };
+  });
+  return { starts, cells };
+}
 
-const VIEW_TITLES: Record<UntisView, string> = {
-  plan: "",
-  homework: "Hausaufgaben",
-  exams: "Arbeiten & Tests",
+/** Untis timings; the defaults leave time to read (env overrides). */
+export interface UntisTiming {
+  /** The week grid, per kid. */
+  planSeconds: number;
+  /** Per homework entry - every homework gets its own page. */
+  homeworkSeconds: number;
+  /** Per exams page (three exams each). */
+  examsSeconds: number;
+}
+
+export const DEFAULT_UNTIS_TIMING: UntisTiming = {
+  planSeconds: 20,
+  homeworkSeconds: 15,
+  examsSeconds: 15,
 };
 
+export function untisTimingFromEnv(env: Record<string, string | undefined>): UntisTiming {
+  const seconds = (key: string, fallback: number) => {
+    const value = Number(env[key]);
+    return Number.isFinite(value) && value >= 2 ? value : fallback;
+  };
+  return {
+    planSeconds: seconds("UNTIS_PLAN_SECONDS", DEFAULT_UNTIS_TIMING.planSeconds),
+    homeworkSeconds: seconds("UNTIS_HOMEWORK_SECONDS", DEFAULT_UNTIS_TIMING.homeworkSeconds),
+    examsSeconds: seconds("UNTIS_EXAMS_SECONDS", DEFAULT_UNTIS_TIMING.examsSeconds),
+  };
+}
+
+export interface UntisKid {
+  name: string;
+  feed: UntisFeed;
+}
+
+type UntisPage =
+  | { kid: UntisKid; kind: "plan" }
+  | { kid: UntisKid; kind: "homework"; index: number; total: number }
+  | { kid: UntisKid; kind: "exams"; page: number; pages: number };
+
 /**
- * One page of a kid's Untis data: the plan, the open homework or the
- * announced exams. The three pages of a kid share one UntisFeed.
+ * The untis route: per kid the week grid, then every open homework on
+ * its own page, then the announced exams. Its own wall-clock sequence
+ * instead of a fixed Rotation: the number of homework pages changes
+ * with the data, and a page never gets cut short. The page list is
+ * rebuilt whenever the sequence wraps around.
  */
 export class UntisModule implements Module {
   readonly name = "untis";
-  private shownAt: number | null = null;
-  private lastDrawAt = 0;
+  private pages: UntisPage[] = [];
+  private pageIndex = 0;
+  private pageStartedAt: number | null = null;
 
   constructor(
-    private readonly kidName: string,
-    private readonly feed: UntisFeed,
-    private readonly fonts: { titleFont: FontInstance; textFont: FontInstance },
-    private readonly view: UntisView = "plan"
-  ) {}
+    private readonly kids: UntisKid[],
+    private readonly fonts: { titleFont: FontInstance; textFont: FontInstance; smallFont: FontInstance },
+    private readonly timing: UntisTiming = DEFAULT_UNTIS_TIMING
+  ) {
+    if (!kids.length) {
+      throw new Error("UntisModule needs at least one kid");
+    }
+  }
 
   async start(): Promise<void> {
-    this.shownAt = null;
-    await this.feed.start();
+    this.pages = [];
+    this.pageStartedAt = null;
+    await Promise.all(this.kids.map((kid) => kid.feed.start()));
   }
 
   stop(): void {
-    this.feed.stop();
+    for (const kid of this.kids) {
+      kid.feed.stop();
+    }
+  }
+
+  private buildPages(now: Date): UntisPage[] {
+    const pages: UntisPage[] = [];
+    for (const kid of this.kids) {
+      pages.push({ kid, kind: "plan" });
+      if (!kid.feed.loaded) {
+        continue;
+      }
+      const homework = kid.feed.data.homework ?? [];
+      // no homework still gets one page: "Keine offenen Hausaufgaben"
+      const total = Math.max(1, homework.length);
+      for (let index = 0; index < total; index++) {
+        pages.push({ kid, kind: "homework", index, total: homework.length });
+      }
+      const exams = upcomingExams(kid.feed.data.exams ?? [], now);
+      const examPages = Math.max(1, Math.ceil(exams.length / EXAMS_PER_PAGE));
+      for (let page = 0; page < examPages; page++) {
+        pages.push({ kid, kind: "exams", page, pages: examPages });
+      }
+    }
+    return pages;
+  }
+
+  private pageSeconds(page: UntisPage): number {
+    if (page.kind === "plan") return this.timing.planSeconds;
+    if (page.kind === "homework") {
+      return page.total ? this.timing.homeworkSeconds : Math.min(5, this.timing.homeworkSeconds);
+    }
+    return this.timing.examsSeconds;
+  }
+
+  /** The page on screen at the given wall-clock time. */
+  currentPage(now: Date): UntisPage {
+    const nowMs = now.getTime();
+    if (!this.pages.length || this.pageStartedAt === null) {
+      this.pages = this.buildPages(now);
+      this.pageIndex = 0;
+      this.pageStartedAt = nowMs;
+    }
+    // advance by wall clock (ADR-0002), several pages if frames were sparse
+    while (nowMs - (this.pageStartedAt as number) >= this.pageSeconds(this.pages[this.pageIndex]) * 1000) {
+      this.pageStartedAt = (this.pageStartedAt as number) + this.pageSeconds(this.pages[this.pageIndex]) * 1000;
+      this.pageIndex++;
+      if (this.pageIndex >= this.pages.length) {
+        this.pages = this.buildPages(now);
+        this.pageIndex = 0;
+      }
+    }
+    return this.pages[this.pageIndex];
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
-    const { titleFont, textFont } = this.fonts;
     const now = new Date();
+    const page = this.currentPage(now);
+    const { titleFont, textFont } = this.fonts;
     renderer.font(titleFont);
     renderer.fgColor(NAME_COLOR);
-    renderer.drawText(this.kidName, area.x, area.y);
+    renderer.drawText(page.kid.name, area.x, area.y);
     renderer.font(textFont);
 
     const top = area.y + titleFont.height() + 1;
     const label = (text: string) => {
+      renderer.font(textFont);
       renderer.fgColor(DIM_COLOR);
       renderer.drawText(
         text,
@@ -781,138 +905,221 @@ export class UntisModule implements Module {
       );
     };
     const message = (text: string) => {
+      renderer.font(textFont);
       renderer.fgColor(DIM_COLOR);
       renderer.drawText(text, area.x, top + 2);
     };
 
-    if (!this.feed.loaded) {
-      if (VIEW_TITLES[this.view]) label(VIEW_TITLES[this.view]);
-      message(this.feed.failed ? "Untis nicht erreichbar" : "lade Untis...");
+    const feed = page.kid.feed;
+    if (!feed.loaded) {
+      message(feed.failed ? "Untis nicht erreichbar" : "lade Untis...");
       return;
     }
-    if (this.view === "plan") {
-      this.drawPlan(renderer, area, top, now, label, message);
+    if (page.kind === "plan") {
+      this.drawWeek(renderer, area, top, feed, now, label, message);
+    } else if (page.kind === "homework") {
+      this.drawHomework(renderer, area, top, feed, page.index, now, label, message);
     } else {
-      this.drawEntries(renderer, area, top, now, label, message);
+      this.drawExams(renderer, area, top, feed, page.page, page.pages, now, label, message);
     }
   }
 
-  private drawPlan(
+  private drawWeek(
     renderer: Renderer,
     area: DrawArea,
     top: number,
+    feed: UntisFeed,
     now: Date,
     label: (text: string) => void,
     message: (text: string) => void
   ): void {
-    const { textFont } = this.fonts;
-    const day = upcomingDay(this.feed.data.lessons, now);
-    if (!day.length) {
-      message("Keine Schule in Sicht");
+    const { smallFont } = this.fonts;
+    const monday = displayedWeek(feed.data.lessons, now);
+    const { starts, cells } = weekGrid(feed.data.lessons, monday);
+    label(sameDay(monday, weekStart(now)) ? "diese Woche" : `ab ${monday.getDate()}.${monday.getMonth() + 1}.`);
+    if (!starts.length) {
+      message("Keine Stunden in dieser Woche");
       return;
     }
-    label(dayLabel(day[0].start, now));
 
-    const lineHeight = textFont.height() + 2;
-    const maxLines = Math.max(1, Math.floor((area.y + area.height - top) / lineHeight));
-    // column layout for the 5x8 font: time, subject, room, teacher
-    const colSubject = area.x + textFont.stringWidth("00:00 ");
-    const colRoom = colSubject + textFont.stringWidth("WWWWWW ");
-    const colTeacher = colRoom + textFont.stringWidth("WWWWWWW ");
-    const right = area.x + area.width;
+    // time column, then five day columns; a weekday header row on top
+    const timeWidth = smallFont.stringWidth("00:00") + 2;
+    const columnWidth = Math.floor((area.width - timeWidth) / 5);
+    const headerHeight = smallFont.height() + 1;
+    const gridTop = top + headerHeight;
+    const rowHeight = Math.max(smallFont.height() + 1, Math.floor((area.y + area.height - gridTop) / starts.length));
+    const textHeight = smallFont.height();
+    const columnX = (day: number) => area.x + timeWidth + day * columnWidth;
+    const todayIndex = sameDay(monday, weekStart(now)) ? (now.getDay() + 6) % 7 : -1;
 
-    day.slice(0, maxLines).forEach((lesson, i) => {
-      const y = top + i * lineHeight;
+    renderer.font(smallFont);
+    for (let day = 0; day < 5; day++) {
+      const name = WEEKDAYS[day + 1];
+      renderer.fgColor(day === todayIndex ? NOW_COLOR : DIM_COLOR);
+      renderer.drawText(name, columnX(day) + Math.floor((columnWidth - smallFont.stringWidth(name)) / 2), top);
+    }
+    starts.forEach((start, row) => {
+      const time = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
+      renderer.fgColor(TIME_COLOR);
+      renderer.drawText(time, area.x, gridTop + row * rowHeight + Math.floor((rowHeight - textHeight) / 2));
+    });
+
+    for (const { lesson, day, firstRow, rowSpan } of cells) {
+      if (day > 4) continue;
+      const x0 = columnX(day);
+      const y0 = gridTop + firstRow * rowHeight;
+      const height = rowSpan * rowHeight;
       const running = lesson.start.getTime() <= now.getTime() && now.getTime() < lesson.end.getTime();
-      const color = lesson.cancelled
-        ? CANCELLED_COLOR
-        : lesson.exam
-          ? EXAM_COLOR
-          : lesson.changed
-            ? CHANGED_COLOR
+      renderer.fgColor(day === todayIndex ? TIME_COLOR : GRID_COLOR);
+      renderer.drawRect(x0, y0, columnWidth, height);
+      const text = clip(
+        lesson.exam && !lesson.cancelled ? `${lesson.exam} ${lesson.subject}` : lesson.subject,
+        smallFont,
+        columnWidth - 2
+      );
+      renderer.fgColor(
+        lesson.cancelled
+          ? CANCELLED_COLOR
+          : lesson.exam
+            ? EXAM_COLOR
             : running
               ? NOW_COLOR
-              : TEXT_COLOR;
-      const subject = lesson.exam && !lesson.cancelled ? `${lesson.exam} ${lesson.subject}` : lesson.subject;
-
-      renderer.fgColor(running ? NOW_COLOR : TIME_COLOR);
-      renderer.drawText(hhmm(lesson.start), area.x, y);
-      renderer.fgColor(color);
-      renderer.drawText(clip(subject, textFont, colRoom - colSubject - 2), colSubject, y);
-      renderer.drawText(clip(lesson.room, textFont, colTeacher - colRoom - 2), colRoom, y);
-      renderer.drawText(clip(lesson.teacher, textFont, right - colTeacher), colTeacher, y);
+              : lesson.changed
+                ? CHANGED_COLOR
+                : TEXT_COLOR
+      );
+      const textX = x0 + Math.floor((columnWidth - smallFont.stringWidth(text)) / 2);
+      const textY = y0 + Math.floor((height - textHeight) / 2);
+      renderer.drawText(text, textX, textY);
       if (lesson.cancelled) {
-        const strikeY = y + Math.floor(textFont.height() / 2);
-        renderer.drawLine(colSubject, strikeY, right - 1, strikeY);
+        const strikeY = textY + Math.floor(textHeight / 2);
+        renderer.drawLine(textX - 1, strikeY, textX + smallFont.stringWidth(text), strikeY);
       }
-    });
+    }
   }
 
-  /** Homework or exams: two lines per entry (when + subject, then text). */
-  private drawEntries(
+  /** One homework per page: due date, subject, the whole text wrapped. */
+  private drawHomework(
     renderer: Renderer,
     area: DrawArea,
     top: number,
+    feed: UntisFeed,
+    index: number,
     now: Date,
     label: (text: string) => void,
     message: (text: string) => void
   ): void {
     const { textFont } = this.fonts;
-    const entries =
-      this.view === "homework"
-        ? this.feed.data.homework?.map((h) => ({
-            when: dayLabel(h.due, now),
-            whenColor: sameDay(h.due, now) ? CHANGED_COLOR : sameDay(h.due, addDays(now, 1)) ? NOW_COLOR : TIME_COLOR,
-            head: h.subject,
-            headColor: TEXT_COLOR,
-            text: h.text,
-          }))
-        : this.feed.data.exams
-            ?.filter((e) => e.end.getTime() > now.getTime())
-            .map((e) => ({
-              when: `${dayLabel(e.start, now)} ${hhmm(e.start)}`,
-              whenColor: e.start.getTime() - now.getTime() < 3 * 24 * 3600 * 1000 ? NOW_COLOR : TIME_COLOR,
-              head: e.subject === e.kind ? e.kind : `${e.kind} ${e.subject}`,
-              headColor: EXAM_COLOR,
-              text: e.text,
-            }));
-
-    if (!entries) {
-      label(VIEW_TITLES[this.view]);
-      message(this.view === "homework" ? "Hausaufgaben nicht verfügbar" : "Arbeiten nicht verfügbar");
+    const homework = feed.data.homework;
+    if (!homework) {
+      label("Hausaufgaben");
+      message("Hausaufgaben nicht verfügbar");
       return;
     }
-    if (!entries.length) {
-      label(VIEW_TITLES[this.view]);
-      message(this.view === "homework" ? "Keine offenen Hausaufgaben" : "Keine Arbeiten angekündigt");
+    const entry = homework[index];
+    if (!entry) {
+      label("Hausaufgaben");
+      message("Keine offenen Hausaufgaben");
       return;
     }
+    label(`Hausaufgabe ${index + 1}/${homework.length}`);
 
-    // wall-clock paging (modules run at different frame rates); every
-    // new rotation slot (a gap in the draws) starts again at page 1
-    const nowMs = now.getTime();
-    if (this.shownAt === null || nowMs - this.lastDrawAt > 2000) {
-      this.shownAt = nowMs;
+    const lineHeight = textFont.height() + 2;
+    const when = `bis ${dayLabel(entry.due, now)}`;
+    renderer.fgColor(
+      sameDay(entry.due, now) ? CHANGED_COLOR : sameDay(entry.due, addDays(now, 1)) ? NOW_COLOR : TIME_COLOR
+    );
+    renderer.drawText(when, area.x, top + 1);
+    renderer.fgColor(TEXT_COLOR);
+    renderer.drawText(entry.subject, area.x + textFont.stringWidth(`${when} `), top + 1);
+
+    const textTop = top + 1 + lineHeight + 2;
+    const maxLines = Math.max(1, Math.floor((area.y + area.height - textTop) / lineHeight));
+    const lines = wrapLines(entry.text, textFont, area.width);
+    const shown = lines.slice(0, maxLines);
+    if (lines.length > maxLines) {
+      shown[maxLines - 1] = clip(`${shown[maxLines - 1]} ${lines[maxLines]}`, textFont, area.width);
     }
-    this.lastDrawAt = nowMs;
-    const pages = Math.ceil(entries.length / ENTRIES_PER_PAGE);
-    const page = Math.floor((nowMs - this.shownAt) / PAGE_MS) % pages;
-    const title = this.view === "homework" ? `${entries.length} Hausaufg.` : `${entries.length} Arbeiten`;
+    renderer.fgColor(TEXT_COLOR);
+    shown.forEach((line, i) => renderer.drawText(line, area.x, textTop + i * lineHeight));
+  }
+
+  /** Announced exams, three per page: when + kind/subject, then topic. */
+  private drawExams(
+    renderer: Renderer,
+    area: DrawArea,
+    top: number,
+    feed: UntisFeed,
+    page: number,
+    pages: number,
+    now: Date,
+    label: (text: string) => void,
+    message: (text: string) => void
+  ): void {
+    const { textFont } = this.fonts;
+    if (!feed.data.exams) {
+      label("Arbeiten & Tests");
+      message("Arbeiten nicht verfügbar");
+      return;
+    }
+    const exams = upcomingExams(feed.data.exams, now);
+    if (!exams.length) {
+      label("Arbeiten & Tests");
+      message("Keine Arbeiten angekündigt");
+      return;
+    }
+    const title = `${exams.length} Arbeiten`;
     label(pages > 1 ? `${title} ${page + 1}/${pages}` : title);
 
     const lineHeight = textFont.height() + 2;
     const right = area.x + area.width;
-    entries.slice(page * ENTRIES_PER_PAGE, (page + 1) * ENTRIES_PER_PAGE).forEach((entry, i) => {
+    exams.slice(page * EXAMS_PER_PAGE, (page + 1) * EXAMS_PER_PAGE).forEach((exam, i) => {
       const y = top + i * 2 * lineHeight;
-      renderer.fgColor(entry.whenColor);
-      renderer.drawText(entry.when, area.x, y);
-      const headX = area.x + textFont.stringWidth(`${entry.when} `);
-      renderer.fgColor(entry.headColor);
-      renderer.drawText(clip(entry.head, textFont, right - headX), headX, y);
+      const when = `${dayLabel(exam.start, now)} ${hhmm(exam.start)}`;
+      renderer.fgColor(exam.start.getTime() - now.getTime() < 3 * 24 * 3600 * 1000 ? NOW_COLOR : TIME_COLOR);
+      renderer.drawText(when, area.x, y);
+      const headX = area.x + textFont.stringWidth(`${when} `);
+      renderer.fgColor(EXAM_COLOR);
+      const head = exam.subject === exam.kind ? exam.kind : `${exam.kind} ${exam.subject}`;
+      renderer.drawText(clip(head, textFont, right - headX), headX, y);
       renderer.fgColor(TEXT_COLOR);
-      renderer.drawText(clip(entry.text, textFont, area.width - 4), area.x + 4, y + lineHeight);
+      renderer.drawText(clip(exam.text, textFont, area.width - 4), area.x + 4, y + lineHeight);
     });
   }
+}
+
+export function upcomingExams(exams: UntisExam[], now: Date): UntisExam[] {
+  return exams.filter((e) => e.end.getTime() > now.getTime());
+}
+
+/** Word wrap by measured width; words wider than a line are split. */
+export function wrapLines(text: string, font: FontInstance, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let current = "";
+  for (const raw of text.split(/\s+/).filter(Boolean)) {
+    let word = raw;
+    while (font.stringWidth(word) > maxWidth) {
+      let cut = word.length - 1;
+      while (cut > 1 && font.stringWidth(word.slice(0, cut)) > maxWidth) cut--;
+      if (current) {
+        lines.push(current);
+        current = "";
+      }
+      lines.push(word.slice(0, cut));
+      word = word.slice(cut);
+    }
+    const candidate = current ? `${current} ${word}` : word;
+    if (font.stringWidth(candidate) <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) {
+    lines.push(current);
+  }
+  return lines;
 }
 
 function clip(text: string, font: FontInstance, maxWidth: number): string {

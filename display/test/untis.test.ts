@@ -16,7 +16,10 @@ import {
   normalizeServer,
   totp,
   untisAccountsFromEnv,
-  upcomingDay,
+  displayedWeek,
+  untisTimingFromEnv,
+  weekGrid,
+  wrapLines,
 } from "../src/modules/untis";
 
 const fonts = {
@@ -132,127 +135,126 @@ describe("lessonsFromTimetable", () => {
   });
 });
 
-describe("day selection", () => {
+describe("week selection", () => {
   const lessons = [
     lesson("2026-12-11T08:00", "2026-12-11T08:45", "De"),
-    lesson("2026-12-11T08:50", "2026-12-11T09:35", "Ma"),
-    lesson("2026-12-14T08:00", "2026-12-14T08:45", "En"),
-    lesson("2026-12-14T08:50", "2026-12-14T09:35", "Bio"),
+    lesson("2026-12-14T08:00", "2026-12-14T09:25", "En"),
+    lesson("2026-12-14T09:45", "2026-12-14T10:27", "Ge"),
+    lesson("2026-12-14T10:27", "2026-12-14T11:10", "PB"),
+    lesson("2026-12-15T09:45", "2026-12-15T11:10", "Sp"),
   ];
 
-  it("shows the rest of today, then the next school day", () => {
-    expect(upcomingDay(lessons, new Date("2026-12-11T08:10")).map((l) => l.subject)).toEqual(["De", "Ma"]);
-    expect(upcomingDay(lessons, new Date("2026-12-11T09:00")).map((l) => l.subject)).toEqual(["Ma"]);
-    expect(upcomingDay(lessons, new Date("2026-12-11T12:00")).map((l) => l.subject)).toEqual(["En", "Bio"]);
-    expect(upcomingDay(lessons, new Date("2026-12-15T12:00"))).toEqual([]);
+  it("shows this week until its last lesson, then the next", () => {
+    expect(displayedWeek(lessons, new Date("2026-12-11T08:10")).getDate()).toBe(7);
+    expect(displayedWeek(lessons, new Date("2026-12-11T12:00")).getDate()).toBe(14);
+    expect(displayedWeek(lessons, new Date("2026-12-13T12:00")).getDate()).toBe(14);
   });
 
-  it("labels the day", () => {
+  it("builds rows from the start times, a block spans the rows inside it", () => {
+    const { starts, cells } = weekGrid(lessons, new Date(2026, 11, 14));
+    expect(starts).toEqual([480, 585, 627]);
+    expect(cells.find((c) => c.lesson.subject === "Sp")).toMatchObject({ day: 1, firstRow: 1, rowSpan: 2 });
+    expect(cells.find((c) => c.lesson.subject === "PB")).toMatchObject({ day: 0, firstRow: 2, rowSpan: 1 });
+  });
+
+  it("labels days and wraps long texts", () => {
     const now = new Date("2026-12-11T12:00");
     expect(dayLabel(new Date("2026-12-11T08:00"), now)).toBe("heute");
     expect(dayLabel(new Date("2026-12-12T08:00"), now)).toBe("morgen");
     expect(dayLabel(new Date("2026-12-14T08:00"), now)).toBe("Mo 14.12.");
+    expect(wrapLines("eins zwei drei vier", fonts.textFont, 50)).toEqual(["eins zwei", "drei vier"]);
+    expect(wrapLines("abcdefghijkl", fonts.textFont, 25)).toEqual(["abcde", "fghij", "kl"]);
+  });
+
+  it("reads timings from the env with sane fallbacks", () => {
+    expect(untisTimingFromEnv({ UNTIS_HOMEWORK_SECONDS: "20", UNTIS_PLAN_SECONDS: "x" })).toEqual({
+      planSeconds: 20,
+      homeworkSeconds: 20,
+      examsSeconds: 15,
+    });
   });
 });
 
 const feedOf = (data: UntisData | (() => Promise<UntisData>)) =>
   new UntisFeed("Helena", typeof data === "function" ? data : async () => data);
 
+const allFonts = { ...fonts, smallFont: { stringWidth: (t: string) => t.length * 4, height: () => 6 } };
+const timing = { planSeconds: 20, homeworkSeconds: 15, examsSeconds: 15 };
+const texts = (m: UntisModule) => {
+  const r = new MemoryRenderer(192, 128);
+  m.draw(r, area);
+  for (const t of r.textOps) {
+    expect(t.x).toBeGreaterThanOrEqual(area.x);
+    expect(t.y).toBeLessThan(area.y + area.height);
+  }
+  return r.textOps.map((t) => t.text);
+};
+const at = (time: string) => vi.setSystemTime(new Date(time));
+
 describe("UntisModule", () => {
-  it("draws name, day label and the remaining lessons, marking exams", async () => {
+  const data: UntisData = {
+    lessons: [
+      lesson("2026-12-14T08:00", "2026-12-14T09:25", "De", { exam: "KA" }),
+      lesson("2026-12-14T09:45", "2026-12-14T11:10", "Sp", { cancelled: true }),
+      lesson("2026-12-15T08:00", "2026-12-15T09:25", "Mu"),
+    ],
+    homework: [
+      { due: new Date(2026, 11, 16), subject: "Ma", text: "Unterschrift der Eltern auf der Klassenarbeit, dazu die Berichtigung aller Aufgaben im Heft" },
+      { due: new Date(2026, 11, 17), subject: "Ku", text: "Bild fertig" },
+    ],
+    exams: [{ start: new Date("2026-12-14T08:00"), end: new Date("2026-12-14T09:25"), subject: "De", kind: "KA", text: "Ballade" }],
+  };
+
+  it("runs week grid, one page per homework, exams - each for its time", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-11T08:10"));
-    const feed = feedOf({
-      lessons: [
-        lesson("2026-12-11T08:00", "2026-12-11T08:45", "De", { exam: "KA" }),
-        lesson("2026-12-11T08:50", "2026-12-11T09:35", "Sp", { cancelled: true }),
-      ],
-    });
-    const m = new UntisModule("Helena", feed, fonts);
+    at("2026-12-12T10:00");
+    const m = new UntisModule([{ name: "Helena", feed: feedOf(data) }], allFonts, timing);
     await m.start();
     m.stop();
-    const r = new MemoryRenderer(192, 128);
-    m.draw(r, area);
-    const texts = r.textOps.map((t) => t.text);
-    expect(texts).toEqual(expect.arrayContaining(["Helena", "heute", "08:00", "KA De", "08:50", "Sp", "R1", "Mül"]));
-    for (const t of r.textOps) {
-      expect(t.x).toBeGreaterThanOrEqual(area.x);
-      expect(t.y).toBeLessThan(area.y + area.height);
-    }
+
+    expect(texts(m)).toEqual(expect.arrayContaining(["Helena", "ab 14.12.", "Mo", "Fr", "08:00", "09:45", "KA De", "Sp", "Mu"]));
+    at("2026-12-12T10:00:19");
+    expect(texts(m)).toContain("KA De");
+    at("2026-12-12T10:00:20");
+    const page = texts(m);
+    expect(page).toEqual(expect.arrayContaining(["Hausaufgabe 1/2", "bis Mi 16.12.", "Ma"]));
+    // the whole text, wrapped over several lines, nothing cut off
+    expect(page.join(" ")).toContain("Berichtigung aller Aufgaben im Heft");
+    at("2026-12-12T10:00:35");
+    expect(texts(m)).toEqual(expect.arrayContaining(["Hausaufgabe 2/2", "Ku", "Bild fertig"]));
+    at("2026-12-12T10:00:50");
+    expect(texts(m)).toEqual(expect.arrayContaining(["1 Arbeiten", "Mo 14.12. 08:00", "KA De", "Ballade"]));
+    at("2026-12-12T10:01:05");
+    expect(texts(m)).toContain("ab 14.12.");
   });
 
-  it("pages through open homework, three entries per 5 s", async () => {
+  it("shows a short page without homework and the empty hints", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-11T15:00"));
-    const homework = ["Ku", "Ph", "De", "Ma"].map((subject, i) => ({
-      due: new Date(2026, 11, 12 + i),
-      subject,
-      text: `Aufgabe ${subject}`,
-    }));
-    const m = new UntisModule("Helena", feedOf({ lessons: [], homework }), fonts, "homework");
+    at("2026-12-12T10:00");
+    const m = new UntisModule(
+      [{ name: "Helena", feed: feedOf({ lessons: [], homework: [], exams: [] }) }],
+      allFonts,
+      timing
+    );
     await m.start();
     m.stop();
-    let r = new MemoryRenderer(192, 128);
-    m.draw(r, area);
-    let texts = r.textOps.map((t) => t.text);
-    expect(texts).toEqual(expect.arrayContaining(["4 Hausaufg. 1/2", "morgen", "Ku", "Aufgabe Ku", "De"]));
-    expect(texts).not.toContain("Ma");
-    for (let second = 1; second <= 5; second++) {
-      vi.setSystemTime(new Date(`2026-12-11T15:00:0${second}`));
-      r = new MemoryRenderer(192, 128);
-      m.draw(r, area);
-    }
-    texts = r.textOps.map((t) => t.text);
-    expect(texts).toEqual(expect.arrayContaining(["4 Hausaufg. 2/2", "Ma", "Aufgabe Ma"]));
-    // a new rotation slot (gap in the draws) starts at page 1 again
-    vi.setSystemTime(new Date("2026-12-11T15:01:00"));
-    r = new MemoryRenderer(192, 128);
-    m.draw(r, area);
-    expect(r.textOps.map((t) => t.text)).toContain("4 Hausaufg. 1/2");
-    for (const t of r.textOps) {
-      expect(t.y).toBeLessThan(area.y + area.height);
-    }
+    expect(texts(m)).toContain("Keine Stunden in dieser Woche");
+    at("2026-12-12T10:00:20");
+    expect(texts(m)).toContain("Keine offenen Hausaufgaben");
+    at("2026-12-12T10:00:25");
+    expect(texts(m)).toContain("Keine Arbeiten angekündigt");
   });
 
-  it("lists upcoming exams and says so when there are none", async () => {
+  it("shows a hint before the first success", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-11T15:00"));
-    const exams = [
-      { start: new Date("2026-12-03T12:00"), end: new Date("2026-12-03T12:45"), subject: "Bi", kind: "LEK", text: "Wald" },
-      { start: new Date("2026-12-14T08:00"), end: new Date("2026-12-14T09:25"), subject: "De", kind: "KA", text: "Ballade" },
-    ];
-    const m = new UntisModule("Helena", feedOf({ lessons: [], exams }), fonts, "exams");
-    await m.start();
-    m.stop();
-    const r = new MemoryRenderer(192, 128);
-    m.draw(r, area);
-    const texts = r.textOps.map((t) => t.text);
-    expect(texts).toEqual(expect.arrayContaining(["1 Arbeiten", "Mo 14.12. 08:00", "KA De", "Ballade"]));
-    expect(texts).not.toContain("Wald");
-
-    const empty = new UntisModule("Helena", feedOf({ lessons: [], exams: [] }), fonts, "exams");
-    await empty.start();
-    empty.stop();
-    const r2 = new MemoryRenderer(192, 128);
-    empty.draw(r2, area);
-    expect(r2.textOps.map((t) => t.text)).toContain("Keine Arbeiten angekündigt");
-  });
-
-  it("shows a hint before the first success and fetches once for all pages", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-11T08:10"));
+    at("2026-12-11T08:10");
     const fetcher = vi.fn().mockRejectedValue(new Error("offline"));
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const feed = feedOf(fetcher);
-    const plan = new UntisModule("Helena", feed, fonts, "plan");
-    const hw = new UntisModule("Helena", feed, fonts, "homework");
-    await plan.start();
-    await hw.start();
-    plan.stop();
+    const m = new UntisModule([{ name: "Helena", feed: feedOf(fetcher) }], allFonts, timing);
+    await m.start();
+    m.stop();
     expect(fetcher).toHaveBeenCalledOnce();
-    const r = new MemoryRenderer(192, 128);
-    hw.draw(r, area);
-    expect(r.textOps.map((t) => t.text)).toContain("Untis nicht erreichbar");
+    expect(texts(m)).toContain("Untis nicht erreichbar");
     errors.mockRestore();
   });
 });
@@ -324,7 +326,7 @@ describe("UntisClient", () => {
     expect(data.lessons.map((l) => l.subject)).toEqual(["De"]);
     expect(calls.map((c) => c.method)).toEqual(["authenticate", "getTimetable", "logout"]);
     expect(calls[1].params.options.element).toEqual({ id: 42, type: 5 });
-    expect(calls[1].params.options.startDate).toBe(20261211);
+    expect(calls[1].params.options.startDate).toBe(20261207); // the week's Monday
     expect(calls[1].cookie).toContain("JSESSIONID=S1");
   });
 

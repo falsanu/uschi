@@ -228,7 +228,7 @@ export function UschiConfigurator() {
         </Box>
 
         <Box style={{ overflow: 'hidden' }}>
-          <Box maw={500} p="md" mx="auto" bg="var(--mantine-color-blue-light)">
+          <Box maw={500} p="md" mx="auto" bg="var(--mantine-color-uschi-light)">
             <Title order={4}>Drawing</Title>
             <Text size="sm" mb={5}>
               Write some Text
@@ -277,7 +277,7 @@ export function UschiConfigurator() {
             <DrawComponent clearSignal={drawingClearSignal} penColor={penColor} />
           </Box>
 
-          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-uschi-light)">
             <Title order={4}>Pixel GIFs</Title>
             <Text size="sm" mb={5}>
               Giphy-Suche: zeigt die Treffer als GIF-Animation auf der Matrix
@@ -304,7 +304,7 @@ export function UschiConfigurator() {
             </Group>
           </Box>
 
-          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-uschi-light)">
             <Title order={4}>Watch Faces</Title>
             <Text size="sm" mb={5}>
               Uhr-Face auf der Matrix: Auswahl startet das Modul
@@ -317,11 +317,11 @@ export function UschiConfigurator() {
             </Group>
           </Box>
 
-          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-uschi-light)">
             <VideoPanel />
           </Box>
 
-          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-blue-light)">
+          <Box maw={500} p="md" mx="auto" mt="md" bg="var(--mantine-color-uschi-light)">
             <TasksPanel />
           </Box>
         </Box>

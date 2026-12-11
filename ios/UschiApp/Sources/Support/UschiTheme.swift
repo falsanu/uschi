@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shared visual helpers on top of the native system. The binding look
 /// is defined by docs/Uschi-Design/USCHI_IOS_DESIGN.md (see ADR-0004):
-/// dark-only, native controls and semantic colors, the lime
+/// dark-only, native controls and semantic colors, the blue
 /// AccentColor lives in the asset catalog - not in code.
 enum UschiTheme {
     /// The LED matrix surface itself - always pure black, it is not UI.

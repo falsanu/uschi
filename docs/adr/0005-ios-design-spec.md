@@ -20,3 +20,10 @@ the app (see AGENTS.md).
   restyle attempt): rejected — the spec explicitly prefers native
   controls, semantic backgrounds and grouped forms; custom chrome
   drifted from platform behavior.
+
+## Amendment (2026-12-12): accent blue instead of lime
+
+With the new app icon (#83) the AccentColor switched from lime to the
+icon's blue, sRGB 0.212/0.663/0.910 (about `#36A9E8`, the display
+header's `0x075078` brightened). The macOS menu bar app and the web
+frontend use the same blue; everything else in this decision stands.

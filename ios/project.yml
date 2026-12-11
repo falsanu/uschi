@@ -23,7 +23,7 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     PRODUCT_BUNDLE_IDENTIFIER: de.falsanu.uschi
-    MARKETING_VERSION: "2.6.1"
+    MARKETING_VERSION: "2.7.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -40,13 +40,13 @@ targets:
         INFOPLIST_FILE: UschiApp/Resources/Info.plist
         ENABLE_PREVIEWS: YES
         DEVELOPMENT_ASSET_PATHS: ""
-        # USCHI_IOS_DESIGN.md: one bright lime AccentColor asset in the catalog
+        # USCHI_IOS_DESIGN.md: one blue AccentColor asset in the catalog
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
       path: UschiApp/Resources/Info.plist
       properties:
         CFBundleDisplayName: Uschi
-        CFBundleShortVersionString: "2.6.1"
+        CFBundleShortVersionString: "2.7.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
@@ -115,13 +115,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.falsanu.uschi.menubar
+        # same blue AccentColor as the iOS app (its own catalog copy)
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_FILE: UschiMenuBar/Resources/Info.plist
-        MARKETING_VERSION: "2.6.1"
+        MARKETING_VERSION: "2.7.0"
     info:
       path: UschiMenuBar/Resources/Info.plist
       properties:
         CFBundleDisplayName: Uschi
-        CFBundleShortVersionString: "2.6.1"
+        CFBundleShortVersionString: "2.7.0"
         CFBundleVersion: "1"
         # menu bar app: no Dock icon, no main window
         LSUIElement: true

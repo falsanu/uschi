@@ -10,9 +10,9 @@ Use a dark-only appearance throughout the app, including presentations. Start wi
 
 | Element | Treatment |
 | --- | --- |
-| AccentColor | Bright lime, sRGB red 0.827, green 0.988, blue 0.012, alpha 1 (approximately #D3FC03). Keep one asset in the catalog. |
-| Accent use | Reserve lime for the primary action, current selection, focus, active state and occasional meaningful artwork. Keep passive bars, section headers and containers neutral. |
-| Text | Use semantic primary and secondary foregrounds. On solid lime use black for primary content and black at 60% opacity for secondary content. A text field with its own background uses its normal field foreground, including while typing. |
+| AccentColor | Uschi blue from the app icon, sRGB red 0.212, green 0.663, blue 0.910, alpha 1 (approximately #36A9E8; the display header's 0x075078, brightened). Keep one asset per app catalog (iOS app and macOS menu bar app). |
+| Accent use | Reserve the blue accent for the primary action, current selection, focus, active state and occasional meaningful artwork. Keep passive bars, section headers and containers neutral. |
+| Text | Use semantic primary and secondary foregrounds. On solid accent blue use black for primary content and black at 60% opacity for secondary content. A text field with its own background uses its normal field foreground, including while typing. |
 | Type | Use system text styles that scale with Dynamic Type. Use secondary caption text for a field label and a primary callout for its selected value when stacked. Use monospaced digits for changing or aligned numbers. |
 | Cards | Use a semantic secondary background, a subtle separator or fine stroke where needed, and the radius specified for each component below. Let grouped lists and forms draw their own cards. |
 | Symbols | Match the weight and visible size of adjacent SF Symbols. Preserve aspect ratio and scale custom template artwork with Dynamic Type. Give every icon-only action a localized name. |
@@ -32,7 +32,7 @@ Use actual scene space, size classes and safe areas. Let iOS position bars and o
 
 For a compact grouped collection, use an inset-grouped list with one card per group. Put ungrouped items together. Give group headers and rows matching 16 pt horizontal insets and one shared leading symbol column. Keep child titles on that alignment. Use full-width separators between rows. A collapsed group keeps its identifying symbol, name, useful count and neutral trailing disclosure visible.
 
-Let rows grow with their content. Absent metadata takes zero height. If returning users need to recognize the last opened item, tint its title, relevant metadata and navigation symbols lime and expose the selected accessibility trait. Preserve independent status colors. The disclosure still indicates that tapping opens the item.
+Let rows grow with their content. Absent metadata takes zero height. If returning users need to recognize the last opened item, tint its title, relevant metadata and navigation symbols in the accent blue and expose the selected accessibility trait. Preserve independent status colors. The disclosure still indicates that tapping opens the item.
 
 For a marked item, center the color dot on the title line. A 10 pt dot with an 8 pt gap is the reference size. Align wrapped description lines with the title. Give the item a readable name or state alongside color.
 
@@ -97,7 +97,7 @@ Use one Button per card. On iPhone and iPad the symbol sits above the text. Insi
 | Selected choice | accent at 18% | accent at 65%, or 72% on hover | normal interaction scale |
 | Disabled | primary at 3.5% | secondary at 16% | rest at 1, whole card opacity 72% |
 
-Use a 0.15 s ease-out for the hover transition and honor Reduce Motion. Available symbols use tint, disabled symbols use secondary. A selected card uses a translucent fill on dark, so its title stays primary. Reserve black lettering for a *solid* lime background. Supply title as the button label, explanatory text as its hint, and optional status as its value. Add the selected trait only for the current choice. For a meaningful warning badge use semibold caption, 9 × 5 pt padding, 8 pt corners and orange at 16% behind the content.
+Use a 0.15 s ease-out for the hover transition and honor Reduce Motion. Available symbols use tint, disabled symbols use secondary. A selected card uses a translucent fill on dark, so its title stays primary. Reserve black lettering for a *solid* accent-blue background. Supply title as the button label, explanatory text as its hint, and optional status as its value. Add the selected trait only for the current choice. For a meaningful warning badge use semibold caption, 9 × 5 pt padding, 8 pt corners and orange at 16% behind the content.
 
 ## Build the overview and its rows
 

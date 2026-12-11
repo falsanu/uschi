@@ -17,7 +17,7 @@ struct UschiApp: App {
                 .environmentObject(settings)
                 .environment(\.uschiClient, client)
                 // USCHI_IOS_DESIGN.md: dark-only appearance throughout,
-                // the lime AccentColor comes from the asset catalog
+                // the blue AccentColor comes from the asset catalog
                 .preferredColorScheme(.dark)
                 .onAppear { client.baseURL = settings.baseURL }
                 .onChange(of: settings.baseURLString) { _, newValue in

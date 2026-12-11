@@ -59,14 +59,17 @@ export const matrixOptions: MatrixOptions = {
     envLsbNanos ?? LedMatrix.defaultMatrixOptions().pwmLsbNanoseconds,
   pwmDitherBits:
     envDitherBits ?? LedMatrix.defaultMatrixOptions().pwmDitherBits,
+  // a matrix option, not a runtime option: in runtimeOptions it was
+  // silently ignored, so the #68 "refresh cap 100 Hz" test never capped
+  limitRefreshRateHz:
+    Number.isFinite(envRefreshHz) && envRefreshHz > 0
+      ? Math.floor(envRefreshHz)
+      : LedMatrix.defaultMatrixOptions().limitRefreshRateHz,
 };
 
 export const runtimeOptions: RuntimeOptions = {
   ...LedMatrix.defaultRuntimeOptions(),
-  gpioSlowdown: envGpioSlowdown ?? 4,
-  limitRefreshRateHz:
-    Number.isFinite(envRefreshHz) && envRefreshHz > 0
-      ? Math.floor(envRefreshHz)
-      : LedMatrix.defaultRuntimeOptions().limitRefreshRateHz,
+  // the typings stop at 4; 5 is valid for the C++ lib (6 blanks klaus)
+  gpioSlowdown: (envGpioSlowdown ?? 4) as RuntimeOptions["gpioSlowdown"],
   dropPrivileges: RuntimeFlag.Off,
 };

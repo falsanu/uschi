@@ -295,10 +295,14 @@ export class AmbienceModule implements Module {
     // it back, a little noise keeps it alive - the main flame stays
     // centered, it never wanders off to the sides
     const center = w / 2;
-    this.hotSpot.vx += (center - this.hotSpot.x) * 0.004 + (rand() - 0.5) * 0.25;
-    this.hotSpot.vx *= 0.94;
+    this.hotSpot.vx += (center - this.hotSpot.x) * 0.003 + (rand() - 0.5) * 0.4;
+    this.hotSpot.vx *= 0.95;
     this.hotSpot.x += this.hotSpot.vx;
-    this.hotSpot.x = Math.max(center - 12, Math.min(center + 12, this.hotSpot.x));
+    this.hotSpot.x = Math.max(center - 24, Math.min(center + 24, this.hotSpot.x));
+    // the main flame's height breathes slowly - two incommensurable
+    // waves of several seconds, never a fast brightness swing
+    const t = this.frame;
+    const breath = 0.86 + 0.07 * Math.sin(t * 0.031) + 0.07 * Math.sin(t * 0.0137 + 1.3);
 
     // seed the bottom rows: strong around the hot spot, flaring little
     // tongues lick up from the rest of the bottom edge. The heat stays
@@ -306,7 +310,7 @@ export class AmbienceModule implements Module {
     // bench supply and flickers the panel (VideoService notes)
     for (let x = 0; x < w; x++) {
       const distance = Math.abs(x - this.hotSpot.x);
-      const coreHeat = Math.max(0, 210 - distance * 2.6);
+      const coreHeat = Math.max(0, 215 * breath - distance * 2.6);
       const seed = Math.min(255, coreHeat);
       heat[(h - 1) * w + x] = seed;
       heat[(h - 2) * w + x] = seed > 40 ? Math.max(0, seed - 30) : 0;

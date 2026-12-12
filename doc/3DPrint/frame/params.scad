@@ -49,8 +49,8 @@ strut_w     = 110;         // Breite der Platte (in Y): unten Pi/Netzteil, oben 
 pi_stack_h  = 40;          // Höhe Pi 5 + Matrix-HAT ab Platine (Annahme, nachmessen)
 pi_standoff = 5;
 psu_size    = [190, 52, 37];
-tb_size     = [107.3, 26, 20]; // Klemmleiste TB-1510 (Länge gemessen, Breite/Höhe geschätzt)
-tb_pitch    = 98.2;        // Lochabstand der Klemmleiste (aus Foto geschätzt, nachmessen)
+tb_size     = [107.3, 21.5, 16]; // Klemmleiste TB-1510, gemessen
+tb_pitch    = 94.7;        // Lochabstand der Klemmleiste, gemessen
 
 /* [Abgeleitet] */
 field_w = cols * panel_size;               // 480

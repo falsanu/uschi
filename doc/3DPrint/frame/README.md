@@ -47,5 +47,3 @@ Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `st
 Die zwei Schlüssellöcher für die Wand sitzen oben im hinteren Flansch der oberen Ecken, also über dem Schwerpunkt.
 
 Auf der Strebe sitzen außerdem zwei Klemmleisten TB-1510 (5 V und GND für die sechs Panels), je eine pro Hälfte über Pi bzw. Netzteil. Die Strebe liegt 16 mm über der Panelrückseite (Connector samt Kabeln 14 mm), deshalb ist der Rahmen 80 mm tief.
-
-Nachmessen: Breite, Höhe und Lochabstand der Klemmleiste (`tb_size`, `tb_pitch`).

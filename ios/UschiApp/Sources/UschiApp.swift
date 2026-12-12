@@ -35,14 +35,16 @@ struct UschiApp: App {
 
 /// The areas of the app, reachable from the tab bar (iPhone) or the
 /// sidebar (iPad, like the reference app's session list), in Jan's order:
-/// Module, Video, Tasks, Text first (the iPhone tab bar shows four plus More).
+/// Module, Video, Todos, Text first (the iPhone tab bar shows four plus More;
+/// Tasks, Zeichnen and Einstellungen sit behind More).
 enum Destination: String, Hashable, CaseIterable, Identifiable {
     case modules
     case video
-    case tasks
-    case text
     case todos
+    case text
+    case tasks
     case draw
+    case gifs
     case settings
 
     var id: String { rawValue }
@@ -52,8 +54,9 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .modules: return "Module"
         case .text: return "Text"
         case .draw: return "Zeichnen"
+        case .gifs: return "GIF-Suche"
         case .video: return "Video"
-        case .todos: return "Todos"
+        case .todos: return "ToDos"
         case .tasks: return "Tasks"
         case .settings: return "Einstellungen"
         }
@@ -64,6 +67,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .modules: return "square.grid.2x2"
         case .text: return "textformat"
         case .draw: return "scribble.variable"
+        case .gifs: return "sparkle.magnifyingglass"
         case .video: return "play.rectangle"
         case .todos: return "checklist"
         case .tasks: return "calendar"
@@ -140,6 +144,7 @@ struct RootView: View {
         case .modules: ModulesView()
         case .text: TextScreenView()
         case .draw: DrawScreenView()
+        case .gifs: GifsScreenView()
         case .video: VideoScreenView(model: videoModel)
         case .todos: TodosScreenView(model: tasksModel)
         case .tasks: TasksScreenView(model: tasksModel)

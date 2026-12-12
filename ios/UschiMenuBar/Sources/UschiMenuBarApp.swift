@@ -47,5 +47,8 @@ struct UschiMenuBarApp: App {
                     Task { await model.refreshVersion() }
                 }
         }
+        // a small window instead of a menu (#89): live previews, grid,
+        // text fields that behave like in a window
+        .menuBarExtraStyle(.window)
     }
 }

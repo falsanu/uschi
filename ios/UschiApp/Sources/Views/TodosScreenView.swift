@@ -10,7 +10,7 @@ struct TodosScreenView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Todos")
+                .navigationTitle("ToDos")
                 .task { await model.load() }
                 .refreshable { await model.load() }
         }
@@ -83,7 +83,7 @@ struct TodosScreenView: View {
                     Task { await model.cleanupTodos() }
                 }
             } header: {
-                Text("Todos")
+                Text("ToDos")
             } footer: {
                 Text("Deine eigene Liste – hinzufügen, abhaken, aufräumen.")
             }

@@ -14,6 +14,7 @@ struct VideoScreenView: View {
                 if !model.cloud.isEmpty { cloudSection }
             }
             .navigationTitle("Video")
+
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -77,28 +78,20 @@ struct VideoScreenView: View {
     }
 
     private var cloudSection: some View {
+        // previews as a grid like the web's video page, inside one card
         Section("Nextcloud") {
-            ForEach(model.cloud) { video in
-                Button {
-                    Task { await model.play(video) }
-                } label: {
-                    HStack(spacing: 12) {
-                        AsyncImage(url: model.client.nextcloudPreviewURL(video)) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Image(systemName: "film").foregroundStyle(.secondary)
-                        }
-                        .frame(width: 72, height: 48)
-                        .clipShape(.rect(cornerRadius: 6))
-                        .accessibilityHidden(true)
-                        Text(video.name)
-                            .foregroundStyle(.primary)
-                            .lineLimit(2)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 14) {
+                ForEach(model.cloud) { video in
+                    NextcloudVideoTile(
+                        video: video,
+                        previewURL: model.client.nextcloudPreviewURL(video),
+                        disabled: model.busy
+                    ) {
+                        Task { await model.play(video) }
                     }
                 }
-                .disabled(model.busy)
-                .accessibilityLabel("\(video.name) abspielen")
             }
+            .padding(.vertical, 6)
         }
     }
 }

@@ -15,7 +15,12 @@ final class TasksViewModel: ObservableObject {
     @Published private(set) var state: LoadState = .loading
     @Published private(set) var data: TasksData?
     @Published var choresForm: [String: ChoreSet] = [:]
-    @Published var todoPerson: String?
+    /// The person of the todo list; remembered across launches, so the
+    /// screen opens on the last chosen person.
+    @Published var todoPerson: String? = UserDefaults.standard.string(forKey: TasksViewModel.todoPersonKey) {
+        didSet { UserDefaults.standard.set(todoPerson, forKey: Self.todoPersonKey) }
+    }
+    static let todoPersonKey = "todoPerson"
     @Published var newTodo = ""
     @Published var actionError: String?
 

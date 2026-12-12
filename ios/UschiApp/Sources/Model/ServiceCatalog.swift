@@ -10,39 +10,59 @@ struct ServiceEntry: Identifiable, Hashable {
     var id: String { route }
 }
 
-/// The 24 service buttons mirrored from the web UschiConfigurator
-/// (decision in issue #41, no SERVICES aliases, lowercase routes; the
-/// status module joined with #44, spotify with #30, washing with #56,
-/// unifi + unifidetail with #29/#65, lava + campfire with #68 - all
-/// mirrored here too).
-/// `off` is separate; draw is started from the Zeichnen screen.
-let serviceCatalog: [ServiceEntry] = [
-    ServiceEntry(route: "hud", label: "HUD", icon: "gauge.with.dots.needle.bottom.50percent"),
-    ServiceEntry(route: "hudschool", label: "School", icon: "book"),
-    ServiceEntry(route: "untis", label: "Stundenplan", icon: "calendar.badge.clock"),
-    ServiceEntry(route: "soccer", label: "Soccer", icon: "sportscourt"),
-    ServiceEntry(route: "bvg", label: "BVG", icon: "bus.doubledecker"),
-    ServiceEntry(route: "fluidd", label: "Fluidd", icon: "printer"),
-    ServiceEntry(route: "spotify", label: "Spotify", icon: "music.note"),
-    ServiceEntry(route: "washing", label: "Waschmaschine", icon: "washer"),
-    ServiceEntry(route: "unifi", label: "Netz", icon: "wifi.router"),
-    ServiceEntry(route: "unifidetail", label: "Netz-Details", icon: "chart.bar"),
-    ServiceEntry(route: "lava", label: "Lava", icon: "drop.fill"),
-    ServiceEntry(route: "campfire", label: "Lagerfeuer", icon: "flame.fill"),
-    ServiceEntry(route: "newsticker", label: "News", icon: "newspaper"),
-    ServiceEntry(route: "kidsnews", label: "Kids-News", icon: "sparkles"),
-    ServiceEntry(route: "wordoftheday", label: "Wort des Tages", icon: "text.book.closed"),
-    ServiceEntry(route: "tasks", label: "Tasks", icon: "checklist"),
-    ServiceEntry(route: "imageslider", label: "Images", icon: "photo.on.rectangle.angled"),
-    ServiceEntry(route: "pixelgifs", label: "GIFs", icon: "film"),
-    ServiceEntry(route: "weatherweek", label: "Wetterwoche", icon: "cloud.sun"),
-    ServiceEntry(route: "watchfaces", label: "Uhr", icon: "clock"),
-    ServiceEntry(route: "screensaver", label: "Screensaver", icon: "zzz"),
-    ServiceEntry(route: "video", label: "Video", icon: "video"),
-    ServiceEntry(route: "schimpfolino", label: "Schimpfolino", icon: "quote.bubble"),
-    ServiceEntry(route: "jokeoftheday", label: "Witz des Tages", icon: "face.smiling"),
-    ServiceEntry(route: "status", label: "Status", icon: "waveform.path.ecg"),
+/// A group of module buttons, as the web frontend groups them
+/// (frontend/src/components/ModuleButtons): one quiet divider each.
+struct ServiceGroup: Identifiable {
+    let title: String
+    let entries: [ServiceEntry]
+    var id: String { title }
+}
+
+/// The service buttons mirrored from the web module page, in the web's
+/// groups and order (decision in issue #41, no SERVICES aliases,
+/// lowercase routes). `off` is separate and stands apart in red.
+let serviceGroups: [ServiceGroup] = [
+    ServiceGroup(title: "Übersicht", entries: [
+        ServiceEntry(route: "hud", label: "HUD", icon: "gauge.with.dots.needle.bottom.50percent"),
+        ServiceEntry(route: "hudschool", label: "School", icon: "graduationcap"),
+        ServiceEntry(route: "untis", label: "Stundenplan", icon: "calendar.badge.clock"),
+        ServiceEntry(route: "bvg", label: "BVG", icon: "bus.doubledecker"),
+        ServiceEntry(route: "weatherweek", label: "Wetterwoche", icon: "cloud.sun"),
+        ServiceEntry(route: "watchfaces", label: "Uhr", icon: "clock"),
+    ]),
+    ServiceGroup(title: "Zuhause", entries: [
+        ServiceEntry(route: "tasks", label: "Tasks", icon: "checklist"),
+        ServiceEntry(route: "washing", label: "Waschmaschine", icon: "washer"),
+        ServiceEntry(route: "fluidd", label: "Fluidd", icon: "printer"),
+        ServiceEntry(route: "spotify", label: "Spotify", icon: "music.note"),
+        ServiceEntry(route: "unifi", label: "Netz", icon: "wifi.router"),
+        ServiceEntry(route: "unifidetail", label: "Netz-Details", icon: "chart.bar"),
+        ServiceEntry(route: "status", label: "Status", icon: "waveform.path.ecg"),
+    ]),
+    ServiceGroup(title: "News & Spaß", entries: [
+        ServiceEntry(route: "newsticker", label: "News", icon: "newspaper"),
+        ServiceEntry(route: "kidsnews", label: "Kids-News", icon: "backpack"),
+        ServiceEntry(route: "soccer", label: "Soccer", icon: "soccerball"),
+        ServiceEntry(route: "wordoftheday", label: "Wort des Tages", icon: "text.book.closed"),
+        ServiceEntry(route: "jokeoftheday", label: "Witz des Tages", icon: "face.smiling"),
+        ServiceEntry(route: "schimpfolino", label: "Schimpfolino", icon: "quote.bubble"),
+    ]),
+    ServiceGroup(title: "Ambiente & Medien", entries: [
+        ServiceEntry(route: "lava", label: "Lava", icon: "drop.fill"),
+        ServiceEntry(route: "campfire", label: "Lagerfeuer", icon: "flame.fill"),
+        ServiceEntry(route: "screensaver", label: "Screensaver", icon: "moon.zzz"),
+        ServiceEntry(route: "imageslider", label: "Images", icon: "photo.on.rectangle.angled"),
+        ServiceEntry(route: "pixelgifs", label: "GIFs", icon: "film"),
+        ServiceEntry(route: "video", label: "Video", icon: "video"),
+        ServiceEntry(route: "draw", label: "Draw", icon: "scribble.variable"),
+    ]),
 ]
+
+/// All service buttons in group order (search, tests, menu bar).
+let serviceCatalog: [ServiceEntry] = serviceGroups.flatMap(\.entries)
+
+/// Title of the group the custom HUDs (GET /api/huds, #58) appear in.
+let customHudsGroupTitle = "Eigene HUDs"
 
 /// The off button (stops every service on the Pi).
 let offEntry = ServiceEntry(route: "off", label: "Aus", icon: "power")

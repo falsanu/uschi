@@ -30,6 +30,9 @@ screw_d      = 3.4;          // M3 Durchgang (Laschen)
 insert_hole_d = 3.8;         // M3 in die Messingeinsätze: ±0,4 mm Luft quer zur Kante
 slot_len     = 4;           // Langloch entlang der Kante: ±2 mm
 
+/* [Wandaufhängung] */
+key_x       = [60, cols * panel_size - 60]; // Schlüssellöcher im oberen Flansch des Rahmens
+
 /* [Füße] */
 foot_x      = [100, 380];  // Lage der Füße entlang der Unterkante
 foot_back   = 60;          // so weit ragt ein Fuß hinter den Rahmen
@@ -39,7 +42,7 @@ m4_insert_d = 5.6;         // Loch für M4-Einschmelzmutter
 m4_d        = 4.5;
 
 /* [Querstrebe] */
-strut_y     = panel_size + insert_along[0]; // Linie der Einsätze an den Seitenkanten der oberen Panelreihe
+strut_y     = insert_along[1]; // Linie der oberen Einsätze an den Seitenkanten der unteren Panelreihe (Schwerpunkt tief)
 strut_lift  = 16;          // Abstand Panelrückseite bis Strebe: Connector samt gebogener Kabel 14 mm + 2 mm Luft
 strut_t     = 5;
 strut_w     = 110;         // Breite der Platte (in Y): unten Pi/Netzteil, oben Klemmleisten

@@ -71,6 +71,11 @@ module frame_full() {
             ring(rim, shadow, 0, face_t);
             // Innenwand der Schattenfuge, reicht bis zur Halteleiste
             ring(shadow + return_t, shadow, 0, back_z);
+            // Verbreiterter Flansch oben für die Schlüssellöcher, mit 45°-Stütze
+            for (kx = key_x) hull() {
+                box(kx - 15, field_h + rim - wall - 28, kx + 15, field_h + rim - wall + E, depth - flange_t, depth);
+                box(kx - 15, field_h + rim - wall - 1, kx + 15, field_h + rim - wall + E, depth - flange_t - 28, depth - flange_t);
+            }
             // Blöcke für die Fußschrauben an der Unterseite
             for (fx = foot_x)
                 box(fx - foot_w / 2, -rim + wall - E, fx + foot_w / 2, -rim + wall + 12, back_z + ledge, depth - flange_t - flange);
@@ -109,6 +114,14 @@ module frame_full() {
                 hull() for (s = [-1, 1])
                     translate([x + s * (vent_l - vent_w) / 2, y, vz])
                         rotate([-90, 0, 0]) cylinder(d = vent_w, h = wall + 2 * E);
+        // Schlüssellöcher: Kopf durchs runde Loch, Rahmen absenken, Schaft sitzt oben im Schlitz
+        for (kx = key_x) {
+            ky = field_h + rim - wall - 20;   // Mitte des runden Lochs
+            translate([kx, ky, depth - flange_t - 1]) cylinder(d = 9, h = flange_t + 2);
+            hull() for (dy = [0, 10]) translate([kx, ky + dy, depth - flange_t - 1]) cylinder(d = 4.5, h = flange_t + 2);
+            // Tasche hinter dem Blech für den Schraubenkopf
+            hull() for (dy = [0, 10]) translate([kx, ky + dy, depth - flange_t - 8]) cylinder(d = 11, h = 8 + E);
+        }
         // Einschmelzmuttern M4 für die Füße, von unten
         for (fx = foot_x, z = foot_screw_z())
             translate([fx, -rim - E, z]) rotate([-90, 0, 0]) cylinder(d = m4_insert_d, h = 10);

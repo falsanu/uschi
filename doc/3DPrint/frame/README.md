@@ -9,7 +9,7 @@ Stil: Das Panel soll im Rahmen schweben. Es liegt bündig mit der Rahmenvorderka
 | `params.scad` | alle Maße: Panel, Rand, Tiefe, Lochbild der Messingeinsätze |
 | `template.scad` | Testschablone fürs Lochbild (zuerst drucken) |
 | `frame.scad` | Rahmen, Laschen, Füße; Teil per `part` wählen |
-| `strut.scad` | Querstrebe (2 Hälften) mit Pi-/Netzteilhalter und Schlüssellöchern, Abstandshülsen |
+| `strut.scad` | Querstrebe (2 Hälften) mit Pi-, Netzteil- und Klemmleistenhalter, Abstandshülsen |
 | `stl/` | exportierte Teile |
 | `preview/` | Vorschaubilder |
 
@@ -42,7 +42,9 @@ Fotorealistische Vorschau mit Blender (`render/scene.py`, erwartet `frame.stl`, 
 
 Eine Rauchglasscheibe wäre im Schwebe-Stil 480×320 mm groß und säße direkt auf den Panels.
 
-Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `strut_left.stl`/`strut_right.stl` (Pi 5 mit M2.5 auf Abstandshaltern, Netzteil mit zwei Kabelbindern, je ein Schlüsselloch), `spacers.stl` (4 lange + 2 kurze Hülsen unter der Strebe; die kurzen sitzen ganz außen auf der Halteleiste).
+Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `strut_left.stl`/`strut_right.stl` (hinter der unteren Panelreihe, damit der Schwerpunkt tief liegt: Pi 5 mit M2.5 auf Abstandshaltern, Netzteil mit zwei Kabelbindern), `spacers.stl` (4 lange + 2 kurze Hülsen unter der Strebe; die kurzen sitzen ganz außen auf der Halteleiste).
+
+Die zwei Schlüssellöcher für die Wand sitzen oben im hinteren Flansch der oberen Ecken, also über dem Schwerpunkt.
 
 Auf der Strebe sitzen außerdem zwei Klemmleisten TB-1510 (5 V und GND für die sechs Panels), je eine pro Hälfte über Pi bzw. Netzteil. Die Strebe liegt 16 mm über der Panelrückseite (Connector samt Kabeln 14 mm), deshalb ist der Rahmen 80 mm tief.
 

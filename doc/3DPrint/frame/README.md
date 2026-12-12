@@ -53,3 +53,17 @@ Auf der Strebe sitzen außerdem zwei Klemmleisten TB-1510 (5 V und GND für die 
 ## Fugenverbinder (ersetzen die alten Connector)
 
 Die inneren Fugen werden über die Messingeinsätze an den Innenkanten verschraubt: an jeder der zwei Fugenkreuzungen eine Knotenplatte (`stl/knot.stl`, 8 Schrauben, verbindet alle vier angrenzenden Panels), an den sechs Fugenenden je eine Lasche (`stl/tab.stl`, 2 Schrauben). Zusammen mit dem Rahmen ist damit jeder Einsatz belegt. Platten 4 mm stark auf 2 mm hohen Pads, damit sie nicht auf Bauteilen der Panelrückseite aufliegen. Die inneren Schrauben der Querstrebe gehen durch die Knotenplatten (längere M3 nehmen). Druck: Pads nach oben, ohne Stützen.
+
+## Schrauben (Gewinde der Messingeinsätze 6 mm tief, gemessen)
+
+| Anzahl | Schraube | wofür | greift in den Einsatz |
+|---|---|---|---|
+| 18 | M3×8 | Rahmen-Halteleiste (3 mm) | 5 mm |
+| 24 | M3×10 | Knotenplatten + Fugenlaschen (6 mm) | 4 mm |
+| 6 | M3×25 | Querstrebe (Hülse + Platte, 20 mm) | 5 mm |
+| 8 + 8 Muttern | M3×12 | Eckverbinder-Laschen | – |
+| 4 | M3×10 / Blechschraube 3 mm | Klemmleisten | – |
+| 4 + 4 Einschmelzmuttern | M4×16 Senkkopf | Füße | – |
+| 4 | M2,5×6 | Pi | – |
+
+Nie länger als Klemmlänge + 6 mm, sonst drückt die Schraube auf die Panelplatine.

@@ -45,7 +45,7 @@ module half(h) {
         }
         for (x = strut_screws(h)) translate([x, strut_y, back_z - 1]) {
             cylinder(d = insert_hole_d, h = 50);
-            translate([0, 0, plate_top - back_z + 1 - 3]) cylinder(d = 6.5, h = 10); // Kopfsenkung
+            translate([0, 0, plate_top - back_z + 1 - 1]) cylinder(d = 6.5, h = 10); // Kopfsenkung 1 mm: Klemmlänge 20, M3×25 greift 5 mm (Einsatz 6 mm tief)
         }
         for (x = [(tb_size[0] - tb_pitch) / 2, (tb_size[0] + tb_pitch) / 2]) translate([tb_x[h] + x, tb_y + tb_size[1] / 2, plate_top]) cylinder(d = 2.8, h = 10);
         if (h == 0) for (p = pi_holes) translate([pi_origin[0] + p[0], pi_origin[1] + p[1], plate_top]) cylinder(d = 2.2, h = pi_standoff + 1);

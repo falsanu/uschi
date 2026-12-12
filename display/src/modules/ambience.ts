@@ -1,5 +1,5 @@
 import { Module, Renderer, DrawArea } from "@uschi/renderer";
-import { LavaField, LAVA_THRESHOLD } from "./lavaField.js";
+import { LavaField, LAVA_THRESHOLD, boxBlur } from "./lavaField.js";
 
 /**
  * Ambience (issue #68): two full-screen moods on the matrix - `lava`
@@ -66,9 +66,9 @@ export function firePalette(): number[] {
  */
 const LAVA_STOPS: { at: number; rgb: [number, number, number] }[] = [
   { at: 0, rgb: [20, 2, 0] },
-  { at: 0.12, rgb: [20, 2, 0] },
-  { at: LAVA_THRESHOLD - 0.001, rgb: [70, 8, 0] },
-  { at: LAVA_THRESHOLD, rgb: [170, 22, 0] },
+  { at: 0.08, rgb: [20, 2, 0] },
+  { at: 0.2, rgb: [60, 6, 0] },
+  { at: LAVA_THRESHOLD, rgb: [140, 18, 0] },
   { at: 0.45, rgb: [235, 55, 0] },
   { at: 0.62, rgb: [255, 95, 0] },
   { at: 0.8, rgb: [255, 140, 20] },
@@ -80,8 +80,11 @@ const LAVA_STEPS = 48;
  * sketch): at 25 fps the lamp morphs slowly, like real wax. */
 const LAVA_STEPS_PER_FRAME = 1;
 const LAVA_SPEED = 1.2;
-/** The lava's target frame period: 25 fps. */
-export const LAVA_FRAME_MS = 40;
+/** The ambience target frame period: 25 fps for both moods. */
+export const AMBIENCE_FRAME_MS = 40;
+/** Extra blur radius for the lava's look only (not fed back into the
+ * field): soft, glowing wax edges. */
+const LAVA_SOFTEN = 2;
 
 /** The lava ramp as LAVA_STEPS colors, index = round(value * (steps-1)). */
 export function lavaPalette(): number[] {
@@ -153,9 +156,12 @@ export class AmbienceModule implements Module {
   private placed = false;
   private lava: LavaField | null = null;
   private lavaColors = lavaPalette();
-  /** Lava pacing: the clock waits frameMs AFTER draw and sync, so the
-   * wait is steered by the measured period towards LAVA_FRAME_MS. */
-  private lavaWait = LAVA_FRAME_MS;
+  /** The softened copy of the lava field the colors are read from. */
+  private lavaLook: Float32Array | null = null;
+  private lavaScratch: Float32Array | null = null;
+  /** Pacing: the clock waits frameMs AFTER draw and sync, so the
+   * wait is steered by the measured period towards AMBIENCE_FRAME_MS. */
+  private wait = AMBIENCE_FRAME_MS;
   private lastDrawAt = 0;
   private periodSum = 0;
   private periodCount = 0;
@@ -179,10 +185,9 @@ export class AmbienceModule implements Module {
     this.lastDrawAt = 0;
   }
 
-  /** The lava steers its wait to hit 25 fps; the campfire keeps the
-   * dispatcher's base rate. */
+  /** Both moods steer their wait to hit 25 fps. */
   preferredFrameMs(): number {
-    return this.preset === "lava" ? Math.round(this.lavaWait) : 100;
+    return Math.round(this.wait);
   }
 
   draw(renderer: Renderer, area: DrawArea): void {
@@ -193,8 +198,8 @@ export class AmbienceModule implements Module {
       this.place(area);
     }
     this.frame++;
+    this.pace();
     if (this.preset === "lava") {
-      this.pace();
       this.drawLava(renderer, area);
     } else {
       this.drawCampfire(renderer, area);
@@ -207,14 +212,14 @@ export class AmbienceModule implements Module {
     const now = Date.now();
     if (this.lastDrawAt > 0) {
       const period = now - this.lastDrawAt;
-      if (period < LAVA_FRAME_MS * 4) {
+      if (period < AMBIENCE_FRAME_MS * 4) {
         // half the error per frame: settles quickly, no oscillation
-        this.lavaWait += (LAVA_FRAME_MS - period) * 0.5;
-        this.lavaWait = Math.max(1, Math.min(LAVA_FRAME_MS, this.lavaWait));
+        this.wait += (AMBIENCE_FRAME_MS - period) * 0.5;
+        this.wait = Math.max(1, Math.min(AMBIENCE_FRAME_MS, this.wait));
         this.periodSum += period;
         this.periodCount++;
         if (this.periodCount === 1500) {
-          console.log(`[lava] ${(1000 / (this.periodSum / 1500)).toFixed(1)} fps, wait ${Math.round(this.lavaWait)} ms`);
+          console.log(`[${this.name}] ${(1000 / (this.periodSum / 1500)).toFixed(1)} fps, wait ${Math.round(this.wait)} ms`);
           this.periodSum = 0;
           this.periodCount = 0;
         }
@@ -227,6 +232,8 @@ export class AmbienceModule implements Module {
     const rand = this.rand;
     if (this.preset === "lava") {
       this.lava = new LavaField(area.width, area.height, rand, LAVA_SPEED);
+      this.lavaLook = new Float32Array(area.width * area.height);
+      this.lavaScratch = new Float32Array(area.width * area.height);
       return;
     }
     this.heatWidth = area.width;
@@ -247,7 +254,10 @@ export class AmbienceModule implements Module {
         lava.step();
       }
     }
-    const value = lava.value;
+    // soften a copy for the look: the field itself keeps its own blur
+    const value = this.lavaLook as Float32Array;
+    value.set(lava.value);
+    boxBlur(value, this.lavaScratch as Float32Array, area.width, area.height, LAVA_SOFTEN);
     const colors = this.lavaColors;
     const top = colors.length - 1;
     const w = area.width;
@@ -307,7 +317,7 @@ export class AmbienceModule implements Module {
     // die - spawned along the bottom edge but NEVER on the hot spot:
     // their pulsing heat would make the main flame flicker. The main
     // fire stays calm, the edges stay lively.
-    if (this.flares.length < 9 && rand() < 0.5) {
+    if (this.flares.length < 13 && rand() < 0.6) {
       let x = 4 + rand() * (w - 8);
       for (let tries = 0; tries < 6; tries++) {
         const candidate = 4 + rand() * (w - 8);
@@ -355,12 +365,21 @@ export class AmbienceModule implements Module {
     // of ~2 per cell) lets the tongues rise over most of the panel;
     // the noise band is narrow (0-3) - a wide band makes the total
     // brightness swing frame to frame, a 10 Hz flicker on the panel.
+    // The turbulence: every row draws its heat from a sideways-shifted
+    // column below; the shift is a wave that travels up the fire, so
+    // the tongues sway and lick. It only moves heat around - the total
+    // brightness stays calm (no frame-to-frame flicker).
+    const t = this.frame;
     for (let y = 0; y < h - 2; y++) {
+      const shift = Math.round(
+        1.4 * Math.sin(y * 0.11 - t * 0.21) + 0.8 * Math.sin(y * 0.29 + t * 0.13)
+      );
       for (let x = 0; x < w; x++) {
-        const left = heat[(y + 1) * w + (x > 0 ? x - 1 : 0)];
-        const mid = heat[(y + 1) * w + x];
-        const right = heat[(y + 1) * w + (x < w - 1 ? x + 1 : w - 1)];
-        const two = heat[(y + 2) * w + x];
+        const sx = Math.max(1, Math.min(w - 2, x + shift));
+        const left = heat[(y + 1) * w + sx - 1];
+        const mid = heat[(y + 1) * w + sx];
+        const right = heat[(y + 1) * w + sx + 1];
+        const two = heat[(y + 2) * w + sx];
         const value = (left + mid + right + two) / 4 - Math.floor(rand() * 4);
         heat[y * w + x] = value > 0 ? Math.min(255, value) : 0;
       }

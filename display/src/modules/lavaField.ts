@@ -132,7 +132,7 @@ export class LavaField {
  * back), sliding windows with clamped edges - O(pixels) regardless of
  * the radius.
  */
-function boxBlur(data: Float32Array, scratch: Float32Array, w: number, h: number, r: number): void {
+export function boxBlur(data: Float32Array, scratch: Float32Array, w: number, h: number, r: number): void {
   const span = 2 * r + 1;
   for (let y = 0; y < h; y++) {
     const row = y * w;

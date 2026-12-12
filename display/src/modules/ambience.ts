@@ -129,6 +129,22 @@ function ambienceBrightness(preset: AmbiencePreset): number {
   return AMBIENCE_BRIGHTNESS_DEFAULT[preset];
 }
 
+/**
+ * The campfire's pace in simulation steps per frame at 25 fps.
+ * 1.0 is the calm pace approved first on 2026-12-12 - the fallback;
+ * 1.5 is the livelier pace on trial. LED_CAMPFIRE_SPEED (0.25-4)
+ * overrides it without a rebuild.
+ */
+const CAMPFIRE_SPEED = 1.5;
+
+function campfireSpeed(): number {
+  const value = Number(process.env.LED_CAMPFIRE_SPEED);
+  if (Number.isFinite(value) && value >= 0.25 && value <= 4) {
+    return value;
+  }
+  return CAMPFIRE_SPEED;
+}
+
 /** The campfire's wandering hot spot in the seed row. */
 interface HotSpot {
   x: number;
@@ -155,6 +171,9 @@ export class AmbienceModule implements Module {
   private frame = 0;
   private placed = false;
   private lava: LavaField | null = null;
+  /** Campfire simulation steps owed (fractional speeds) and taken. */
+  private campfireSteps = 0;
+  private campfireTick = 0;
   private lavaColors = lavaPalette();
   /** The softened copy of the lava field the colors are read from. */
   private lavaLook: Float32Array | null = null;
@@ -290,7 +309,25 @@ export class AmbienceModule implements Module {
     // simulation and keep re-rendering the same heat buffer
     const simulate = !this.frozen || this.frame <= 30;
 
+    // the fire's pace: CAMPFIRE_SPEED simulation steps per frame on
+    // average - a fractional speed alternates one and two steps
     if (simulate) {
+      this.campfireSteps += campfireSpeed();
+      while (this.campfireSteps >= 1) {
+        this.campfireSteps -= 1;
+        this.campfireTick++;
+        this.stepCampfire(heat, w, h, rand);
+      }
+    }
+
+    // map every cell through the palette onto the panel; unlit cells
+    // stay black (the dispatcher cleared), fgColor only on changes
+    this.paintCampfire(renderer, area, heat, w, h);
+  }
+
+  /** One simulation step of the fire: hot spot, seed rows, flares,
+   * upward propagation. */
+  private stepCampfire(heat: Uint8Array, w: number, h: number, rand: () => number): void {
     // the hot spot sways gently around the middle: a soft spring pulls
     // it back, a little noise keeps it alive - the main flame stays
     // centered, it never wanders off to the sides
@@ -301,7 +338,7 @@ export class AmbienceModule implements Module {
     this.hotSpot.x = Math.max(center - 24, Math.min(center + 24, this.hotSpot.x));
     // the main flame's height breathes slowly - two incommensurable
     // waves of several seconds, never a fast brightness swing
-    const t = this.frame;
+    const t = this.campfireTick;
     const breath = 0.86 + 0.07 * Math.sin(t * 0.031) + 0.07 * Math.sin(t * 0.0137 + 1.3);
 
     // seed the bottom rows: strong around the hot spot, flaring little
@@ -383,10 +420,9 @@ export class AmbienceModule implements Module {
         heat[y * w + x] = value > 0 ? Math.min(255, value) : 0;
       }
     }
-    } // simulate
+  }
 
-    // map every cell through the palette onto the panel; unlit cells
-    // stay black (the dispatcher cleared), fgColor only on changes
+  private paintCampfire(renderer: Renderer, area: DrawArea, heat: Uint8Array, w: number, h: number): void {
     let lastColor = -1;
     for (let py = 0; py < h; py++) {
       const row = py * w;

@@ -54,7 +54,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .text: return "Text"
         case .draw: return "Zeichnen"
         case .video: return "Video"
-        case .todos: return "Todos"
+        case .todos: return "ToDos"
         case .tasks: return "Tasks"
         case .settings: return "Einstellungen"
         }

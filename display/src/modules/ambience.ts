@@ -1,15 +1,16 @@
 import { Module, Renderer, DrawArea } from "@uschi/renderer";
+import { LavaField, LAVA_THRESHOLD } from "./lavaField.js";
 
 /**
  * Ambience (issue #68): two full-screen moods on the matrix - `lava`
  * (a lava lamp) and `campfire` (a campfire). One class, two presets,
  * adapted from the two referenced web animations:
  *
- * - lava: the metaball technique of the classic lava-lamp demos - per
- *   pixel the field sum Σ r²/d² over the blobs, a threshold forms the
- *   waxy surface, close blobs MERGE and split again, the core glows
- *   brighter; blobs wander sinusoidally around their anchor, the
- *   background is the dim glass of the lamp.
+ * - lava: a feedback field after isohedral's Genuary 2024 "Lava lamp"
+ *   sketch (own implementation, see lavaField.ts) - a turning noise
+ *   texture eats into the wax, blur and threshold let it swell and
+ *   round off; blobs grow, merge, pinch off. A red-orange ramp over the
+ *   blurred value colors the wax, a dark glow rims it in the glass.
  * - campfire: the classic heat-buffer fire ("Fire on Tap" style) - the
  *   bottom rows are seeded with wandering hot spots, the heat
  *   propagates upwards with cooling and turbulence, a fire palette
@@ -57,27 +58,46 @@ export function firePalette(): number[] {
   return palette;
 }
 
-/** One lava blob: an anchor plus its sinusoidal wander, the influence
- * radius for the metaball field. */
-interface LavaBlob {
-  ax: number;
-  ay: number;
-  radius: number;
-  wx: number; // horizontal wander amplitude
-  wy: number; // vertical wander amplitude
-  phase: number;
-}
-
 /**
- * The lava lamp's dim glass color: violet, barely lit. Everything
- * below the metaball threshold stays here instead of pure black -
- * the pen's tinted background.
+ * The lava colors over the field's blurred value 0..1: dark glass, a
+ * faint red glow just outside the wax, then the wax from a deep red rim
+ * over orange to an amber core. The core stays below yellow-white -
+ * bright full-area frames sag the bench supply (VideoService notes).
  */
-const LAVA_GLASS = 0x0d0022;
-/** The wax color ramp by field strength: dark rim, wax, hot core. */
-const LAVA_RIM = 0xb32d00;
-const LAVA_WAX = 0xff5a00;
-const LAVA_CORE = 0xffc400;
+const LAVA_STOPS: { at: number; rgb: [number, number, number] }[] = [
+  { at: 0, rgb: [20, 2, 0] },
+  { at: 0.12, rgb: [20, 2, 0] },
+  { at: LAVA_THRESHOLD - 0.001, rgb: [70, 8, 0] },
+  { at: LAVA_THRESHOLD, rgb: [170, 22, 0] },
+  { at: 0.45, rgb: [235, 55, 0] },
+  { at: 0.62, rgb: [255, 95, 0] },
+  { at: 0.8, rgb: [255, 140, 20] },
+  { at: 1, rgb: [255, 160, 40] },
+];
+/** Color steps of the lava ramp: few enough for few fgColor calls. */
+const LAVA_STEPS = 48;
+/** Field steps per drawn frame and the motion per step (1 = the 60 fps
+ * sketch): at 10 fps the lamp morphs slowly, like real wax. */
+const LAVA_STEPS_PER_FRAME = 1;
+const LAVA_SPEED = 3;
+
+/** The lava ramp as LAVA_STEPS colors, index = round(value * (steps-1)). */
+export function lavaPalette(): number[] {
+  const palette: number[] = [];
+  for (let i = 0; i < LAVA_STEPS; i++) {
+    const v = i / (LAVA_STEPS - 1);
+    let k = 0;
+    while (k < LAVA_STOPS.length - 2 && v > LAVA_STOPS[k + 1].at) {
+      k++;
+    }
+    const from = LAVA_STOPS[k];
+    const to = LAVA_STOPS[k + 1];
+    const t = Math.min(1, Math.max(0, (v - from.at) / (to.at - from.at)));
+    const c = (j: number) => Math.round(from.rgb[j] + (to.rgb[j] - from.rgb[j]) * t);
+    palette.push((c(0) << 16) | (c(1) << 8) | c(2));
+  }
+  return palette;
+}
 
 /**
  * Mood-light brightness per preset. The dispatcher resets brightness to
@@ -129,9 +149,8 @@ export class AmbienceModule implements Module {
   private rand: () => number;
   private frame = 0;
   private placed = false;
-  private blobs: LavaBlob[] = [];
-  /** The metaball field per pixel, reused across frames. */
-  private field: Float32Array | null = null;
+  private lava: LavaField | null = null;
+  private lavaColors = lavaPalette();
   private heat: Uint8Array | null = null;
   private heatWidth = 0;
   private hotSpot: HotSpot = { x: 0, vx: 0 };
@@ -168,19 +187,7 @@ export class AmbienceModule implements Module {
   private place(area: DrawArea): void {
     const rand = this.rand;
     if (this.preset === "lava") {
-      // five blobs spread over the lamp, wander amplitudes keep them
-      // merging and splitting
-      for (let i = 0; i < 5; i++) {
-        this.blobs.push({
-          ax: (area.width / 5) * (i + 0.5),
-          ay: area.height * (0.2 + rand() * 0.6),
-          radius: 10 + rand() * 9,
-          wx: 6 + rand() * 10,
-          wy: 5 + rand() * 9,
-          phase: rand() * Math.PI * 2,
-        });
-      }
-      this.field = new Float32Array(area.width * area.height);
+      this.lava = new LavaField(area.width, area.height, rand, LAVA_SPEED);
       return;
     }
     this.heatWidth = area.width;
@@ -190,46 +197,27 @@ export class AmbienceModule implements Module {
   }
 
   /**
-   * The metaball lava lamp: the field sum over the wandering blobs,
-   * a threshold as the waxy surface, the strength picks the wax color.
-   * The dim glass is the cleared background - one native fill instead
-   * of 24k pixel calls - and the field is accumulated per blob into
-   * bounding boxes, far from every blob the wax is below the
-   * threshold anyway. fgColor is only touched on color changes.
+   * The feedback lava lamp: step the field, then map every pixel's
+   * blurred value through the lava ramp. Every pixel is set (the glass
+   * too), fgColor is only touched on color changes.
    */
   private drawLava(renderer: Renderer, area: DrawArea): void {
-    renderer.bgColor(LAVA_GLASS).clear();
-    const field = this.field as Float32Array;
-    field.fill(0);
-    const w = area.width;
-    const h = area.height;
-    for (const blob of this.blobs) {
-      const x = blob.ax + Math.sin(this.frame * 0.009 + blob.phase) * blob.wx;
-      const y = blob.ay + Math.sin(this.frame * 0.006 + blob.phase * 1.7) * blob.wy;
-      const r2 = blob.radius * blob.radius;
-      const reach = blob.radius * 2.6; // beyond ~2.6r the field is negligible
-      const minX = Math.max(0, Math.floor(x - reach));
-      const maxX = Math.min(w - 1, Math.ceil(x + reach));
-      const minY = Math.max(0, Math.floor(y - reach));
-      const maxY = Math.min(h - 1, Math.ceil(y + reach));
-      for (let py = minY; py <= maxY; py++) {
-        const dy = py - y;
-        const row = py * w;
-        for (let px = minX; px <= maxX; px++) {
-          const dx = px - x;
-          field[row + px] += r2 / (dx * dx + dy * dy + 1);
-        }
+    const lava = this.lava as LavaField;
+    if (!this.frozen || this.frame <= 30) {
+      for (let i = 0; i < LAVA_STEPS_PER_FRAME; i++) {
+        lava.step();
       }
     }
+    const value = lava.value;
+    const colors = this.lavaColors;
+    const top = colors.length - 1;
+    const w = area.width;
     let lastColor = -1;
-    for (let py = 0; py < h; py++) {
+    for (let py = 0; py < area.height; py++) {
       const row = py * w;
       for (let px = 0; px < w; px++) {
-        const value = field[row + px];
-        if (value < 1) {
-          continue; // glass: already on the panel via the background
-        }
-        const color = value < 1.15 ? LAVA_RIM : value < 1.7 ? LAVA_WAX : LAVA_CORE;
+        const v = value[row + px];
+        const color = colors[Math.round((v > 1 ? 1 : v) * top)];
         if (color !== lastColor) {
           renderer.fgColor(color);
           lastColor = color;
@@ -237,8 +225,6 @@ export class AmbienceModule implements Module {
         renderer.setPixel(area.x + px, area.y + py);
       }
     }
-    // back to black: the next module's clear must not inherit the glass
-    renderer.bgColor(0x000000);
   }
 
   /**

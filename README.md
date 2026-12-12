@@ -44,7 +44,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Video (prepared file, looped) | `video` | `VIDEO_FILE` |
 | Video link (http(s) MP4/WebM/HLS/GIF, once, then back; `POST /api/video`, `POST /api/video/stop`, last 5 in `data/video-links.json`) | – | – |
 | Screensaver | `screensaver` | – |
-| Ambience: lava lamp (rising blobs, full panel) | `lava` | – |
+| Ambience: lava lamp (morphing red-orange wax, full panel) | `lava` | – |
 | Ambience: campfire (flickering flames + sparks, full panel) | `campfire` | – |
 | Schimpfolino insults | `schimpfolino` | – |
 | Joke of the day (witzapi.de, local fallback `display/data/jokes.json`) | `jokeoftheday` | optional `JOKE_URL` |

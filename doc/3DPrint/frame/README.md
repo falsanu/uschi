@@ -30,7 +30,7 @@ Fotorealistische Vorschau mit Blender (`render/scene.py`, erwartet `frame.stl`, 
 
 ## Druckhinweise
 
-- Ecken mit der Front nach unten drucken (je 260×180×70 mm). Die Halteleiste hinter dem Panel ragt 20 mm frei nach innen (über Schattenfuge und Panelrand) und braucht dort Stützen.
+- Ecken mit der Front nach unten drucken (je 260×180×80 mm). Die Halteleiste hinter dem Panel ragt 20 mm frei nach innen (über Schattenfuge und Panelrand) und braucht dort Stützen.
 - Laschen 4× drucken, flach.
 - Schablone flach, 1,2 mm.
 
@@ -44,4 +44,6 @@ Eine Rauchglasscheibe wäre im Schwebe-Stil 480×320 mm groß und säße direkt 
 
 Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `strut_left.stl`/`strut_right.stl` (Pi 5 mit M2.5 auf Abstandshaltern, Netzteil mit zwei Kabelbindern, je ein Schlüsselloch), `spacers.stl` (4 lange + 2 kurze Hülsen unter der Strebe; die kurzen sitzen ganz außen auf der Halteleiste).
 
-Offen: Höhe der Connector auf der Panelrückseite (`strut_lift`) und Bauhöhe Pi + HAT (`pi_stack_h`) nachmessen; mit 40 mm Bauhöhe ragt der Pi bei 70 mm Rahmentiefe 3 mm über die Rückseite.
+Auf der Strebe sitzen außerdem zwei Klemmleisten TB-1510 (5 V und GND für die sechs Panels), je eine pro Hälfte über Pi bzw. Netzteil. Die Strebe liegt 16 mm über der Panelrückseite (Connector samt Kabeln 14 mm), deshalb ist der Rahmen 80 mm tief.
+
+Nachmessen: Breite, Höhe und Lochabstand der Klemmleiste (`tb_size`, `tb_pitch`).

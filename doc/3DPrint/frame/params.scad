@@ -10,7 +10,7 @@ fit  = 0.4;          // Luft rundum zwischen Panelfeld und Rahmen
 
 /* [Rahmen] */
 rim     = 20;        // Abstand Panelkante bis Außenkante (Schattenfuge + Rahmenfläche)
-depth   = 70;        // Gesamttiefe ab Rahmenvorderkante
+depth   = 80;        // Gesamttiefe ab Rahmenvorderkante (Strebe 16 mm über Connectoren + Netzteil 37 mm)
 wall    = 3;         // Außenwand
 face_t  = 3;         // Stärke der sichtbaren Rahmenfläche vorne
 shadow  = 4;         // Schattenfuge zwischen Panelkante und Rahmen
@@ -40,12 +40,14 @@ m4_d        = 4.5;
 
 /* [Querstrebe] */
 strut_y     = panel_size + insert_along[0]; // Linie der Einsätze an den Seitenkanten der oberen Panelreihe
-strut_lift  = 8;           // Abstand Panelrückseite bis Strebe (Platz für Connector/Bauteile)
+strut_lift  = 16;          // Abstand Panelrückseite bis Strebe: Connector samt gebogener Kabel 14 mm + 2 mm Luft
 strut_t     = 5;
-strut_w     = 70;          // Breite der Platte (in Y)
+strut_w     = 110;         // Breite der Platte (in Y): unten Pi/Netzteil, oben Klemmleisten
 pi_stack_h  = 40;          // Höhe Pi 5 + Matrix-HAT ab Platine (Annahme, nachmessen)
 pi_standoff = 5;
 psu_size    = [190, 52, 37];
+tb_size     = [107.3, 26, 20]; // Klemmleiste TB-1510 (Länge gemessen, Breite/Höhe geschätzt)
+tb_pitch    = 98.2;        // Lochabstand der Klemmleiste (aus Foto geschätzt, nachmessen)
 
 /* [Abgeleitet] */
 field_w = cols * panel_size;               // 480

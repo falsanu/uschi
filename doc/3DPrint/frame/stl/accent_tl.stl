@@ -113,16 +113,16 @@ solid OpenSCAD_Model
   endfacet
   facet normal 0 -1 0
     outer loop
-      vertex 3 0 0
       vertex 4.5 0 0
-      vertex 3 0 0.6
+      vertex 4.5 0 0.6
+      vertex 3 0 0
     endloop
   endfacet
   facet normal 0 -1 0
     outer loop
+      vertex 3 0 0
       vertex 4.5 0 0.6
       vertex 3 0 0.6
-      vertex 4.5 0 0
     endloop
   endfacet
   facet normal 1 0 0

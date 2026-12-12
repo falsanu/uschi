@@ -9,15 +9,18 @@ part = "strut";
 E = 0.01;
 plate_z   = back_z + strut_lift;          // Unterseite der Platte
 plate_top = plate_z + strut_t;
-y0 = strut_y - 10;                        // Platte von y0 bis y0 + strut_w
+y0 = strut_y - 10;                        // Platte von y0 bis y0 + strut_w (oben bis knapp unter die Einsätze der Oberkante)
 pad_d = 11;
 key_w = 30;                               // Schlüsselloch-Bügel (X)
 pi_board = [85, 56];
 pi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]];
-pi_origin = [52, y0 + (strut_w - pi_board[1]) / 2];
-psu_origin = [244, y0 + (strut_w - psu_size[1]) / 2];
+pi_origin = [52, y0 + 6];
+psu_origin = [244, y0 + 8];
+tb_y = y0 + strut_w - tb_size[1] - 8;     // Klemmleisten in der oberen Reihe
+tb_x = [70, 300];                         // linke Kante je Klemmleiste (links + rechts)
 key_x = [18, 434];                        // linke Kante der Schlüssellochbügel
 tie_x = [280, 400];                       // Kabelbinder fürs Netzteil
+key_y = y0 + 22;                          // Mitte der Schlüssellöcher
 
 function strut_screws(half) = [
     for (c = [0 : cols - 1], a = [insert_inset, panel_size - insert_inset])
@@ -27,12 +30,12 @@ function strut_screws(half) = [
 module keyhole_bracket(x) {
     translate([x, 0, 0]) difference() {
         union() {
-            for (wx = [0, key_w - 4]) translate([wx, strut_y - 15, plate_top - E]) cube([4, 30, depth - plate_top + E]);
-            translate([0, strut_y - 15, depth - 4]) cube([key_w, 30, 4]);
+            for (wx = [0, key_w - 4]) translate([wx, key_y - 15, plate_top - E]) cube([4, 30, depth - plate_top + E]);
+            translate([0, key_y - 15, depth - 4]) cube([key_w, 30, 4]);
         }
         // Schlüsselloch: Kopf unten rein, nach unten absenken, Schaft rastet oben im Schlitz
-        translate([key_w / 2, strut_y - 5, depth - 5]) cylinder(d = 9, h = 6);
-        hull() for (dy = [-5, 5]) translate([key_w / 2, strut_y + dy, depth - 5]) cylinder(d = 4.5, h = 6);
+        translate([key_w / 2, key_y - 5, depth - 5]) cylinder(d = 9, h = 6);
+        hull() for (dy = [-5, 5]) translate([key_w / 2, key_y + dy, depth - 5]) cylinder(d = 4.5, h = 6);
     }
 }
 
@@ -42,6 +45,11 @@ module half(h) {
     difference() {
         union() {
             translate([x0, y0, plate_z]) cube([x1 - x0, strut_w, strut_t]);
+            // Klemmleiste: zwei Schraubdome und seitliche Führung
+            translate([tb_x[h], tb_y, plate_top - E]) {
+                for (x = [(tb_size[0] - tb_pitch) / 2, (tb_size[0] + tb_pitch) / 2]) translate([x, tb_size[1] / 2, 0]) cylinder(d = 8, h = 4 + E);
+                for (y = [-3, tb_size[1]]) translate([0, y, 0]) cube([tb_size[0], 3, 6]);
+            }
             if (h == 0) {
                 // Pi-Abstandshalter
                 for (p = pi_holes) translate([pi_origin[0] + p[0], pi_origin[1] + p[1], plate_top - E]) cylinder(d = 6, h = pi_standoff + E);
@@ -56,6 +64,7 @@ module half(h) {
             cylinder(d = insert_hole_d, h = 50);
             translate([0, 0, plate_top - back_z + 1 - 3]) cylinder(d = 6.5, h = 10); // Kopfsenkung
         }
+        for (x = [(tb_size[0] - tb_pitch) / 2, (tb_size[0] + tb_pitch) / 2]) translate([tb_x[h] + x, tb_y + tb_size[1] / 2, plate_top]) cylinder(d = 2.8, h = 10);
         if (h == 0) for (p = pi_holes) translate([pi_origin[0] + p[0], pi_origin[1] + p[1], plate_top]) cylinder(d = 2.2, h = pi_standoff + 1);
         if (h == 1) for (x = tie_x, y = [psu_origin[1] - 4, psu_origin[1] + psu_size[1] + 4])
             translate([x - 4, y - 2, plate_z - 1]) cube([8, 4, strut_t + 2]);
@@ -85,11 +94,12 @@ module strut_assembled() {
 module strut_parts() {
     color("#2e8b57") translate([pi_origin[0], pi_origin[1], plate_top + pi_standoff]) cube([pi_board[0], pi_board[1], pi_stack_h]);
     color("#c0c0c0") translate([psu_origin[0], psu_origin[1], plate_top]) cube(psu_size);
+    for (x = tb_x) color("#303040") translate([x, tb_y, plate_top + 4]) cube(tb_size);
 }
 
 pi_top  = plate_top + pi_standoff + pi_stack_h;
 psu_top = plate_top + psu_size[2];
-echo(str("Pi-Oberkante z=", pi_top, " mm, Netzteil z=", psu_top, " mm, Rahmentiefe ", depth, " mm"));
+echo(str("Pi-Oberkante z=", pi_top, " mm (Platz für Pi+HAT ab Platine: ", depth - plate_top - pi_standoff, " mm), Netzteil z=", psu_top, " mm, Klemmleiste z=", plate_top + 4 + tb_size[2], " mm, Rahmentiefe ", depth, " mm"));
 
 if (part == "strut") { color("#e05050") strut_assembled(); strut_parts(); }
 else if (part == "strut_left")  translate([0, -y0, -plate_z]) half(0);

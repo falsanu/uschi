@@ -127,16 +127,16 @@ solid OpenSCAD_Model
   endfacet
   facet normal 0 1 0
     outer loop
-      vertex 257 180 0
       vertex 255.5 180 0
-      vertex 257 180 0.6
+      vertex 255.5 180 0.6
+      vertex 257 180 0
     endloop
   endfacet
   facet normal 0 1 0
     outer loop
+      vertex 257 180 0
       vertex 255.5 180 0.6
       vertex 257 180 0.6
-      vertex 255.5 180 0
     endloop
   endfacet
 endsolid OpenSCAD_Model

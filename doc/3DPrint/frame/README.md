@@ -11,6 +11,7 @@ Stil: Das Panel soll im Rahmen schweben. Es liegt bündig mit der Rahmenvorderka
 | `frame.scad` | Rahmen, Laschen, Füße; Teil per `part` wählen |
 | `strut.scad` | Querstrebe (2 Hälften) mit Pi-, Netzteil- und Klemmleistenhalter, Abstandshülsen |
 | `stl/` | exportierte Teile |
+| `seams.scad` | Fugenverbinder für die inneren Fugen: 2 Knotenplatten (Kreuzungen, je 8 Einsätze) + 6 Laschen (Fugenenden, je 2 Einsätze) |
 | `3mf/` | Ecken samt Akzentstreifen als Zweifarb-3MF (`make_3mf.py`) |
 | `preview/` | Vorschaubilder |
 
@@ -48,3 +49,7 @@ Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `st
 Die zwei Schlüssellöcher für die Wand sitzen oben im hinteren Flansch der oberen Ecken, also über dem Schwerpunkt.
 
 Auf der Strebe sitzen außerdem zwei Klemmleisten TB-1510 (5 V und GND für die sechs Panels), je eine pro Hälfte über Pi bzw. Netzteil. Die Strebe liegt 16 mm über der Panelrückseite (Connector samt Kabeln 14 mm), deshalb ist der Rahmen 80 mm tief.
+
+## Fugenverbinder (ersetzen die alten Connector)
+
+Die inneren Fugen werden über die Messingeinsätze an den Innenkanten verschraubt: an jeder der zwei Fugenkreuzungen eine Knotenplatte (`stl/knot.stl`, 8 Schrauben, verbindet alle vier angrenzenden Panels), an den sechs Fugenenden je eine Lasche (`stl/tab.stl`, 2 Schrauben). Zusammen mit dem Rahmen ist damit jeder Einsatz belegt. Platten 4 mm stark auf 2 mm hohen Pads, damit sie nicht auf Bauteilen der Panelrückseite aufliegen. Die inneren Schrauben der Querstrebe gehen durch die Knotenplatten (längere M3 nehmen). Druck: Pads nach oben, ohne Stützen.

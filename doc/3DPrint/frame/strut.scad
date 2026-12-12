@@ -1,7 +1,7 @@
 // Querstrebe hinter der unteren Panelreihe (Issue #72): trägt Pi 5 + Matrix-HAT,
 // Netzteil LPV-100 und die zwei Klemmleisten. Tief gesetzt, damit der Schwerpunkt unten liegt.
 // Zwei Hälften (links/rechts), jede für sich in drei Messingeinsätze geschraubt.
-// Teil wählen mit -D 'part="..."': strut_left, strut_right, spacers (4 lang + 2 kurz) (druckfertig), strut (Vorschau)
+// Teil wählen mit -D 'part="..."': strut_left, strut_right, spacers (4 auf den Knotenplatten + 2 außen auf der Halteleiste) (druckfertig), strut (Vorschau)
 include <params.scad>
 
 part = "strut";
@@ -58,18 +58,19 @@ module half(h) {
 
 // Abstandshülse zwischen Panel und Strebe (separat gedruckt, damit die Platte flach druckbar ist).
 // Ganz außen liegt die Halteleiste des Rahmens darunter, dort ist die Hülse kürzer.
-module spacer(outer = false) {
+// base: was unter der Hülse liegt (Halteleiste außen, Knotenplatte innen)
+module spacer(base) {
     difference() {
-        cylinder(d = pad_d, h = strut_lift - (outer ? ledge : 0));
+        cylinder(d = pad_d, h = strut_lift - base);
         translate([0, 0, -1]) cylinder(d = insert_hole_d, h = strut_lift + 2);
     }
 }
+function spacer_base(x) = (x < ledge_in || x > field_w - ledge_in) ? ledge : knot_h;
 
 module strut_assembled() {
     half(0); half(1);
     for (x = concat(strut_screws(0), strut_screws(1))) {
-        outer = x < ledge_in || x > field_w - ledge_in;
-        translate([x, strut_y, back_z + (outer ? ledge : 0)]) spacer(outer);
+        translate([x, strut_y, back_z + spacer_base(x)]) spacer(spacer_base(x));
     }
 }
 
@@ -87,4 +88,4 @@ echo(str("Pi-Oberkante z=", pi_top, " mm (Platz für Pi+HAT ab Platine: ", depth
 if (part == "strut") { color("#e05050") strut_assembled(); strut_parts(); }
 else if (part == "strut_left")  translate([0, -y0, -plate_z]) half(0);
 else if (part == "strut_right") translate([-field_w / 2, -y0, -plate_z]) half(1);
-else if (part == "spacers") { for (i = [0 : 3]) translate([i * 15, 0, 0]) spacer(false); for (i = [0 : 1]) translate([i * 15, 15, 0]) spacer(true); }
+else if (part == "spacers") { for (i = [0 : 3]) translate([i * 15, 0, 0]) spacer(knot_h); for (i = [0 : 1]) translate([i * 15, 15, 0]) spacer(ledge); }

@@ -52,6 +52,11 @@ psu_size    = [190, 52, 37];
 tb_size     = [107.3, 21.5, 16]; // Klemmleiste TB-1510, gemessen
 tb_pitch    = 94.7;        // Lochabstand der Klemmleiste, gemessen
 
+/* [Fugenverbinder] */
+knot_pad    = 2;           // Auflage-Pads unter jedem Loch (Abstand zu Bauteilen auf der Panelrückseite)
+knot_t      = 4;           // Plattenstärke
+knot_h      = knot_pad + knot_t;
+
 /* [Abgeleitet] */
 field_w = cols * panel_size;               // 480
 field_h = rows * panel_size;               // 320

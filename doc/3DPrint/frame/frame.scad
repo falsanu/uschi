@@ -10,6 +10,7 @@
 //   full        ganzer Rahmen in einem Stück (nur Vorschau, passt nicht aufs Bett)
 include <params.scad>
 use <strut.scad>
+use <seams.scad>
 
 part = "assembly";
 
@@ -203,6 +204,7 @@ if (part == "front") {
     panels();
     for (fx = foot_x) color("#888") translate([fx, -rim, 0]) mirror([0, 1, 0]) foot();
     color("#e05050") strut_assembled();
+    color("#50a0e0") seams_assembled();
     for (p = splice_centers())
         color("#f0b030") translate([p[0], p[1], depth + 2]) rotate([0, 0, p[2] == "x" ? 0 : 90]) splice();
 } else if (part == "section") {

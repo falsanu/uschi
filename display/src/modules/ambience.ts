@@ -77,9 +77,11 @@ const LAVA_STOPS: { at: number; rgb: [number, number, number] }[] = [
 /** Color steps of the lava ramp: few enough for few fgColor calls. */
 const LAVA_STEPS = 48;
 /** Field steps per drawn frame and the motion per step (1 = the 60 fps
- * sketch): at 10 fps the lamp morphs slowly, like real wax. */
+ * sketch): at 25 fps the lamp morphs slowly, like real wax. */
 const LAVA_STEPS_PER_FRAME = 1;
-const LAVA_SPEED = 3;
+const LAVA_SPEED = 1.2;
+/** The lava's target frame period: 25 fps. */
+export const LAVA_FRAME_MS = 40;
 
 /** The lava ramp as LAVA_STEPS colors, index = round(value * (steps-1)). */
 export function lavaPalette(): number[] {
@@ -151,6 +153,12 @@ export class AmbienceModule implements Module {
   private placed = false;
   private lava: LavaField | null = null;
   private lavaColors = lavaPalette();
+  /** Lava pacing: the clock waits frameMs AFTER draw and sync, so the
+   * wait is steered by the measured period towards LAVA_FRAME_MS. */
+  private lavaWait = LAVA_FRAME_MS;
+  private lastDrawAt = 0;
+  private periodSum = 0;
+  private periodCount = 0;
   private heat: Uint8Array | null = null;
   private heatWidth = 0;
   private hotSpot: HotSpot = { x: 0, vx: 0 };
@@ -167,7 +175,15 @@ export class AmbienceModule implements Module {
     this.rand = rand;
   }
 
-  start(): void {}
+  start(): void {
+    this.lastDrawAt = 0;
+  }
+
+  /** The lava steers its wait to hit 25 fps; the campfire keeps the
+   * dispatcher's base rate. */
+  preferredFrameMs(): number {
+    return this.preset === "lava" ? Math.round(this.lavaWait) : 100;
+  }
 
   draw(renderer: Renderer, area: DrawArea): void {
     renderer.brightness(ambienceBrightness(this.preset));
@@ -178,10 +194,33 @@ export class AmbienceModule implements Module {
     }
     this.frame++;
     if (this.preset === "lava") {
+      this.pace();
       this.drawLava(renderer, area);
     } else {
       this.drawCampfire(renderer, area);
     }
+  }
+
+  /** Measures the real frame period and nudges the wait towards the
+   * target - draw and sync time come on top of the wait. */
+  private pace(): void {
+    const now = Date.now();
+    if (this.lastDrawAt > 0) {
+      const period = now - this.lastDrawAt;
+      if (period < LAVA_FRAME_MS * 4) {
+        // half the error per frame: settles quickly, no oscillation
+        this.lavaWait += (LAVA_FRAME_MS - period) * 0.5;
+        this.lavaWait = Math.max(1, Math.min(LAVA_FRAME_MS, this.lavaWait));
+        this.periodSum += period;
+        this.periodCount++;
+        if (this.periodCount === 1500) {
+          console.log(`[lava] ${(1000 / (this.periodSum / 1500)).toFixed(1)} fps, wait ${Math.round(this.lavaWait)} ms`);
+          this.periodSum = 0;
+          this.periodCount = 0;
+        }
+      }
+    }
+    this.lastDrawAt = now;
   }
 
   private place(area: DrawArea): void {

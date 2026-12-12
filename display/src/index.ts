@@ -52,9 +52,9 @@ const FRAME_MS: Record<string, number> = {
   newsticker: 100, // smooth ticker scrolling
   kidsnews: 100, // smooth entry fades
   jokeoftheday: 100, // smooth scrolling of long jokes
-  // the ambience moods (#68): flicker works at 10 fps, lava melts
-  // lazily anyway - less LED bus load than 20 ms
-  lava: 100,
+  // the ambience moods (#68): flicker works at 10 fps; the lava
+  // paces itself to 25 fps (preferredFrameMs, LAVA_FRAME_MS)
+  lava: 40,
   campfire: 100,
 };
 

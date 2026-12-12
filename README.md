@@ -176,7 +176,7 @@ SD-Card (any size > 16GB will be ok)
 
 ### LEDs
 
-6x RGB-LED-Matrix-Panel, 2 mm, 64 x 64 Pixel
+6x RGB-LED-Matrix-Panel, 64 x 64 Pixel, 160 x 160 mm (2.5 mm pitch)
 [RoboShop](https://eu.robotshop.com/de/products/rgb-vollfarb-led-matrix-panel-2-mm-abstand-64-x-64-pixel-einstellbare-helligkeit)
 
 

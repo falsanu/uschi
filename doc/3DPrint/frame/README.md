@@ -75,6 +75,12 @@ Mengen mit ca. 10–20 % Reserve, Bedarf in Klammern. Edelstahl A2, Innensechska
 
 | Menge | Teil | Norm | wofür (Bedarf) |
 |---|---|---|---|
+| 6 | LED-Panel RGB 64 × 64 Pixel, 160 × 160 mm ([RobotShop](https://eu.robotshop.com/de/products/rgb-vollfarb-led-matrix-panel-2-mm-abstand-64-x-64-pixel-einstellbare-helligkeit)) | – | Anzeige |
+| 1 | Raspberry Pi 5, 8 GB, mit Aktivkühler und microSD ≥ 16 GB ([Reichelt](https://www.reichelt.de/raspberry-pi-5-b-4x-2-4-ghz-8-gb-ram-wlan-bt-rasp-pi-5-b-8gb-p359846.html)) | – | Steuerung |
+| 1 | HUB75-HAT: Joy-IT Matrix-Controllerboard inkl. Lüfter ([ELV](https://de.elv.com/p/joy-it-matrix-controllerboard-fuer-rgb-led-matrix-inkl-luefter-P251185/)) | – | Panel-Ansteuerung |
+| 1 | LED-Netzteil Mean Well LPV-100-5, 5 V / 20 A ([eBay](https://www.ebay.de/itm/310840219652)) | – | Panels |
+| 1 | Pi-Netzteil USB-C 5,1 V / 5 A ([Reichelt](https://www.reichelt.de/raspberry-pi-netzteil-5-1-v-5-0-a-usb-type-c-eu-schwarz-rpi-ps-27w-bk-eu-p360111.html)) | – | Pi |
+| 2 | Klemmleiste TB-1510, 10-polig, 15 A, mit Brücken | – | 5 V / GND verteilen |
 | 1 | M3-Schraubenset: https://www.amazon.de/dp/B0CY1ZR8XS (je 55× M3×4–12, je 30× M3×14–30, 300 Muttern, 300 Scheiben) | – | alle M3-Schrauben und -Muttern: 18× M3×8, 28× M3×10, 8× M3×12 + 8 Muttern, 6× M3×25 |
 | 6 | M4×16 Senkkopf | DIN 7991 / ISO 10642 | Füße (4) |
 | 6 | Einschmelzmutter M4, Ø 5,6 mm | – | Füße (4) |

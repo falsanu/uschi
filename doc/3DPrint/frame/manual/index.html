@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uschi LED-Rahmen bauen</title>
-<meta name="claude:search" content="Bebilderte Druck- und Zusammenbauanleitung für einen 3D-gedruckten Rahmen um eine LED-Matrix aus sechs Panels. Zeigt die Druckteile mit Ausrichtung und Stützen, eine Einkaufsliste für Schrauben und sechs Montageschritte mit Renderings. Dunkles Layout mit blauem LED-Logo, ähnlich einer Bauanleitung oder Montageanleitung.">
+<meta name="claude:search" content="Bebilderte Druck- und Zusammenbauanleitung für einen 3D-gedruckten Rahmen um eine LED-Matrix aus sechs Panels. Zeigt die Druckteile mit Ausrichtung und Stützen, eine Einkaufsliste für Elektronik und Schrauben und sechs Montageschritte mit Renderings. Dunkles Layout mit blauem LED-Logo, ähnlich einer Bauanleitung oder Montageanleitung.">
 <link rel="icon" href="img/uschi-logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -78,7 +78,16 @@ h2{font-size:32px}
 #drucken{height:297mm}
 #einkauf,#strom{break-before:avoid}
 #einkauf{padding-bottom:6mm}
-#strom{padding-top:8mm}
+#strom{padding-top:4mm}
+#strom figure{display:none}
+#strom .two{grid-template-columns:minmax(0,1fr)}
+#einkauf .set div{padding:8px 12px}
+#einkauf .set b{font-size:17px}
+#einkauf .set{gap:8px;margin-top:8px!important;margin-bottom:12px!important}
+#einkauf{padding-top:10mm}
+#einkauf h3{font-size:17px}
+#einkauf .set span{font-size:13px;line-height:1.35;display:block}
+#strom h2{margin-bottom:8px}
 #bauen{break-before:page;padding-top:11mm;padding-bottom:0}
 .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 #drucken .two{grid-template-columns:minmax(0,1fr)}
@@ -140,6 +149,16 @@ footer.band{padding-top:4mm}
 
 <section class="band alt" id="einkauf"><div class="in">
   <h2>Einkaufsliste</h2>
+  <h3>Elektronik und Panels</h3>
+  <div class="set" style="margin:10px 0 26px">
+    <div><b>6× LED-Panel</b><span>RGB-Matrix 64 × 64 Pixel, 160 × 160 mm · <a href="https://eu.robotshop.com/de/products/rgb-vollfarb-led-matrix-panel-2-mm-abstand-64-x-64-pixel-einstellbare-helligkeit">RobotShop</a></span></div>
+    <div><b>Raspberry Pi 5</b><span>8 GB, mit Aktivkühler und microSD ab 16 GB · <a href="https://www.reichelt.de/raspberry-pi-5-b-4x-2-4-ghz-8-gb-ram-wlan-bt-rasp-pi-5-b-8gb-p359846.html">Reichelt</a></span></div>
+    <div><b>HUB75-HAT</b><span>Joy-IT Matrix-Controllerboard inkl. Lüfter · <a href="https://de.elv.com/p/joy-it-matrix-controllerboard-fuer-rgb-led-matrix-inkl-luefter-P251185/">ELV</a></span></div>
+    <div><b>LED-Netzteil</b><span>Mean Well LPV-100-5, 5 V / 20 A, lüfterlos · <a href="https://www.ebay.de/itm/310840219652">eBay</a></span></div>
+    <div><b>Pi-Netzteil</b><span>offizielles USB-C, 5,1 V / 5 A · <a href="https://www.reichelt.de/raspberry-pi-netzteil-5-1-v-5-0-a-usb-type-c-eu-schwarz-rpi-ps-27w-bk-eu-p360111.html">Reichelt</a></span></div>
+    <div><b>2× Klemmleiste</b><span>TB-1510, 10-polig, 15 A, mit Brücken</span></div>
+  </div>
+  <h3>Schrauben und Kleinteile</h3>
   <p>Das M3-Set deckt alle M3-Schrauben und Muttern ab. Die übrigen Teile kaufst du einzeln, Mengen mit etwas Reserve, Bedarf in Klammern.</p>
   <div class="set">
     <div><b>1 Set M3</b><span>je 55× M3×4–12, je 30× M3×14–30, 300 Muttern, 300 Scheiben · <a href="https://www.amazon.de/dp/B0CY1ZR8XS">Amazon</a></span></div>

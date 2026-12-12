@@ -291,16 +291,14 @@ export class AmbienceModule implements Module {
     const simulate = !this.frozen || this.frame <= 30;
 
     if (simulate) {
-    // the hot spot drifts sideways and occasionally jumps - the fire
-    // breathes in different directions
-    // (tuned for 25 fps: a faster drift smears the main flame sideways)
-    this.hotSpot.vx += (rand() - 0.5) * 0.6;
-    this.hotSpot.vx = Math.max(-0.9, Math.min(0.9, this.hotSpot.vx));
+    // the hot spot sways gently around the middle: a soft spring pulls
+    // it back, a little noise keeps it alive - the main flame stays
+    // centered, it never wanders off to the sides
+    const center = w / 2;
+    this.hotSpot.vx += (center - this.hotSpot.x) * 0.004 + (rand() - 0.5) * 0.25;
+    this.hotSpot.vx *= 0.94;
     this.hotSpot.x += this.hotSpot.vx;
-    if (this.hotSpot.x < 8 || this.hotSpot.x > w - 8 || rand() < 0.005) {
-      this.hotSpot.vx *= -0.6;
-      this.hotSpot.x = Math.max(8, Math.min(w - 8, this.hotSpot.x));
-    }
+    this.hotSpot.x = Math.max(center - 12, Math.min(center + 12, this.hotSpot.x));
 
     // seed the bottom rows: strong around the hot spot, flaring little
     // tongues lick up from the rest of the bottom edge. The heat stays

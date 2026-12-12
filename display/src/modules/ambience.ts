@@ -293,8 +293,9 @@ export class AmbienceModule implements Module {
     if (simulate) {
     // the hot spot drifts sideways and occasionally jumps - the fire
     // breathes in different directions
-    this.hotSpot.vx += (rand() - 0.5) * 1.4;
-    this.hotSpot.vx = Math.max(-2.2, Math.min(2.2, this.hotSpot.vx));
+    // (tuned for 25 fps: a faster drift smears the main flame sideways)
+    this.hotSpot.vx += (rand() - 0.5) * 0.6;
+    this.hotSpot.vx = Math.max(-0.9, Math.min(0.9, this.hotSpot.vx));
     this.hotSpot.x += this.hotSpot.vx;
     if (this.hotSpot.x < 8 || this.hotSpot.x > w - 8 || rand() < 0.005) {
       this.hotSpot.vx *= -0.6;
@@ -313,11 +314,12 @@ export class AmbienceModule implements Module {
       heat[(h - 2) * w + x] = seed > 40 ? Math.max(0, seed - 30) : 0;
     }
 
-    // the flares: short-lived, wide tongues that grow, flicker and
-    // die - spawned along the bottom edge but NEVER on the hot spot:
-    // their pulsing heat would make the main flame flicker. The main
-    // fire stays calm, the edges stay lively.
-    if (this.flares.length < 13 && rand() < 0.6) {
+    // the flares: tongues that grow, flicker and die - spawned along
+    // the bottom edge but NEVER on the hot spot: their pulsing heat
+    // would make the main flame flicker. Their size is spread evenly
+    // from a small lick to nearly the main flame: wide, hot flares
+    // live longer and rise higher, the fire is a mix of all sizes.
+    if (this.flares.length < 11 && rand() < 0.35) {
       let x = 4 + rand() * (w - 8);
       for (let tries = 0; tries < 6; tries++) {
         const candidate = 4 + rand() * (w - 8);
@@ -326,12 +328,13 @@ export class AmbienceModule implements Module {
           break; // far enough from the hot spot
         }
       }
+      const size = rand();
       this.flares.push({
         x,
-        width: 5 + rand() * 9,
-        heat: 150 + rand() * 60,
+        width: 5 + size * 30,
+        heat: 150 + size * 55,
         age: 0,
-        maxAge: 15 + rand() * 25,
+        maxAge: 20 + size * 110 + rand() * 20,
       });
     }
     this.flares = this.flares.filter((flare) => flare.age < flare.maxAge);
@@ -341,8 +344,11 @@ export class AmbienceModule implements Module {
       // deep pulse would swing the total brightness frame to frame -
       // a 10 Hz flicker on the panel, not a living flame
       const lifetime = flare.age / flare.maxAge;
-      const pulse = 0.75 + 0.25 * Math.sin(flare.age * 0.18);
-      const current = flare.heat * pulse * (1 - lifetime);
+      const pulse = 0.88 + 0.12 * Math.sin(flare.age * 0.18);
+      // swell in, burn, fade out: a soft envelope, mostly at full heat,
+      // so a big flare reaches its height and never pops in or out
+      const envelope = Math.sqrt(Math.sin(Math.PI * lifetime));
+      const current = flare.heat * pulse * envelope;
       const half = flare.width / 2;
       for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
         const x = Math.round(flare.x) + dx;

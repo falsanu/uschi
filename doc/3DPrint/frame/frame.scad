@@ -52,7 +52,7 @@ module slot(p, z0, z1) {
     translate([p[0], p[1], z0])
         rotate([0, 0, p[2] == "h" ? 0 : 90])
             hull() for (s = [-1, 1])
-                translate([s * slot_len / 2, 0, 0]) cylinder(d = screw_d, h = z1 - z0);
+                translate([s * slot_len / 2, 0, 0]) cylinder(d = insert_hole_d, h = z1 - z0);
 }
 
 // Akzentstreifen: Ring in der Rahmenfläche, als eigener Körper für den Mehrfarbdruck

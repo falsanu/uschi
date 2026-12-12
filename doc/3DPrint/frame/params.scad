@@ -23,10 +23,12 @@ ledge   = 3;         // Halteleiste hinter dem Panel
 ledge_in = 16;       // wie weit die Halteleiste über die Panelrückseite greift
 
 /* [Messingeinsätze, geschätzt aus Foto, per Testschablone korrigieren] */
-insert_inset = 10;          // Abstand Lochmitte von der Panelkante
-insert_along = [35, 125];   // Positionen entlang jeder Kante, von links bzw. unten
-screw_d      = 3.4;         // M3 Durchgang
-slot_len     = 6;           // Langloch-Länge entlang der Kante (Toleranz)
+insert_inset = 9.5;          // gemessen: Lochmitte bis Panelkante
+insert_spacing = 96.4;       // gemessen: Abstand der zwei Einsätze einer Kante
+insert_along = [(panel_size - insert_spacing) / 2, (panel_size + insert_spacing) / 2]; // gemessen 32 mm von der Ecke = mittig
+screw_d      = 3.4;          // M3 Durchgang (Laschen)
+insert_hole_d = 3.8;         // M3 in die Messingeinsätze: ±0,4 mm Luft quer zur Kante
+slot_len     = 4;           // Langloch entlang der Kante: ±2 mm
 
 /* [Abgeleitet] */
 field_w = cols * panel_size;               // 480

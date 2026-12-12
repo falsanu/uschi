@@ -4,10 +4,12 @@
 //   front       Ansicht von vorn, zusammengebaut
 //   corner_bl / corner_br / corner_tl / corner_tr   die vier L-Ecken (druckfertig, Front nach unten)
 //   splice      Verbindungslasche (4× drucken)
+//   foot        Fuß (2× drucken)
 //   accent_bl / accent_br / accent_tl / accent_tr   Akzentstreifen der jeweiligen Ecke (zweite Farbe, gleiche Lage wie corner_*)
 //   accent      Akzentstreifen komplett (nur Vorschau)
 //   full        ganzer Rahmen in einem Stück (nur Vorschau, passt nicht aufs Bett)
 include <params.scad>
+use <strut.scad>
 
 part = "assembly";
 
@@ -69,6 +71,9 @@ module frame_full() {
             ring(rim, shadow, 0, face_t);
             // Innenwand der Schattenfuge, reicht bis zur Halteleiste
             ring(shadow + return_t, shadow, 0, back_z);
+            // Blöcke für die Fußschrauben an der Unterseite
+            for (fx = foot_x)
+                box(fx - foot_w / 2, -rim + wall - E, fx + foot_w / 2, -rim + wall + 12, back_z + ledge, depth - flange_t - flange);
             // Halteleiste hinter dem Panel, wird in die Messingeinsätze geschraubt
             ring(rim - E, -ledge_in, back_z, back_z + ledge);
             // Hinterer Flansch mit 45°-Fase, damit er ohne Stützen druckbar ist (Front nach unten)
@@ -100,14 +105,35 @@ module frame_full() {
         vz = (back_z + ledge + depth - flange_t - flange) / 2;
         for (x = [40 : 60 : field_w - 40]) if (abs(x - split_x) > 30)
             for (y = [-rim - E, field_h + rim - wall - E])
+                if (y > 0 || min([for (fx = foot_x) abs(x - fx)]) > 40)
                 hull() for (s = [-1, 1])
                     translate([x + s * (vent_l - vent_w) / 2, y, vz])
                         rotate([-90, 0, 0]) cylinder(d = vent_w, h = wall + 2 * E);
+        // Einschmelzmuttern M4 für die Füße, von unten
+        for (fx = foot_x, z = foot_screw_z())
+            translate([fx, -rim - E, z]) rotate([-90, 0, 0]) cylinder(d = m4_insert_d, h = 10);
         // Kabelauslass unten rechts
         translate([field_w - 40, -rim - E, depth - flange_t - flange - cable_d / 2 - 4])
             rotate([-90, 0, 0]) cylinder(d = cable_d, h = wall + 2 * E);
         // Löcher für die Laschen im Flansch
         for (p = splice_points()) translate([p[0], p[1], depth - flange_t - flange - E]) cylinder(d = screw_d, h = flange_t + flange + 2 * E);
+    }
+}
+
+function foot_screw_z() = [back_z + ledge + 10, depth - flange_t - flange - 10];
+
+// Fuß: liegt unter dem Rahmen, ragt nach hinten heraus. Druckfertig: Oberseite nach unten.
+module foot() {
+    len = depth + foot_back;
+    difference() {
+        hull() {
+            translate([-foot_w / 2, 0, 0]) cube([foot_w, foot_h, len]);
+            translate([-foot_w / 2 + 3, -0.01, len - 1]) cube([foot_w - 6, 0.01, 1]);
+        }
+        for (z = foot_screw_z()) {
+            translate([0, -1, z]) rotate([-90, 0, 0]) cylinder(d = m4_d, h = foot_h + 2);
+            translate([0, foot_h - 4.5, z]) rotate([-90, 0, 0]) cylinder(d1 = m4_d, d2 = 9.5, h = 4.6); // Senkkopf von unten
+        }
     }
 }
 
@@ -162,6 +188,8 @@ if (part == "front") {
     for (qx = [0, 1], qy = [0, 1])
         translate([qx * gap, qy * gap, 0]) color(["#3a7bd5", "#5aa0e6", "#2f6bbf", "#4b8fdd"][qx + 2 * qy]) corner(qx, qy);
     panels();
+    for (fx = foot_x) color("#888") translate([fx, -rim, 0]) mirror([0, 1, 0]) foot();
+    color("#e05050") strut_assembled();
     for (p = splice_centers())
         color("#f0b030") translate([p[0], p[1], depth + 2]) rotate([0, 0, p[2] == "x" ? 0 : 90]) splice();
 } else if (part == "section") {
@@ -190,6 +218,8 @@ if (part == "front") {
     corner_print(1, 1);
 } else if (part == "accent_tr") {
     corner_print(1, 1, "accent");
+} else if (part == "foot") {
+    translate([0, 0, foot_h]) rotate([-90, 0, 0]) foot();
 } else if (part == "splice") {
     splice();
 }

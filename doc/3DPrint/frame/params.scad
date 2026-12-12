@@ -30,6 +30,23 @@ screw_d      = 3.4;          // M3 Durchgang (Laschen)
 insert_hole_d = 3.8;         // M3 in die Messingeinsätze: ±0,4 mm Luft quer zur Kante
 slot_len     = 4;           // Langloch entlang der Kante: ±2 mm
 
+/* [Füße] */
+foot_x      = [100, 380];  // Lage der Füße entlang der Unterkante
+foot_back   = 60;          // so weit ragt ein Fuß hinter den Rahmen
+foot_h      = 12;
+foot_w      = 30;
+m4_insert_d = 5.6;         // Loch für M4-Einschmelzmutter
+m4_d        = 4.5;
+
+/* [Querstrebe] */
+strut_y     = panel_size + insert_along[0]; // Linie der Einsätze an den Seitenkanten der oberen Panelreihe
+strut_lift  = 8;           // Abstand Panelrückseite bis Strebe (Platz für Connector/Bauteile)
+strut_t     = 5;
+strut_w     = 70;          // Breite der Platte (in Y)
+pi_stack_h  = 40;          // Höhe Pi 5 + Matrix-HAT ab Platine (Annahme, nachmessen)
+pi_standoff = 5;
+psu_size    = [190, 52, 37];
+
 /* [Abgeleitet] */
 field_w = cols * panel_size;               // 480
 field_h = rows * panel_size;               // 320

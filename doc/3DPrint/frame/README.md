@@ -8,7 +8,8 @@ Stil: Das Panel soll im Rahmen schweben. Es liegt bündig mit der Rahmenvorderka
 | --- | --- |
 | `params.scad` | alle Maße: Panel, Rand, Tiefe, Lochbild der Messingeinsätze |
 | `template.scad` | Testschablone fürs Lochbild (zuerst drucken) |
-| `frame.scad` | Rahmen; Teil per `part` wählen |
+| `frame.scad` | Rahmen, Laschen, Füße; Teil per `part` wählen |
+| `strut.scad` | Querstrebe (2 Hälften) mit Pi-/Netzteilhalter und Schlüssellöchern, Abstandshülsen |
 | `stl/` | exportierte Teile |
 | `preview/` | Vorschaubilder |
 
@@ -41,4 +42,6 @@ Fotorealistische Vorschau mit Blender (`render/scene.py`, erwartet `frame.stl`, 
 
 Eine Rauchglasscheibe wäre im Schwebe-Stil 480×320 mm groß und säße direkt auf den Panels.
 
-Noch offen laut Issue: Querstrebe mit Pi- und Netzteilhalter, Schlüssellöcher, Füße.
+Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `strut_left.stl`/`strut_right.stl` (Pi 5 mit M2.5 auf Abstandshaltern, Netzteil mit zwei Kabelbindern, je ein Schlüsselloch), `spacers.stl` (4 lange + 2 kurze Hülsen unter der Strebe; die kurzen sitzen ganz außen auf der Halteleiste).
+
+Offen: Höhe der Connector auf der Panelrückseite (`strut_lift`) und Bauhöhe Pi + HAT (`pi_stack_h`) nachmessen; mit 40 mm Bauhöhe ragt der Pi bei 70 mm Rahmentiefe 3 mm über die Rückseite.

@@ -38,7 +38,9 @@ struct MenuBarContentView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 12)
             }
-            .frame(maxHeight: 560)
+            // a ScrollView in a menu bar window asks for almost no height:
+            // fixed so two rows of buttons show and the third peeks in
+            .frame(height: 132)
 
             Divider()
 

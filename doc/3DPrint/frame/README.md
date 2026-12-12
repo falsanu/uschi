@@ -12,6 +12,7 @@ Stil: Das Panel soll im Rahmen schweben. Es liegt bündig mit der Rahmenvorderka
 | `strut.scad` | Querstrebe (2 Hälften) mit Pi-, Netzteil- und Klemmleistenhalter, Abstandshülsen |
 | `stl/` | exportierte Teile |
 | `seams.scad` | Fugenverbinder für die inneren Fugen: 2 Knotenplatten (Kreuzungen, je 8 Einsätze) + 6 Laschen (Fugenenden, je 2 Einsätze) |
+| `manual/` | Druck- und Zusammenbauanleitung (`index.html`, Bilder aus `steps.scad`) |
 | `3mf/` | Ecken samt Akzentstreifen als Zweifarb-3MF (`make_3mf.py`) |
 | `preview/` | Vorschaubilder |
 

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uschi LED-Rahmen bauen</title>
+<meta name="claude:search" content="Bebilderte Druck- und Zusammenbauanleitung für einen 3D-gedruckten Rahmen um eine LED-Matrix aus sechs Panels. Zeigt die Druckteile mit Ausrichtung und Stützen, eine Einkaufsliste für Schrauben und sechs Montageschritte mit Renderings. Dunkles Layout mit blauem LED-Logo, ähnlich einer Bauanleitung oder Montageanleitung.">
+<link rel="icon" href="img/uschi-logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0c0e;--band:#141519;--line:#26282d;--ink:#eceef2;--mute:#9aa0aa;--blue:#36A9E8;--lime:#D3FC03;--warn:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5.4vw,56px)}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:14px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--blue)}
+img{max-width:100%;display:block}
+code{font:14px ui-monospace,Menlo,monospace;background:#1d1f24;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:0;background:radial-gradient(120% 90% at 70% 0%,#10273a 0%,var(--bg) 62%)}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:28px;color:var(--mute);font-weight:600}
+.brand img{width:52px;height:52px;border-radius:12px;box-shadow:0 0 28px #36a9e855}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:end}
+.lead{font-size:18px;color:#c9ced6;margin-top:16px}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:26px 0 30px}
+.facts b{display:block;font-family:Archivo,sans-serif;font-stretch:112%;font-size:28px;color:var(--blue)}
+.facts span{color:var(--mute);font-size:14px}
+.hero img{border-radius:14px 14px 0 0}
+nav{position:sticky;top:0;z-index:5;background:#0b0c0ee6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:8px max(5vw,16px);max-width:1340px;margin:0 auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:#1d2027;outline:none}
+.scroll{overflow-x:auto}
+.alt{background:var(--band)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.shot{border-radius:12px;border:1px solid var(--line);background:#1e1f22}
+.cap{color:var(--mute);font-size:14px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:14px}
+th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{white-space:nowrap}
+.y{color:var(--warn);font-weight:600}.n{color:var(--mute)}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:20px}
+.set div{background:#1a1c21;border-radius:10px;padding:14px 16px}
+.set b{display:block;font-size:22px;font-family:Archivo,sans-serif;font-stretch:112%}
+.set span{color:var(--mute);font-size:14px}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:clamp(36px,5vw,64px)}
+.step{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.15fr);gap:clamp(16px,3vw,36px);align-items:start}
+.num{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:64px;line-height:.9;color:var(--blue)}
+.step ul{margin:8px 0 0;padding-left:20px}
+.step li{margin-bottom:6px}
+.need{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.need span{background:#1b2a36;color:#bfe5fb;border-radius:999px;padding:3px 11px;font-size:14px}
+.note{border-left:3px solid var(--lime);padding:10px 14px;background:#1a1c13;border-radius:0 8px 8px 0;margin-top:12px;font-size:15px}
+.warn{border-left-color:var(--warn);background:#24170e}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--mute);font-size:14px;margin-bottom:26px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr)}.num{font-size:48px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="in">
+  <div class="brand"><img src="img/uschi-logo.svg" alt="Uschi-Logo">Uschi · LED-Rahmen</div>
+  <div class="hero">
+    <div>
+      <h1>So druckst und baust du Uschis Rahmen</h1>
+      <p class="lead">Sechs LED-Panels schweben in einem matt schwarzen Rahmen mit Lime-Streifen. Hinten sitzen Pi, Netzteil und Stromverteilung auf einer Querstrebe. Alles ist mit den Messingeinsätzen der Panels verschraubt.</p>
+      <div class="facts">
+        <div><b>520 × 360 × 80</b><span>mm außen</span></div>
+        <div><b>26</b><span>Druckteile</span></div>
+        <div><b>6</b><span>Montageschritte</span></div>
+      </div>
+    </div>
+    <img src="img/hero.jpg" alt="Rendering: Rahmen mit leuchtender LED-Matrix, matt schwarz mit schmalem Lime-Streifen">
+  </div>
+</div></header>
+
+<nav><div class="scroll"><a href="#drucken">Drucken</a><a href="#einkauf">Einkaufsliste</a><a href="#bauen">Zusammenbau</a><a href="#strom">Strom</a></div></nav>
+
+<section class="band" id="drucken"><div class="in">
+  <h2>Teile drucken</h2>
+  <div class="two">
+    <div>
+      <p>Alle Dateien liegen schon in Druckrichtung vor. Lade sie, wie sie kommen, ohne sie zu drehen. Fang mit einer Ecke als Passprobe an, bevor du die anderen drei druckst.</p>
+      <p>Empfohlen: <b>PETG</b> (verträgt die Wärme von Netzteil und Panels besser als PLA), 0,2 mm Schichthöhe, 4 Wände, 15–20 % Füllung, texturierte Druckplatte für eine gleichmäßig matte Front.</p>
+      <div class="note">Die Ecken gibt es als fertige Zweifarb-Dateien <code>3mf/corner_xx.3mf</code>. Im Slicer nur dem Teil „Akzent“ das Lime-Filament zuweisen.</div>
+    </div>
+    <figure style="margin:0"><img class="shot" src="img/parts.png" alt="Alle Druckteile in Druckrichtung: eine Rahmenecke, zwei Knotenplatten, Laschen, zwei Strebenhälften, Füße und Hülsen"><figcaption class="cap">Eine Ecke (grau) und alle Kleinteile, so wie sie auf dem Bett liegen.</figcaption></figure>
+  </div>
+  <div class="scroll" style="margin-top:28px">
+  <table class="stack">
+    <thead><tr><th>Datei</th><th>Anzahl</th><th>Lage auf dem Bett</th><th>Stützen</th></tr></thead>
+    <tbody id="parts"></tbody>
+  </table>
+  </div>
+</div></section>
+
+<section class="band alt" id="einkauf"><div class="in">
+  <h2>Einkaufsliste</h2>
+  <p>Das M3-Set deckt alle M3-Schrauben und Muttern ab. Die übrigen Teile kaufst du einzeln, Mengen mit etwas Reserve, Bedarf in Klammern.</p>
+  <div class="set">
+    <div><b>1 Set M3</b><span>je 55× M3×4–12, je 30× M3×14–30, 300 Muttern, 300 Scheiben · <a href="https://www.amazon.de/dp/B0CY1ZR8XS">Amazon</a></span></div>
+    <div><b>6× M4×16</b><span>Senkkopf DIN 7991, Füße (4)</span></div>
+    <div><b>6× M4-Einschmelzmutter</b><span>Ø 5,6 mm, Füße (4)</span></div>
+    <div><b>6× M2,5×6</b><span>Zylinderkopf, Pi (4)</span></div>
+    <div><b>5 Kabelbinder</b><span>ca. 200 mm, Netzteil (2)</span></div>
+    <div><b>2 Schrauben + Dübel</b><span>Ø 4 mm, nur für die Wand (2)</span></div>
+  </div>
+  <div class="note warn">Das Gewinde in den Messingeinsätzen ist 6 mm tief. Nimm nie eine längere Schraube als hier angegeben, sonst drückt sie auf die Platine des Panels.</div>
+</div></section>
+
+<section class="band" id="bauen"><div class="in">
+  <h2>Zusammenbau</h2>
+  <div class="legend"><span><i style="background:var(--blue)"></i>neu in diesem Schritt</span><span><i style="background:#5c5f66"></i>schon verbaut</span><span><i style="background:#26282c;border:1px solid #444"></i>Panels von hinten</span></div>
+  <ol class="steps" id="steps"></ol>
+</div></section>
+
+<section class="band alt" id="strom"><div class="in two">
+  <div>
+    <h2>Strom sicher verteilen</h2>
+    <p>Das Netzteil LPV-100-5 liefert bis zu 20 A bei 5 V. Von seinen Ausgängen gehen zwei kurze Leitungen mit 2,5 mm² zu den Klemmleisten, eine für +5 V, eine für GND. Die Brücken auf den Leisten verbinden alle Klemmen einer Leiste miteinander.</p>
+    <p>Jedes Panel bekommt sein eigenes Kabelpaar von den Leisten. So fließt durch keine Leitung mehr Strom als für ein Panel nötig.</p>
+    <div class="note warn">Die 230-V-Seite des Netzteils gehört nicht an eine offene Klemmleiste im Rahmen. Führe das Netzkabel direkt durch das Kabelloch unten rechts nach außen, mit Zugentlastung (Kabelbinder an der Strebe). Verbindungen auf 230 V nur geschlossen, zum Beispiel mit einer Wago-Klemme in einer kleinen Dose.</div>
+  </div>
+  <figure style="margin:0"><img class="shot" src="img/corner.jpg" alt="Nahaufnahme einer Rahmenecke mit Schattenfuge und Lime-Streifen"><figcaption class="cap">So sieht die fertige Ecke vorn aus: 4 mm Schattenfuge, Panel bündig, Lime-Streifen im Rahmen.</figcaption></figure>
+</div></section>
+
+<footer class="band"><div class="in">Uschi · Issue #72 · Modell in <code>doc/3DPrint/frame/</code> (OpenSCAD). Bilder aus dem Modell gerendert.</div></footer>
+
+<script>
+{
+const parts=[
+ ['3mf/corner_bl/br/tl/tr.3mf','4 (je 1×)','Front nach unten','<span class="y">ja</span>, nur unter der Leiste hinter dem Panel'],
+ ['stl/strut_left.stl, strut_right.stl','je 1','Platte flach, Halter nach oben','<span class="n">nein</span>'],
+ ['stl/knot.stl','2','Pads nach oben','<span class="n">nein</span>'],
+ ['stl/tab.stl','6','Pads nach oben','<span class="n">nein</span>'],
+ ['stl/splice.stl','4','flach','<span class="n">nein</span>'],
+ ['stl/spacers.stl','1 Satz (6 Hülsen)','stehend','<span class="n">nein</span>'],
+ ['stl/foot.stl','2','Senkungen zum Bett','<span class="n">nein</span>'],
+];
+document.getElementById('parts').innerHTML=parts.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+
+const steps=[
+ {t:'Panels von hinten verbinden',img:'seams.png',alt:'Sechs Panels von hinten, zwei Knotenplatten an den Kreuzungen und sechs Laschen an den Fugenenden',
+  need:['2 Knotenplatten','6 Laschen','24× M3×10'],
+  li:['Panels mit der LED-Seite nach unten auf eine weiche, saubere Decke legen und die Fugen dicht zusammenschieben.',
+      'An beiden Fugenkreuzungen eine Knotenplatte auflegen, Pads zum Panel. Je 6 Schrauben M3×10 eindrehen. Die zwei unteren Löcher jeder Platte bleiben frei, dort kommt später die Querstrebe hin.',
+      'An die sechs Fugenenden je eine Lasche mit 2× M3×10.',
+      'Erst alles leicht anziehen, Fugen kontrollieren, dann fest.'],
+  note:'Liegt an einer Kreuzung ein Bauteil unter der Platte, sag Bescheid, dann bekommt sie eine Aussparung.'},
+ {t:'Rahmenecken verbinden',img:'frame.png',alt:'Vier Rahmenecken von hinten mit vier Laschen auf dem hinteren Rand',
+  need:['4 Ecken','4 Laschen','8× M3×12 + Mutter + Scheibe','4 M4-Einschmelzmuttern'],
+  li:['Vorher die vier M4-Einschmelzmuttern mit dem Lötkolben (ca. 230 °C) von unten in die Fußblöcke der zwei unteren Ecken setzen.',
+      'Die vier Ecken mit der Front nach unten auf einen ebenen Tisch legen und an den Stößen zusammenschieben.',
+      'Auf jeden Stoß eine Lasche auf den hinteren Rand legen, mit 2× M3×12, Scheibe und Mutter verschrauben.']},
+ {t:'Panelfeld einsetzen',img:'mount.png',alt:'Rahmen mit eingelegten Panels von hinten, blaue Punkte zeigen die Schrauben an den Außenkanten',
+  need:['18× M3×8'],
+  li:['Das verbundene Panelfeld mit der LED-Seite nach unten in den Rahmen legen. Es liegt bündig mit der Rahmenvorderkante.',
+      'Die Leiste hinter dem Panel greift über die Außenkanten. Durch ihre Langlöcher 18 Schrauben M3×8 eindrehen (blau), zunächst nur lose.',
+      'Die 4-mm-Schattenfuge rundum gleichmäßig ausrichten, die Langlöcher erlauben ±2 mm. Dann festziehen.',
+      'Die zwei äußeren Löcher auf Höhe der Strebe (links und rechts unten) bleiben frei.']},
+ {t:'Querstrebe montieren',img:'strut.png',alt:'Zwei Strebenhälften auf Abstandshülsen hinter der unteren Panelreihe',
+  need:['2 Strebenhälften','6 Hülsen','6× M3×25'],
+  li:['Die vier langen Hülsen auf die freien Löcher der Knotenplatten stellen, die zwei kurzen außen auf die Leiste.',
+      'Linke und rechte Strebenhälfte auflegen. In der Mitte bleibt 1 mm Luft, die Hälften werden nicht verbunden.',
+      'Mit 6× M3×25 durch Strebe und Hülse in die Messingeinsätze schrauben.']},
+ {t:'Elektronik einbauen',img:'electronics.png',alt:'Strebe mit Pi (blau), Netzteil (weiß) und zwei Klemmleisten (orange)',
+  need:['4× M2,5×6','4× M3×10','2 Kabelbinder'],
+  li:['Pi 5 mit 4× M2,5×6 auf die Abstandshalter links schrauben, den Matrix-HAT aufstecken.',
+      'Netzteil in die Mulde rechts legen und mit zwei Kabelbindern durch die Schlitze festziehen.',
+      'Beide Klemmleisten (orange) mit je 2× M3×10 auf die Schraubdome setzen.',
+      'Verkabeln wie unter „Strom sicher verteilen“ beschrieben.']},
+ {t:'Aufstellen oder aufhängen',img:'feet.png',alt:'Fertiger Rahmen von vorn, steht auf zwei Füßen',
+  need:['2 Füße','4× M4×16 Senkkopf'],
+  li:['Zum Aufstellen die zwei Füße mit je 2× M4×16 von unten in die Einschmelzmuttern schrauben.',
+      'Zum Aufhängen die Füße weglassen. Zwei Schrauben mit Dübeln 360 mm auseinander und waagerecht in die Wand drehen, die Köpfe 5 mm herausstehen lassen.',
+      'Den Rahmen mit den runden Löchern der Schlüssellöcher oben auf die Köpfe setzen und 10 mm nach unten gleiten lassen.']},
+];
+document.getElementById('steps').innerHTML=steps.map((s,i)=>`<li class="step">
+  <div class="num">${i+1}</div>
+  <div><h3>${s.t}</h3><div class="need">${s.need.map(n=>`<span>${n}</span>`).join('')}</div><ul>${s.li.map(l=>`<li>${l}</li>`).join('')}</ul>${s.note?`<div class="note">${s.note}</div>`:''}</div>
+  <img class="shot" src="img/${s.img}" alt="${s.alt}" loading="lazy">
+</li>`).join('');
+}
+</script>
+</body>
+</html>

@@ -59,6 +59,30 @@ final class MenuBarModel: ObservableObject {
         return allEntries.filter { $0.label.localizedCaseInsensitiveContains(query) }
     }
 
+    /// The module groups for the window (#89): the web's groups, then
+    /// the custom HUDs, each filtered by the search; empty groups drop
+    /// out. "off" is not part of it, the window shows it on its own.
+    var filteredGroups: [ServiceGroup] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var groups = serviceGroups
+        if !huds.isEmpty {
+            groups.append(ServiceGroup(title: customHudsGroupTitle, entries: huds))
+        }
+        guard !query.isEmpty else { return groups }
+        return groups.compactMap { group in
+            let hits = group.entries.filter { $0.label.localizedCaseInsensitiveContains(query) }
+            return hits.isEmpty ? nil : ServiceGroup(title: group.title, entries: hits)
+        }
+    }
+
+    /// Return in the search field starts the first hit (only while
+    /// searching, so a stray Return does not start the first module).
+    func startFirstMatch() async {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty, let first = filteredEntries.first else { return }
+        await select(first.route)
+    }
+
     /// Both IDs on one line: the app version (App-ID) and the Uschi
     /// version on the Pi (UschiID from GET /api/status). "—" marks an
     /// unknown version.

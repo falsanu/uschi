@@ -1,109 +1,238 @@
 import SwiftUI
 
-/// The menu bar menu (v1 scope, issue #49): the search field on top
-/// (focus on open, filters the entries live by label), then the
-/// services plus "off" as entries with a checkmark on the
-/// locally-tracked active service,
-/// Base URL, "Beim Anmelden starten", the version line with both IDs
-/// (App-ID from the bundle, UschiID from GET /api/status) and Quit.
-/// Text, drawing and tasks are later phases.
+/// The menu bar window (#89, `.menuBarExtraStyle(.window)`), in the
+/// look of the web frontend: header with the LED logo, the Uschi
+/// wordmark and the red "Aus"; a search field that grabs focus on open;
+/// the modules as blue buttons in the web's groups (the last switched
+/// one ringed); video with link field, last links and the Nextcloud
+/// previews; settings, version line and quit at the bottom.
 struct MenuBarContentView: View {
     @ObservedObject var model: MenuBarModel
     @ObservedObject var settings: SettingsStore
     @ObservedObject var autostart: AutostartController
     @ObservedObject var video: VideoModel
     @FocusState private var searchFocused: Bool
+    @State private var showSettings = false
+
+    private let moduleColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
+    private let videoColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
     var body: some View {
-        // typing filters the entries: the field grabs focus the moment
-        // the menu opens, so the first keystroke lands here
-        TextField("Modul suchen…", text: $model.searchText)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(width: 260)
-            .focused($searchFocused)
-            .onAppear {
-                // fresh search for every menu opening
-                model.searchText = ""
-                searchFocused = true
-            }
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
 
-        if model.filteredEntries.isEmpty {
-            Text("Keine Treffer")
-                .font(.caption)
+            searchField
+                .padding(.horizontal, 14)
+                .padding(.bottom, 10)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    modules
+                    if model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                        videoSection
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 12)
+            }
+            .frame(maxHeight: 560)
+
+            Divider()
+
+            footer
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+        }
+        .frame(width: 400)
+        .background(.black.opacity(0.35))
+        .preferredColorScheme(.dark)
+        .onAppear {
+            // fresh search for every opening, first keystroke lands here
+            model.searchText = ""
+            searchFocused = true
+        }
+    }
+
+    // MARK: header
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            UschiWordmark(logoSize: 28, font: .title2)
+            Spacer()
+            ModuleButton(entry: offEntry, destructive: true, active: model.isActive(offEntry)) {
+                Task { await model.select(offEntry.route) }
+            }
+            .frame(width: 74)
+            .help("Alle Module ausschalten")
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
+            TextField("Modul suchen…", text: $model.searchText)
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .focused($searchFocused)
+                .onSubmit { Task { await model.startFirstMatch() } }
+            if !model.searchText.isEmpty {
+                Button {
+                    model.searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Suche leeren")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(.white.opacity(0.07), in: .rect(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(searchFocused ? UschiBrand.blue5.opacity(0.8) : .white.opacity(0.1), lineWidth: 1)
+        }
+    }
+
+    // MARK: modules
+
+    @ViewBuilder
+    private var modules: some View {
+        let groups = model.filteredGroups
+        if groups.isEmpty {
+            Text("Keine Treffer")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
         } else {
-            Picker("Modul", selection: model.serviceSelection) {
-                ForEach(model.filteredEntries) { entry in
-                    // same SF Symbol as the iOS app's module tile; a native
-                    // menu shows checkmark and image in one slot, so the
-                    // active entry carries the checkmark instead of its icon
-                    Label(entry.label, systemImage: entry.icon).tag(entry.route as String?)
-                }
-            }
-            .pickerStyle(.inline)
-        }
-
-        Divider()
-
-        // video (#75): link field, last links, Nextcloud folder, stop
-        TextField("Video-Link (MP4, WebM, HLS, GIF)", text: $video.link)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(width: 260)
-            .onSubmit { Task { await video.playLink() } }
-        HStack {
-            Button("Abspielen") { Task { await video.playLink() } }
-                .disabled(!video.canPlayLink)
-            Button("Video stoppen") { Task { await video.stop() } }
-        }
-        if let error = video.errorText {
-            Text(error)
-                .foregroundStyle(.red)
-                .lineLimit(2)
-                .frame(maxWidth: 260)
-        }
-        if !video.recent.isEmpty {
-            Menu("Zuletzt gespielt") {
-                ForEach(video.recent, id: \.self) { link in
-                    Button(link) { Task { await video.play(link) } }
+            ForEach(groups) { group in
+                VStack(alignment: .leading, spacing: 6) {
+                    GroupDivider(title: group.title)
+                    LazyVGrid(columns: moduleColumns, spacing: 6) {
+                        ForEach(group.entries) { entry in
+                            ModuleButton(entry: entry, active: model.isActive(entry)) {
+                                Task { await model.select(entry.route) }
+                            }
+                        }
+                    }
                 }
             }
         }
-        if !video.cloud.isEmpty {
-            Menu("Nextcloud") {
-                ForEach(video.cloud) { item in
-                    Button(item.name) { Task { await video.play(item) } }
-                }
-            }
-        }
-
-        Divider()
-
-        TextField("http://klaus.local:3000", text: $settings.baseURLString)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(width: 260)
-
-        Toggle("Beim Anmelden starten", isOn: autostart.isOnBinding)
-
         if let error = model.errorText {
-            Text(error)
-                .foregroundStyle(.red)
-                .lineLimit(2)
-                .frame(maxWidth: 260)
+            errorLine(error)
         }
+    }
 
-        Text(model.versionLine)
+    // MARK: video
+
+    private var videoSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            GroupDivider(title: "Video")
+            HStack(spacing: 6) {
+                TextField("Video-Link (MP4, WebM, HLS, GIF)", text: $video.link)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .onSubmit { Task { await video.playLink() } }
+                Button {
+                    Task { await video.playLink() }
+                } label: {
+                    Image(systemName: "play.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!video.canPlayLink)
+                .help("Abspielen")
+                Button {
+                    Task { await video.stop() }
+                } label: {
+                    Image(systemName: "stop.fill")
+                }
+                .help("Video stoppen")
+                if !video.recent.isEmpty {
+                    Menu {
+                        ForEach(video.recent, id: \.self) { link in
+                            Button(link) { Task { await video.play(link) } }
+                        }
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Zuletzt gespielt")
+                }
+            }
+            if let error = video.errorText {
+                errorLine(error)
+            }
+            if !video.cloud.isEmpty {
+                Text("Nextcloud")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
+                LazyVGrid(columns: videoColumns, spacing: 8) {
+                    ForEach(video.cloud) { item in
+                        NextcloudVideoTile(
+                            video: item,
+                            previewURL: video.client.nextcloudPreviewURL(item),
+                            disabled: video.busy
+                        ) {
+                            Task { await video.play(item) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: footer
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if showSettings {
+                TextField("http://klaus.local:3000", text: $settings.baseURLString)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                Toggle("Beim Anmelden starten", isOn: autostart.isOnBinding)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                if let error = autostart.errorText {
+                    errorLine(error)
+                }
+            }
+            HStack(spacing: 10) {
+                Text(model.versionLine)
+                    .font(.caption.monospacedDigit())
+                    // gentle orange only on a real mismatch of both versions
+                    .foregroundStyle(model.isOutOfSync ? .orange : .secondary)
+                Spacer()
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) { showSettings.toggle() }
+                } label: {
+                    Image(systemName: showSettings ? "gearshape.fill" : "gearshape")
+                }
+                .buttonStyle(.borderless)
+                .help("Einstellungen")
+                Button {
+                    NSApplication.shared.terminate(nil)
+                } label: {
+                    Image(systemName: "power.circle")
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut("q")
+                .help("Uschi beenden")
+            }
+        }
+    }
+
+    private func errorLine(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
             .font(.caption)
-            // gentle warning tint (the design's orange) only on a real
-            // mismatch of both known versions, neutral otherwise
-            .foregroundStyle(model.isOutOfSync ? .orange : .secondary)
-
-        Divider()
-
-        Button("Uschi beenden") {
-            NSApplication.shared.terminate(nil)
-        }
+            .foregroundStyle(.red)
+            .lineLimit(2)
     }
 }

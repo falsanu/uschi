@@ -148,3 +148,30 @@ import Foundation
     model.searchText = "Flitzer"
     #expect(model.filteredEntries.map(\.label) == ["Flitzer-HUD"])
 }
+
+@MainActor
+@Test func groupsFollowTheWebAndFilterBySearch() async {
+    let model = MenuBarModel()
+    #expect(model.filteredGroups.map(\.title) == ["Übersicht", "Zuhause", "News & Spaß", "Ambiente & Medien"])
+
+    model.searchText = "netz"
+    #expect(model.filteredGroups.map(\.title) == ["Zuhause"])
+    #expect(model.filteredGroups.first?.entries.map(\.route) == ["unifi", "unifidetail"])
+
+    model.searchText = "gibtsnicht"
+    #expect(model.filteredGroups.isEmpty)
+}
+
+@MainActor
+@Test func returnStartsTheFirstHitOnlyWhileSearching() async {
+    var started: [String] = []
+    let model = MenuBarModel(startService: { started.append($0) })
+
+    await model.startFirstMatch()
+    #expect(started.isEmpty)
+
+    model.searchText = "lager"
+    await model.startFirstMatch()
+    #expect(started == ["campfire"])
+    #expect(model.activeRoute == "campfire")
+}

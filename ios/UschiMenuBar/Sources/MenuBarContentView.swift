@@ -30,8 +30,10 @@ struct MenuBarContentView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    modules
-                    if model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                    if isSearching {
+                        searchResults
+                    } else {
+                        modules
                         videoSection
                     }
                 }
@@ -80,7 +82,7 @@ struct MenuBarContentView: View {
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 .focused($searchFocused)
-                .onSubmit { Task { await model.startFirstMatch() } }
+                .onSubmit { Task { await startFirstHit() } }
             if !model.searchText.isEmpty {
                 Button {
                     model.searchText = ""
@@ -131,6 +133,79 @@ struct MenuBarContentView: View {
         }
     }
 
+    // MARK: search
+
+    private var isSearching: Bool {
+        !model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// While searching: the matching modules, then the matching videos
+    /// (Nextcloud names and last played links), "Keine Treffer" if none.
+    @ViewBuilder
+    private var searchResults: some View {
+        let groups = model.filteredGroups
+        let cloud = video.cloudMatches(model.searchText)
+        let recent = video.recentMatches(model.searchText)
+        if groups.isEmpty && cloud.isEmpty && recent.isEmpty {
+            Text("Keine Treffer")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+        }
+        if !groups.isEmpty {
+            modules
+        }
+        if !cloud.isEmpty || !recent.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                GroupDivider(title: "Video")
+                if !cloud.isEmpty {
+                    cloudGrid(cloud)
+                }
+                ForEach(recent, id: \.self) { link in
+                    Button {
+                        Task { await video.play(link) }
+                    } label: {
+                        Label(link, systemImage: "clock.arrow.circlepath")
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(video.busy)
+                }
+                if let error = video.errorText {
+                    errorLine(error)
+                }
+            }
+        }
+    }
+
+    /// Return starts the first module hit, else plays the first video hit.
+    private func startFirstHit() async {
+        if !model.filteredGroups.isEmpty {
+            await model.startFirstMatch()
+        } else if let first = video.cloudMatches(model.searchText).first {
+            await video.play(first)
+        } else if let link = video.recentMatches(model.searchText).first {
+            await video.play(link)
+        }
+    }
+
+    private func cloudGrid(_ items: [NextcloudVideo]) -> some View {
+        LazyVGrid(columns: videoColumns, spacing: 8) {
+            ForEach(items) { item in
+                NextcloudVideoTile(
+                    video: item,
+                    previewURL: video.client.nextcloudPreviewURL(item),
+                    disabled: video.busy
+                ) {
+                    Task { await video.play(item) }
+                }
+            }
+        }
+    }
+
     // MARK: video
 
     private var videoSection: some View {
@@ -176,17 +251,7 @@ struct MenuBarContentView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 2)
-                LazyVGrid(columns: videoColumns, spacing: 8) {
-                    ForEach(video.cloud) { item in
-                        NextcloudVideoTile(
-                            video: item,
-                            previewURL: video.client.nextcloudPreviewURL(item),
-                            disabled: video.busy
-                        ) {
-                            Task { await video.play(item) }
-                        }
-                    }
-                }
+                cloudGrid(video.cloud)
             }
         }
     }

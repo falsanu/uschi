@@ -21,6 +21,21 @@ final class VideoModel: ObservableObject {
         !link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !busy
     }
 
+    /// Nextcloud videos whose name contains the search text (menu bar
+    /// search, case-insensitive); all of them without a search.
+    func cloudMatches(_ searchText: String) -> [NextcloudVideo] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return cloud }
+        return cloud.filter { $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
+    /// Last played links containing the search text; all without one.
+    func recentMatches(_ searchText: String) -> [String] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return recent }
+        return recent.filter { $0.localizedCaseInsensitiveContains(query) }
+    }
+
     func load() async {
         recent = (try? await client.fetchRecentVideos()) ?? recent
         do {

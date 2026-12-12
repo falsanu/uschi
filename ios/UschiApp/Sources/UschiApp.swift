@@ -35,13 +35,14 @@ struct UschiApp: App {
 
 /// The areas of the app, reachable from the tab bar (iPhone) or the
 /// sidebar (iPad, like the reference app's session list), in Jan's order:
-/// Module, Video, Tasks, Text first (the iPhone tab bar shows four plus More).
+/// Module, Video, Todos, Text first (the iPhone tab bar shows four plus More;
+/// Tasks, Zeichnen and Einstellungen sit behind More).
 enum Destination: String, Hashable, CaseIterable, Identifiable {
     case modules
     case video
-    case tasks
-    case text
     case todos
+    case text
+    case tasks
     case draw
     case settings
 

@@ -74,12 +74,7 @@ Mengen mit ca. 10–20 % Reserve, Bedarf in Klammern. Edelstahl A2, Innensechska
 
 | Menge | Teil | Norm | wofür (Bedarf) |
 |---|---|---|---|
-| 1 | Schraubenset: https://www.amazon.de/dp/B0CY1ZR8XS | – | Grundstock M3 |
-| 25 | M3×8 Zylinderkopf | DIN 912 / ISO 4762 | Rahmen an Außenkanten (18) |
-| 35 | M3×10 Zylinderkopf | DIN 912 / ISO 4762 | Knotenplatten, Fugenlaschen, Klemmleisten (28) |
-| 10 | M3×25 Zylinderkopf | DIN 912 / ISO 4762 | Querstrebe (6) |
-| 10 | M3×12 Zylinderkopf | DIN 912 / ISO 4762 | Eckverbinder-Laschen (8) |
-| 10 | Mutter M3 | DIN 934 | Eckverbinder-Laschen (8) |
+| 1 | M3-Schraubenset: https://www.amazon.de/dp/B0CY1ZR8XS (je 55× M3×4–12, je 30× M3×14–30, 300 Muttern, 300 Scheiben) | – | alle M3-Schrauben und -Muttern: 18× M3×8, 28× M3×10, 8× M3×12 + 8 Muttern, 6× M3×25 |
 | 6 | M4×16 Senkkopf | DIN 7991 / ISO 10642 | Füße (4) |
 | 6 | Einschmelzmutter M4, Ø 5,6 mm | – | Füße (4) |
 | 6 | M2,5×6 Zylinderkopf | DIN 912 | Pi auf Abstandshalter (4) |

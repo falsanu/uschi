@@ -365,21 +365,12 @@ export class AmbienceModule implements Module {
     // of ~2 per cell) lets the tongues rise over most of the panel;
     // the noise band is narrow (0-3) - a wide band makes the total
     // brightness swing frame to frame, a 10 Hz flicker on the panel.
-    // The turbulence: every row draws its heat from a sideways-shifted
-    // column below; the shift is a wave that travels up the fire, so
-    // the tongues sway and lick. It only moves heat around - the total
-    // brightness stays calm (no frame-to-frame flicker).
-    const t = this.frame;
     for (let y = 0; y < h - 2; y++) {
-      const shift = Math.round(
-        1.4 * Math.sin(y * 0.11 - t * 0.21) + 0.8 * Math.sin(y * 0.29 + t * 0.13)
-      );
       for (let x = 0; x < w; x++) {
-        const sx = Math.max(1, Math.min(w - 2, x + shift));
-        const left = heat[(y + 1) * w + sx - 1];
-        const mid = heat[(y + 1) * w + sx];
-        const right = heat[(y + 1) * w + sx + 1];
-        const two = heat[(y + 2) * w + sx];
+        const left = heat[(y + 1) * w + (x > 0 ? x - 1 : 0)];
+        const mid = heat[(y + 1) * w + x];
+        const right = heat[(y + 1) * w + (x < w - 1 ? x + 1 : w - 1)];
+        const two = heat[(y + 2) * w + x];
         const value = (left + mid + right + two) / 4 - Math.floor(rand() * 4);
         heat[y * w + x] = value > 0 ? Math.min(255, value) : 0;
       }

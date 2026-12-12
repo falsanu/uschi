@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
-import { AmbienceModule, firePalette } from "../src/modules/ambience";
+import { AmbienceModule, firePalette, lavaPalette } from "../src/modules/ambience";
+import { LavaField } from "../src/modules/lavaField";
 
 const area = { x: 0, y: 0, width: 192, height: 128 };
 
@@ -27,8 +28,10 @@ function colorsOn(renderer: MemoryRenderer): Set<number> {
   return colors;
 }
 
-/** The lava lamp's four shades: glass, rim, wax, core. */
-const LAVA_SHADES = new Set([0x0d0022, 0xb32d00, 0xff5a00, 0xffc400]);
+/** The lava lamp's ramp: glass, glow, wax shades. */
+const LAVA_SHADES = new Set(lavaPalette());
+/** Wax: anything with real red in it (the glass and glow stay dark). */
+const isWax = (color: number) => color >> 16 > 150;
 
 describe("AmbienceModule", () => {
   it("carries both preset names and the fullPanel capability", () => {
@@ -46,6 +49,28 @@ describe("AmbienceModule", () => {
     expect(palette[255]).toBeGreaterThan(0xf0f0f0 >> 0);
   });
 
+  it("lavaPalette ramps from dark glass to an amber core, never white", () => {
+    const palette = lavaPalette();
+    expect(palette[0] >> 16).toBeLessThan(40);
+    const core = palette[palette.length - 1];
+    expect(core >> 16).toBe(255);
+    expect(core & 0xff).toBeLessThan(80); // amber, not white
+  });
+
+  it("the lava field keeps its wax in balance over a long run", () => {
+    const field = new LavaField(192, 128, lcg(1), 3);
+    let min = 1;
+    let max = 0;
+    for (let step = 0; step < 6000; step++) {
+      field.step();
+      min = Math.min(min, field.waxShare());
+      max = Math.max(max, field.waxShare());
+    }
+    // never dies out, never floods the lamp
+    expect(min).toBeGreaterThan(0.1);
+    expect(max).toBeLessThan(0.9);
+  });
+
   it("lava fills the panel with wax over dim glass, nothing else", () => {
     const module = new AmbienceModule("lava", lcg(42));
     const renderer = new MemoryRenderer();
@@ -54,7 +79,7 @@ describe("AmbienceModule", () => {
     const on = colorsOn(renderer);
     expect([...on].every((color) => LAVA_SHADES.has(color))).toBe(true);
     // wax and not just glass: some pixels above the threshold
-    expect([...on].some((color) => color === 0xff5a00 || color === 0xffc400)).toBe(true);
+    expect([...on].some(isWax)).toBe(true);
   });
 
   it("lava animates over many frames without crashing", () => {

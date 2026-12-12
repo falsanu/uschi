@@ -1,15 +1,16 @@
 import { Module, Renderer, DrawArea } from "@uschi/renderer";
+import { LavaField, LAVA_THRESHOLD, boxBlur } from "./lavaField.js";
 
 /**
  * Ambience (issue #68): two full-screen moods on the matrix - `lava`
  * (a lava lamp) and `campfire` (a campfire). One class, two presets,
  * adapted from the two referenced web animations:
  *
- * - lava: the metaball technique of the classic lava-lamp demos - per
- *   pixel the field sum Σ r²/d² over the blobs, a threshold forms the
- *   waxy surface, close blobs MERGE and split again, the core glows
- *   brighter; blobs wander sinusoidally around their anchor, the
- *   background is the dim glass of the lamp.
+ * - lava: a feedback field after isohedral's Genuary 2024 "Lava lamp"
+ *   sketch (own implementation, see lavaField.ts) - a turning noise
+ *   texture eats into the wax, blur and threshold let it swell and
+ *   round off; blobs grow, merge, pinch off. A red-orange ramp over the
+ *   blurred value colors the wax, a dark glow rims it in the glass.
  * - campfire: the classic heat-buffer fire ("Fire on Tap" style) - the
  *   bottom rows are seeded with wandering hot spots, the heat
  *   propagates upwards with cooling and turbulence, a fire palette
@@ -57,27 +58,51 @@ export function firePalette(): number[] {
   return palette;
 }
 
-/** One lava blob: an anchor plus its sinusoidal wander, the influence
- * radius for the metaball field. */
-interface LavaBlob {
-  ax: number;
-  ay: number;
-  radius: number;
-  wx: number; // horizontal wander amplitude
-  wy: number; // vertical wander amplitude
-  phase: number;
-}
-
 /**
- * The lava lamp's dim glass color: violet, barely lit. Everything
- * below the metaball threshold stays here instead of pure black -
- * the pen's tinted background.
+ * The lava colors over the field's blurred value 0..1: dark glass, a
+ * faint red glow just outside the wax, then the wax from a deep red rim
+ * over orange to an amber core. The core stays below yellow-white -
+ * bright full-area frames sag the bench supply (VideoService notes).
  */
-const LAVA_GLASS = 0x0d0022;
-/** The wax color ramp by field strength: dark rim, wax, hot core. */
-const LAVA_RIM = 0xb32d00;
-const LAVA_WAX = 0xff5a00;
-const LAVA_CORE = 0xffc400;
+const LAVA_STOPS: { at: number; rgb: [number, number, number] }[] = [
+  { at: 0, rgb: [20, 2, 0] },
+  { at: 0.08, rgb: [20, 2, 0] },
+  { at: 0.2, rgb: [60, 6, 0] },
+  { at: LAVA_THRESHOLD, rgb: [140, 18, 0] },
+  { at: 0.45, rgb: [235, 55, 0] },
+  { at: 0.62, rgb: [255, 95, 0] },
+  { at: 0.8, rgb: [255, 140, 20] },
+  { at: 1, rgb: [255, 160, 40] },
+];
+/** Color steps of the lava ramp: few enough for few fgColor calls. */
+const LAVA_STEPS = 48;
+/** Field steps per drawn frame and the motion per step (1 = the 60 fps
+ * sketch): at 25 fps the lamp morphs slowly, like real wax. */
+const LAVA_STEPS_PER_FRAME = 1;
+const LAVA_SPEED = 1.2;
+/** The ambience target frame period: 25 fps for both moods. */
+export const AMBIENCE_FRAME_MS = 40;
+/** Extra blur radius for the lava's look only (not fed back into the
+ * field): soft, glowing wax edges. */
+const LAVA_SOFTEN = 2;
+
+/** The lava ramp as LAVA_STEPS colors, index = round(value * (steps-1)). */
+export function lavaPalette(): number[] {
+  const palette: number[] = [];
+  for (let i = 0; i < LAVA_STEPS; i++) {
+    const v = i / (LAVA_STEPS - 1);
+    let k = 0;
+    while (k < LAVA_STOPS.length - 2 && v > LAVA_STOPS[k + 1].at) {
+      k++;
+    }
+    const from = LAVA_STOPS[k];
+    const to = LAVA_STOPS[k + 1];
+    const t = Math.min(1, Math.max(0, (v - from.at) / (to.at - from.at)));
+    const c = (j: number) => Math.round(from.rgb[j] + (to.rgb[j] - from.rgb[j]) * t);
+    palette.push((c(0) << 16) | (c(1) << 8) | c(2));
+  }
+  return palette;
+}
 
 /**
  * Mood-light brightness per preset. The dispatcher resets brightness to
@@ -102,6 +127,22 @@ function ambienceBrightness(preset: AmbiencePreset): number {
     return value;
   }
   return AMBIENCE_BRIGHTNESS_DEFAULT[preset];
+}
+
+/**
+ * The campfire's pace in simulation steps per frame at 25 fps.
+ * 1.0 is the calm pace approved first on 2026-12-12 - the fallback;
+ * 1.5 is the livelier pace on trial. LED_CAMPFIRE_SPEED (0.25-4)
+ * overrides it without a rebuild.
+ */
+const CAMPFIRE_SPEED = 1.5;
+
+function campfireSpeed(): number {
+  const value = Number(process.env.LED_CAMPFIRE_SPEED);
+  if (Number.isFinite(value) && value >= 0.25 && value <= 4) {
+    return value;
+  }
+  return CAMPFIRE_SPEED;
 }
 
 /** The campfire's wandering hot spot in the seed row. */
@@ -129,9 +170,20 @@ export class AmbienceModule implements Module {
   private rand: () => number;
   private frame = 0;
   private placed = false;
-  private blobs: LavaBlob[] = [];
-  /** The metaball field per pixel, reused across frames. */
-  private field: Float32Array | null = null;
+  private lava: LavaField | null = null;
+  /** Campfire simulation steps owed (fractional speeds) and taken. */
+  private campfireSteps = 0;
+  private campfireTick = 0;
+  private lavaColors = lavaPalette();
+  /** The softened copy of the lava field the colors are read from. */
+  private lavaLook: Float32Array | null = null;
+  private lavaScratch: Float32Array | null = null;
+  /** Pacing: the clock waits frameMs AFTER draw and sync, so the
+   * wait is steered by the measured period towards AMBIENCE_FRAME_MS. */
+  private wait = AMBIENCE_FRAME_MS;
+  private lastDrawAt = 0;
+  private periodSum = 0;
+  private periodCount = 0;
   private heat: Uint8Array | null = null;
   private heatWidth = 0;
   private hotSpot: HotSpot = { x: 0, vx: 0 };
@@ -148,7 +200,14 @@ export class AmbienceModule implements Module {
     this.rand = rand;
   }
 
-  start(): void {}
+  start(): void {
+    this.lastDrawAt = 0;
+  }
+
+  /** Both moods steer their wait to hit 25 fps. */
+  preferredFrameMs(): number {
+    return Math.round(this.wait);
+  }
 
   draw(renderer: Renderer, area: DrawArea): void {
     renderer.brightness(ambienceBrightness(this.preset));
@@ -158,6 +217,7 @@ export class AmbienceModule implements Module {
       this.place(area);
     }
     this.frame++;
+    this.pace();
     if (this.preset === "lava") {
       this.drawLava(renderer, area);
     } else {
@@ -165,22 +225,34 @@ export class AmbienceModule implements Module {
     }
   }
 
+  /** Measures the real frame period and nudges the wait towards the
+   * target - draw and sync time come on top of the wait. */
+  private pace(): void {
+    const now = Date.now();
+    if (this.lastDrawAt > 0) {
+      const period = now - this.lastDrawAt;
+      if (period < AMBIENCE_FRAME_MS * 4) {
+        // half the error per frame: settles quickly, no oscillation
+        this.wait += (AMBIENCE_FRAME_MS - period) * 0.5;
+        this.wait = Math.max(1, Math.min(AMBIENCE_FRAME_MS, this.wait));
+        this.periodSum += period;
+        this.periodCount++;
+        if (this.periodCount === 1500) {
+          console.log(`[${this.name}] ${(1000 / (this.periodSum / 1500)).toFixed(1)} fps, wait ${Math.round(this.wait)} ms`);
+          this.periodSum = 0;
+          this.periodCount = 0;
+        }
+      }
+    }
+    this.lastDrawAt = now;
+  }
+
   private place(area: DrawArea): void {
     const rand = this.rand;
     if (this.preset === "lava") {
-      // five blobs spread over the lamp, wander amplitudes keep them
-      // merging and splitting
-      for (let i = 0; i < 5; i++) {
-        this.blobs.push({
-          ax: (area.width / 5) * (i + 0.5),
-          ay: area.height * (0.2 + rand() * 0.6),
-          radius: 10 + rand() * 9,
-          wx: 6 + rand() * 10,
-          wy: 5 + rand() * 9,
-          phase: rand() * Math.PI * 2,
-        });
-      }
-      this.field = new Float32Array(area.width * area.height);
+      this.lava = new LavaField(area.width, area.height, rand, LAVA_SPEED);
+      this.lavaLook = new Float32Array(area.width * area.height);
+      this.lavaScratch = new Float32Array(area.width * area.height);
       return;
     }
     this.heatWidth = area.width;
@@ -190,46 +262,30 @@ export class AmbienceModule implements Module {
   }
 
   /**
-   * The metaball lava lamp: the field sum over the wandering blobs,
-   * a threshold as the waxy surface, the strength picks the wax color.
-   * The dim glass is the cleared background - one native fill instead
-   * of 24k pixel calls - and the field is accumulated per blob into
-   * bounding boxes, far from every blob the wax is below the
-   * threshold anyway. fgColor is only touched on color changes.
+   * The feedback lava lamp: step the field, then map every pixel's
+   * blurred value through the lava ramp. Every pixel is set (the glass
+   * too), fgColor is only touched on color changes.
    */
   private drawLava(renderer: Renderer, area: DrawArea): void {
-    renderer.bgColor(LAVA_GLASS).clear();
-    const field = this.field as Float32Array;
-    field.fill(0);
-    const w = area.width;
-    const h = area.height;
-    for (const blob of this.blobs) {
-      const x = blob.ax + Math.sin(this.frame * 0.009 + blob.phase) * blob.wx;
-      const y = blob.ay + Math.sin(this.frame * 0.006 + blob.phase * 1.7) * blob.wy;
-      const r2 = blob.radius * blob.radius;
-      const reach = blob.radius * 2.6; // beyond ~2.6r the field is negligible
-      const minX = Math.max(0, Math.floor(x - reach));
-      const maxX = Math.min(w - 1, Math.ceil(x + reach));
-      const minY = Math.max(0, Math.floor(y - reach));
-      const maxY = Math.min(h - 1, Math.ceil(y + reach));
-      for (let py = minY; py <= maxY; py++) {
-        const dy = py - y;
-        const row = py * w;
-        for (let px = minX; px <= maxX; px++) {
-          const dx = px - x;
-          field[row + px] += r2 / (dx * dx + dy * dy + 1);
-        }
+    const lava = this.lava as LavaField;
+    if (!this.frozen || this.frame <= 30) {
+      for (let i = 0; i < LAVA_STEPS_PER_FRAME; i++) {
+        lava.step();
       }
     }
+    // soften a copy for the look: the field itself keeps its own blur
+    const value = this.lavaLook as Float32Array;
+    value.set(lava.value);
+    boxBlur(value, this.lavaScratch as Float32Array, area.width, area.height, LAVA_SOFTEN);
+    const colors = this.lavaColors;
+    const top = colors.length - 1;
+    const w = area.width;
     let lastColor = -1;
-    for (let py = 0; py < h; py++) {
+    for (let py = 0; py < area.height; py++) {
       const row = py * w;
       for (let px = 0; px < w; px++) {
-        const value = field[row + px];
-        if (value < 1) {
-          continue; // glass: already on the panel via the background
-        }
-        const color = value < 1.15 ? LAVA_RIM : value < 1.7 ? LAVA_WAX : LAVA_CORE;
+        const v = value[row + px];
+        const color = colors[Math.round((v > 1 ? 1 : v) * top)];
         if (color !== lastColor) {
           renderer.fgColor(color);
           lastColor = color;
@@ -237,8 +293,6 @@ export class AmbienceModule implements Module {
         renderer.setPixel(area.x + px, area.y + py);
       }
     }
-    // back to black: the next module's clear must not inherit the glass
-    renderer.bgColor(0x000000);
   }
 
   /**
@@ -255,16 +309,37 @@ export class AmbienceModule implements Module {
     // simulation and keep re-rendering the same heat buffer
     const simulate = !this.frozen || this.frame <= 30;
 
+    // the fire's pace: CAMPFIRE_SPEED simulation steps per frame on
+    // average - a fractional speed alternates one and two steps
     if (simulate) {
-    // the hot spot drifts sideways and occasionally jumps - the fire
-    // breathes in different directions
-    this.hotSpot.vx += (rand() - 0.5) * 1.4;
-    this.hotSpot.vx = Math.max(-2.2, Math.min(2.2, this.hotSpot.vx));
-    this.hotSpot.x += this.hotSpot.vx;
-    if (this.hotSpot.x < 8 || this.hotSpot.x > w - 8 || rand() < 0.005) {
-      this.hotSpot.vx *= -0.6;
-      this.hotSpot.x = Math.max(8, Math.min(w - 8, this.hotSpot.x));
+      this.campfireSteps += campfireSpeed();
+      while (this.campfireSteps >= 1) {
+        this.campfireSteps -= 1;
+        this.campfireTick++;
+        this.stepCampfire(heat, w, h, rand);
+      }
     }
+
+    // map every cell through the palette onto the panel; unlit cells
+    // stay black (the dispatcher cleared), fgColor only on changes
+    this.paintCampfire(renderer, area, heat, w, h);
+  }
+
+  /** One simulation step of the fire: hot spot, seed rows, flares,
+   * upward propagation. */
+  private stepCampfire(heat: Uint8Array, w: number, h: number, rand: () => number): void {
+    // the hot spot sways gently around the middle: a soft spring pulls
+    // it back, a little noise keeps it alive - the main flame stays
+    // centered, it never wanders off to the sides
+    const center = w / 2;
+    this.hotSpot.vx += (center - this.hotSpot.x) * 0.003 + (rand() - 0.5) * 0.4;
+    this.hotSpot.vx *= 0.95;
+    this.hotSpot.x += this.hotSpot.vx;
+    this.hotSpot.x = Math.max(center - 24, Math.min(center + 24, this.hotSpot.x));
+    // the main flame's height breathes slowly - two incommensurable
+    // waves of several seconds, never a fast brightness swing
+    const t = this.campfireTick;
+    const breath = 0.86 + 0.07 * Math.sin(t * 0.031) + 0.07 * Math.sin(t * 0.0137 + 1.3);
 
     // seed the bottom rows: strong around the hot spot, flaring little
     // tongues lick up from the rest of the bottom edge. The heat stays
@@ -272,17 +347,18 @@ export class AmbienceModule implements Module {
     // bench supply and flickers the panel (VideoService notes)
     for (let x = 0; x < w; x++) {
       const distance = Math.abs(x - this.hotSpot.x);
-      const coreHeat = Math.max(0, 210 - distance * 2.6);
+      const coreHeat = Math.max(0, 215 * breath - distance * 2.6);
       const seed = Math.min(255, coreHeat);
       heat[(h - 1) * w + x] = seed;
       heat[(h - 2) * w + x] = seed > 40 ? Math.max(0, seed - 30) : 0;
     }
 
-    // the flares: short-lived, wide tongues that grow, flicker and
-    // die - spawned along the bottom edge but NEVER on the hot spot:
-    // their pulsing heat would make the main flame flicker. The main
-    // fire stays calm, the edges stay lively.
-    if (this.flares.length < 9 && rand() < 0.5) {
+    // the flares: tongues that grow, flicker and die - spawned along
+    // the bottom edge but NEVER on the hot spot: their pulsing heat
+    // would make the main flame flicker. Their size is spread evenly
+    // from a small lick to nearly the main flame: wide, hot flares
+    // live longer and rise higher, the fire is a mix of all sizes.
+    if (this.flares.length < 11 && rand() < 0.35) {
       let x = 4 + rand() * (w - 8);
       for (let tries = 0; tries < 6; tries++) {
         const candidate = 4 + rand() * (w - 8);
@@ -291,12 +367,13 @@ export class AmbienceModule implements Module {
           break; // far enough from the hot spot
         }
       }
+      const size = rand();
       this.flares.push({
         x,
-        width: 5 + rand() * 9,
-        heat: 150 + rand() * 60,
+        width: 5 + size * 30,
+        heat: 150 + size * 55,
         age: 0,
-        maxAge: 15 + rand() * 25,
+        maxAge: 20 + size * 110 + rand() * 20,
       });
     }
     this.flares = this.flares.filter((flare) => flare.age < flare.maxAge);
@@ -306,8 +383,11 @@ export class AmbienceModule implements Module {
       // deep pulse would swing the total brightness frame to frame -
       // a 10 Hz flicker on the panel, not a living flame
       const lifetime = flare.age / flare.maxAge;
-      const pulse = 0.75 + 0.25 * Math.sin(flare.age * 0.18);
-      const current = flare.heat * pulse * (1 - lifetime);
+      const pulse = 0.88 + 0.12 * Math.sin(flare.age * 0.18);
+      // swell in, burn, fade out: a soft envelope, mostly at full heat,
+      // so a big flare reaches its height and never pops in or out
+      const envelope = Math.sqrt(Math.sin(Math.PI * lifetime));
+      const current = flare.heat * pulse * envelope;
       const half = flare.width / 2;
       for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
         const x = Math.round(flare.x) + dx;
@@ -340,10 +420,9 @@ export class AmbienceModule implements Module {
         heat[y * w + x] = value > 0 ? Math.min(255, value) : 0;
       }
     }
-    } // simulate
+  }
 
-    // map every cell through the palette onto the panel; unlit cells
-    // stay black (the dispatcher cleared), fgColor only on changes
+  private paintCampfire(renderer: Renderer, area: DrawArea, heat: Uint8Array, w: number, h: number): void {
     let lastColor = -1;
     for (let py = 0; py < h; py++) {
       const row = py * w;

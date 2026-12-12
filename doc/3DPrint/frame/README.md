@@ -11,6 +11,7 @@ Stil: Das Panel soll im Rahmen schweben. Es liegt bündig mit der Rahmenvorderka
 | `frame.scad` | Rahmen, Laschen, Füße; Teil per `part` wählen |
 | `strut.scad` | Querstrebe (2 Hälften) mit Pi-, Netzteil- und Klemmleistenhalter, Abstandshülsen |
 | `stl/` | exportierte Teile |
+| `3mf/` | Ecken samt Akzentstreifen als Zweifarb-3MF (`make_3mf.py`) |
 | `preview/` | Vorschaubilder |
 
 ## Teile exportieren
@@ -24,7 +25,7 @@ for p in corner_bl corner_br corner_tl corner_tr accent_bl accent_br accent_tl a
 
 ## Farbe
 
-Rahmen und Schattenfuge matt schwarz, dazu ein 1,5 mm Akzentstreifen in Uschis Lime (#D3FC03), 3 mm von der Außenkante, 0,6 mm tief eingelegt. Für den Mehrfarbdruck je Ecke `corner_xx.stl` und `accent_xx.stl` gemeinsam als ein Objekt mit zwei Teilen laden und dem Streifen das zweite Filament zuweisen. `accent_w = 0` in `params.scad` schaltet den Streifen ab.
+Rahmen und Schattenfuge matt schwarz, dazu ein 1,5 mm Akzentstreifen in Uschis Lime (#D3FC03), 3 mm von der Außenkante, 0,6 mm tief eingelegt. Für den Mehrfarbdruck liegt je Ecke eine fertige `3mf/corner_xx.3mf` bereit: ein Objekt mit zwei Teilen (Rahmen schwarz, Akzent lime), im Slicer nur noch dem Teil „Akzent“ das zweite Filament zuweisen. Neu erzeugen mit `python3 make_3mf.py` nach dem STL-Export. `accent_w = 0` in `params.scad` schaltet den Streifen ab.
 
 Fotorealistische Vorschau mit Blender (`render/scene.py`, erwartet `frame.stl`, `accent.stl` und `leds.png` daneben): siehe `preview/render-*.png`.
 

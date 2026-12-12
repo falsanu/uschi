@@ -57,12 +57,16 @@ ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:clamp(36px,5vw,64px
 .step li{margin-bottom:6px}
 .need{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
 .need span{background:#1b2a36;color:#bfe5fb;border-radius:999px;padding:3px 11px;font-size:14px}
+pre{background:#0f1114;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0 0;font:14px/1.5 ui-monospace,Menlo,monospace;color:#d6f0ff;white-space:pre}
+.code{position:relative}.code button{position:absolute;top:6px;right:6px;min-height:32px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:#1d2027;color:var(--ink);font:13px Inter,sans-serif;cursor:pointer}
+.code button:focus-visible{outline:2px solid var(--blue)}
+#sw .step{grid-template-columns:72px minmax(0,1fr)}
 .note{border-left:3px solid var(--lime);padding:10px 14px;background:#1a1c13;border-radius:0 8px 8px 0;margin-top:12px;font-size:15px}
 .warn{border-left-color:var(--warn);background:#24170e}
 .legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--mute);font-size:14px;margin-bottom:26px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 footer{color:var(--mute);font-size:14px}
-@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr)}.num{font-size:48px}}
+@media(max-width:860px){#sw .step{grid-template-columns:minmax(0,1fr)}.hero,.two{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr)}.num{font-size:48px}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 @page{size:A4;margin:0}
 @media print{
@@ -99,12 +103,18 @@ ol.steps{gap:6mm}
 .num{font-size:44px}
 .step>img[src$="feet.png"]{object-fit:contain}
 .step li{margin-bottom:3px}
-.step:nth-child(3),.step:nth-child(5){break-before:page;padding-top:12mm}
+#steps .step:nth-child(3),#steps .step:nth-child(5){break-before:page;padding-top:12mm}
 table{font-size:13px}
 .stack thead{display:table-header-group}.stack tr{display:table-row}.stack td{display:table-cell;padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}.stack td::before{content:none}
 td:first-child{white-space:normal}
 .set{grid-template-columns:repeat(3,minmax(0,1fr))}
 footer.band{padding-top:4mm}
+#software{break-before:page;padding-top:11mm;padding-bottom:4mm}
+#software p{margin-bottom:8px}
+#sw{gap:5mm}
+#sw .step{grid-template-columns:44px minmax(0,1fr)}
+pre{font-size:12px;padding:8px 10px;white-space:pre-wrap}
+.code button{display:none}
 }
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -120,14 +130,14 @@ footer.band{padding-top:4mm}
       <div class="facts">
         <div><b>520 × 360 × 80</b><span>mm außen</span></div>
         <div><b>26</b><span>Druckteile</span></div>
-        <div><b>6</b><span>Montageschritte</span></div>
+        <div><b>6 + 7</b><span>Schritte Bau + Software</span></div>
       </div>
     </div>
     <img src="img/hero.jpg" alt="Rendering: Rahmen mit leuchtender LED-Matrix, matt schwarz mit schmalem Lime-Streifen">
   </div>
 </div></header>
 
-<nav><div class="scroll"><a href="#drucken">Drucken</a><a href="#einkauf">Einkaufsliste</a><a href="#strom">Strom</a><a href="#bauen">Zusammenbau</a></div></nav>
+<nav><div class="scroll"><a href="#drucken">Drucken</a><a href="#einkauf">Einkaufsliste</a><a href="#strom">Strom</a><a href="#bauen">Zusammenbau</a><a href="#software">Software</a></div></nav>
 
 <section class="band" id="drucken"><div class="in">
   <h2>Teile drucken</h2>
@@ -152,10 +162,10 @@ footer.band{padding-top:4mm}
   <h3>Elektronik und Panels</h3>
   <div class="set" style="margin:10px 0 26px">
     <div><b>6× LED-Panel</b><span>RGB-Matrix 64 × 64 Pixel, 160 × 160 mm · <a href="https://eu.robotshop.com/de/products/rgb-vollfarb-led-matrix-panel-2-mm-abstand-64-x-64-pixel-einstellbare-helligkeit">RobotShop</a></span></div>
-    <div><b>Raspberry Pi 5</b><span>8 GB, mit Aktivkühler und microSD ab 16 GB · <a href="https://www.reichelt.de/raspberry-pi-5-b-4x-2-4-ghz-8-gb-ram-wlan-bt-rasp-pi-5-b-8gb-p359846.html">Reichelt</a></span></div>
+    <div><b>Raspberry Pi 4</b><span>Model B, 4 GB. Kein Pi 5: der Matrix-Treiber unterstützt ihn nicht</span></div>
     <div><b>HUB75-HAT</b><span>Joy-IT Matrix-Controllerboard inkl. Lüfter · <a href="https://de.elv.com/p/joy-it-matrix-controllerboard-fuer-rgb-led-matrix-inkl-luefter-P251185/">ELV</a></span></div>
     <div><b>LED-Netzteil</b><span>Mean Well LPV-100-5, 5 V / 20 A, lüfterlos · <a href="https://www.ebay.de/itm/310840219652">eBay</a></span></div>
-    <div><b>Pi-Netzteil</b><span>offizielles USB-C, 5,1 V / 5 A · <a href="https://www.reichelt.de/raspberry-pi-netzteil-5-1-v-5-0-a-usb-type-c-eu-schwarz-rpi-ps-27w-bk-eu-p360111.html">Reichelt</a></span></div>
+    <div><b>microSD-Karte</b><span>ab 16 GB, z. B. SanDisk Extreme · <a href="https://www.reichelt.de/microsdhx-speicherkarte-256gb-sdsqxcd256ggn6ma-p358292.html">Reichelt</a></span></div>
     <div><b>2× Klemmleiste</b><span>TB-1510, 10-polig, 15 A, mit Brücken</span></div>
   </div>
   <h3>Schrauben und Kleinteile</h3>
@@ -175,7 +185,7 @@ footer.band{padding-top:4mm}
   <div>
     <h2>Strom sicher verteilen</h2>
     <p>Das Netzteil LPV-100-5 liefert bis zu 20 A bei 5 V. Von seinen Ausgängen gehen zwei kurze Leitungen mit 2,5 mm² zu den Klemmleisten, eine für +5 V, eine für GND. Die Brücken auf den Leisten verbinden alle Klemmen einer Leiste miteinander.</p>
-    <p>Jedes Panel bekommt sein eigenes Kabelpaar von den Leisten. So fließt durch keine Leitung mehr Strom als für ein Panel nötig.</p>
+    <p>Jedes Panel bekommt sein eigenes Kabelpaar von den Leisten. So fließt durch keine Leitung mehr Strom als für ein Panel nötig. Der Pi braucht kein eigenes Netzteil: Er wird über den HAT aus derselben 5-V-Versorgung gespeist.</p>
     <div class="note warn">Die 230-V-Seite des Netzteils gehört nicht an eine offene Klemmleiste im Rahmen. Führe das Netzkabel direkt durch das Kabelloch unten rechts nach außen, mit Zugentlastung (Kabelbinder an der Strebe). Verbindungen auf 230 V nur geschlossen, zum Beispiel mit einer Wago-Klemme in einer kleinen Dose.</div>
   </div>
   <figure style="margin:0"><img class="shot" src="img/corner.jpg" alt="Nahaufnahme einer Rahmenecke mit Schattenfuge und Lime-Streifen"><figcaption class="cap">So sieht die fertige Ecke vorn aus: 4 mm Schattenfuge, Panel bündig, Lime-Streifen im Rahmen.</figcaption></figure>
@@ -187,6 +197,12 @@ footer.band{padding-top:4mm}
   <ol class="steps" id="steps"></ol>
 </div></section>
 
+
+<section class="band alt" id="software"><div class="in">
+  <h2>Uschi installieren</h2>
+  <p>Die Software kommt vom Rechner aus auf den Pi: Du richtest die SD-Karte einmal ein, danach erledigen die Skripte in <code>deploy/</code> alles per SSH. Du brauchst einen Mac oder Linux-Rechner im selben Netz.</p>
+  <ol class="steps" id="sw"></ol>
+</div></section>
 
 <footer class="band"><div class="in">Uschi · Issue #72 · Modell in <code>doc/3DPrint/frame/</code> (OpenSCAD). Bilder aus dem Modell gerendert.</div></footer>
 
@@ -229,7 +245,7 @@ const steps=[
       'Mit 6× M3×25 durch Strebe und Hülse in die Messingeinsätze schrauben.']},
  {t:'Elektronik einbauen',img:'electronics.png',alt:'Strebe mit Pi (blau), Netzteil (weiß) und zwei Klemmleisten (orange)',
   need:['4× M2,5×6','4× M3×10','2 Kabelbinder'],
-  li:['Pi 5 mit 4× M2,5×6 auf die Abstandshalter links schrauben, den Matrix-HAT aufstecken.',
+  li:['Pi mit 4× M2,5×6 auf die Abstandshalter links schrauben, den Matrix-HAT aufstecken.',
       'Netzteil in die Mulde rechts legen und mit zwei Kabelbindern durch die Schlitze festziehen.',
       'Beide Klemmleisten (orange) mit je 2× M3×10 auf die Schraubdome setzen.',
       'Verkabeln wie unter „Strom sicher verteilen“ beschrieben.']},
@@ -244,6 +260,20 @@ document.getElementById('steps').innerHTML=steps.map((s,i)=>`<li class="step">
   <div><h3>${s.t}</h3><div class="need">${s.need.map(n=>`<span>${n}</span>`).join('')}</div><ul>${s.li.map(l=>`<li>${l}</li>`).join('')}</ul>${s.note?`<div class="note">${s.note}</div>`:''}</div>
   <img class="shot" src="img/${s.img}" alt="${s.alt}">
 </li>`).join('');
+const sw=[
+ {t:'SD-Karte vorbereiten',p:'Mit dem <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a> <b>Raspberry Pi OS Lite (64-bit)</b> auf die Karte schreiben. In den Einstellungen des Imagers vorher festlegen: Hostname (z. B. <code>klaus</code>), Benutzer mit Passwort, WLAN und SSH mit deinem öffentlichen Schlüssel. Karte in den Pi stecken.'},
+ {t:'Hardware anschließen',p:'HAT auf den Pi stecken. Die Panels hängen in zwei Reihen zu je drei: Je ein Flachbandkabel vom HAT zum ersten Panel einer Reihe, von dessen Ausgang zum nächsten Panel. Der Pi bekommt seinen Strom über den HAT aus dem LED-Netzteil. Dann einschalten und eine Minute warten.'},
+ {t:'Rechner vorbereiten',p:'Node 26 installieren (empfohlen über nvm), das Repo holen und ohne native Module installieren. Das Matrix-Modul baut nur auf dem Pi.',c:'git clone https://github.com/falsanu/uschi\ncd uschi\nnvm install 26\nnpm install --ignore-scripts\nnpm run check'},
+ {t:'Verbindung prüfen',p:'Hostname und Benutzer an die Skripte geben und die Verbindung testen. Alles muss grün sein, sonst zuerst SSH-Schlüssel und Netz prüfen.',c:'export REMOTE_HOST=klaus.local\nexport REMOTE_USER=dein-benutzer\nexport LOCAL_PROJECT_DIR=$PWD\n./deploy/test-connection.sh'},
+ {t:'Pi einrichten',p:'Ein Skript macht den Rest: Node 26, Pakete, Installationsordner <code>/opt/uschi2026</code>, Quellen kopieren und bauen, den Video-Player kompilieren, Onboard-Audio abschalten (stört die Matrix) und den Dienst <code>uschi2026</code> einrichten. Das dauert einige Minuten.',c:'./deploy/bootstrap-pi.sh'},
+ {t:'Konfiguration anlegen',p:'Die Datei <code>.env</code> enthält Zugangsdaten und wird deshalb nie automatisch kopiert. Vorlage kopieren, ausfüllen (Kalender, BVG-Stationen, Bilderordner usw., jede Zeile ist dort erklärt) und einmal bewusst auf den Pi schieben.',c:'cp .env.sample .env\n# .env im Editor ausfüllen\nscp .env $REMOTE_USER@$REMOTE_HOST:/opt/uschi2026/.env'},
+ {t:'Neustart und erster Test',p:'Nach dem Neustart startet Uschi von selbst. Im Browser <code>http://klaus.local:3000</code> öffnen und ein paar Module durchschalten. Achte dabei auf Flackern: Jedes Modul mindestens eine Minute ansehen.',c:'ssh $REMOTE_USER@$REMOTE_HOST sudo reboot\n# danach:\nssh $REMOTE_USER@$REMOTE_HOST systemctl status uschi2026\nssh $REMOTE_USER@$REMOTE_HOST journalctl -u uschi2026 -f'},
+];
+document.getElementById('sw').innerHTML=sw.map((s,i)=>`<li class="step">
+  <div class="num">${i+1}</div>
+  <div><h3>${s.t}</h3><p>${s.p}</p>${s.c?`<div class="code"><button type="button" data-c="${i}">Kopieren</button><pre>${s.c.replace(/\\n/g,'\n')}</pre></div>`:''}</div>
+</li>`).join('')+`<li class="step"><div class="num">↻</div><div><h3>Später: Änderungen aufspielen</h3><p>Neue Versionen kommen mit einem Befehl auf den Pi. Er kopiert die Quellen, baut auf dem Pi und startet den Dienst neu, wenn nötig.</p><div class="code"><button type="button" data-c="u">Kopieren</button><pre>./deploy/push.sh</pre></div></div></li>`;
+document.getElementById('sw').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;const t=b.nextElementSibling.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent='Kopiert';setTimeout(()=>b.textContent='Kopieren',1500)},()=>{b.textContent='Nicht möglich'})});
 }
 </script>
 </body>

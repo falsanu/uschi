@@ -59,6 +59,11 @@ export const HUD_MODULES = [
   "unifi",
   "unifidetail",
   "soccer",
+  // #78: table and top scorers per league, single pages for custom HUDs
+  "soccer-table-bl1",
+  "soccer-table-bl2",
+  "soccer-scorers-bl1",
+  "soccer-scorers-bl2",
   "school",
   "untis",
   "untis-plan",

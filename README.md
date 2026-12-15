@@ -36,7 +36,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | News footer ticker (top 3 headlines, scrolling strip below the module) | per module, e.g. `hud`, `school`, `soccer` | optional `NEWS_FOOTER_<MODULE>` per module |
 | Status footer (live fluidd + washing one-liners like „Waschen: Baumwolle Rest 42 min", scrolling strip; falls through to the news feed when nothing is active) | per module (module name, e.g. `school` for the `hudschool` route) | `STATUS_FOOTER_<MODULE>=fluidd,washing`, optional `NEWS_FOOTER_<MODULE>` as idle fallthrough |
 | Tasks: weekly chores per kid (split screen) + personal todo lists (fed via the web UI) | `tasks`, chores also in `hudschool` | – |
-| Soccer results bl1/bl2 (openligaDB) | `soccer`, in `hud` | – |
+| Soccer bl1/bl2 (openligaDB): per league matchday (5 s) → table (8 s, all 18 in two columns, zones colored) → top 9 scorers (5 s); the favorite team's match, table row and scorers in white | `soccer` (all six pages), matchday also in `hud`; single pages `soccer-bl1/bl2`, `soccer-table-bl1/bl2`, `soccer-scorers-bl1/bl2` for custom HUDs | optional `SOCCER_FAVORITE_TEAM` (default `Hertha`, empty = off) |
 | Image slideshow | `imageslider` | `IMAGE_FOLDER` |
 | Animated pixel-art GIFs (local folder, optionally filled from Giphy) | `pixelgifs`, one gif slot in the `hudschool` rotation | `PIXEL_GIF_FOLDER`, optional `GIPHY_API_KEY`, `GIPHY_QUERY` |
 | Word of the day (DWDS „Artikel des Tages") | `wordoftheday` | optional `WORD_OF_THE_DAY_URL` (defaults to DWDS) |

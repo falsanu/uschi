@@ -1,6 +1,7 @@
 import axios from "axios";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 import { replaceUmlaute, drawTextLine } from "@uschi/shared";
+import { isFavorite, FAVORITE_WHITE, TEXT_BLUE } from "./soccerstandings.js";
 
 type MatchResult = { pointsTeam1: number; pointsTeam2: number };
 type Goal = { scoreTeam1?: number; scoreTeam2?: number };
@@ -25,12 +26,16 @@ export class SoccerModule implements Module {
   private font: FontInstance;
   private smallFont: FontInstance;
   private fetcher: (league: string) => Promise<MatchData[]>;
+  /** The favorite team's match is drawn in white (#78). */
+  private favorite?: string;
 
   constructor(
     league: string,
     fonts: { textFont: FontInstance; smallFont: FontInstance },
-    fetcher?: (league: string) => Promise<MatchData[]>
+    fetcher?: (league: string) => Promise<MatchData[]>,
+    favorite?: string
   ) {
+    this.favorite = favorite;
     this.league = league;
     this.name = `soccer-${league}`;
     this.font = fonts.textFont;
@@ -80,7 +85,6 @@ export class SoccerModule implements Module {
     const top = area.y + nameHeight + 1;
     const boxHeight = Math.floor((area.height - nameHeight - 1) / this.matchDay.length);
     renderer.font(this.smallFont);
-    renderer.fgColor(0x075078);
 
     const half = renderer.width() / 2;
     this.matchDay.forEach((match, i) => {
@@ -101,6 +105,14 @@ export class SoccerModule implements Module {
 
       const team1 = (match.team1.shortName || match.team1.teamName).trim();
       const team2 = (match.team2.shortName || match.team2.teamName).trim();
+      const favorite = isFavorite(
+        this.favorite,
+        match.team1.teamName,
+        match.team1.shortName,
+        match.team2.teamName,
+        match.team2.shortName
+      );
+      renderer.fgColor(favorite ? FAVORITE_WHITE : TEXT_BLUE);
 
       renderer.drawText(goals1, half - this.smallFont.stringWidth(goals1), y0);
       renderer.drawText(team1, half - this.smallFont.stringWidth(team1) - this.smallFont.stringWidth(goals1), y0);

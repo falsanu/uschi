@@ -44,6 +44,7 @@ const SERVICES: Record<string, string> = {
   soccer: "DisplayService:soccer",
   bvg: "DisplayService:bvg",
   fluidd: "DisplayService:fluidd",
+  webcam: "DisplayService:webcam",
   spotify: "DisplayService:spotify",
   washing: "DisplayService:washing",
   unifi: "DisplayService:unifi",

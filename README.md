@@ -27,6 +27,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Calendar | in `hud` / `hudschool` rotation | `CALENDAR_URL` |
 | BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
 | 3D print status (Snapmaker U1 via Fluidd/Moonraker) | `fluidd`, in `hud` | `FLUIDD_URL`, optional `MOONRAKER_API_KEY` |
+| 3D printer camera live (snapshot every ~3 s, crop-to-fill, full panel; wakes the camera, „Kamera aus" when stale) | `webcam` | `FLUIDD_URL` (URL discovered via Moonraker), optional `WEBCAM_URL` override |
 | UniFi network status („Netzwerk OK" + clients vs. alarm; always-on footer line) | `unifi`, in `hud` | `UNIFI_HOST`, `UNIFI_API_KEY` |
 | UniFi network dashboard (status-page layout: WAN latency + public IP, ISP, clients, live traffic, speedtest) | `unifidetail` | `UNIFI_HOST`, `UNIFI_API_KEY` |
 | Spotify now playing (artist, title, cover pixel art, progress bar; idle line when nothing plays) | `spotify`, in `hud` only while a track exists (ADR-0006) | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN` |

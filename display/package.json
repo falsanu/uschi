@@ -13,6 +13,7 @@
     "@uschi/shared": "*",
     "tslib": "^2",
     "axios": "^1.4.0",
+    "jpeg-js": "^0.4.4",
     "ts-ics": "^1.6.5"
   },
   "devDependencies": {

@@ -96,6 +96,7 @@ const BUILTIN_ROUTES = [
   'soccer',
   'bvg',
   'fluidd',
+  'webcam',
   'spotify',
   'washing',
   'unifi',

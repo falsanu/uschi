@@ -91,21 +91,30 @@ struct RootView: View {
     // shared by the Todos and Tasks screens: one roster, one load
     @StateObject private var tasksModel: TasksViewModel
     @StateObject private var videoModel: VideoModel
+    // the "Ein" flow of the unreachable states (#48), shared by all screens
+    @StateObject private var powerModel: PowerOnModel
 
     init(client: UschiClient) {
         self.client = client
         _tasksModel = StateObject(wrappedValue: TasksViewModel(client: client))
         _videoModel = StateObject(wrappedValue: VideoModel(client: client))
+        _powerModel = StateObject(wrappedValue: PowerOnModel(
+            powerSwitch: makePowerSwitch(),
+            probe: { (try? await client.ping()) != nil }
+        ))
     }
 
     var body: some View {
         // iPad (regular width): sidebar like the reference app;
         // iPhone (compact): tab bar
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            sidebarLayout
-        } else {
-            tabLayout
+        Group {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                sidebarLayout
+            } else {
+                tabLayout
+            }
         }
+        .environmentObject(powerModel)
     }
 
     private var tabLayout: some View {

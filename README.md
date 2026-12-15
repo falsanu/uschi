@@ -79,6 +79,33 @@ project is generated headless via
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) - `ios/project.yml` is
 the source of truth, the generated `.xcodeproj` is gitignored.
 
+**Power on via Apple Home (#48).** The Pi hangs on a smart plug named
+**„Uschi“** in Apple Home. The start page checks on open, pull-to-refresh,
+return from the background and after a failed module tap whether the
+webserver answers (6 s request timeout). Only when it does not, the app
+reads the plug over HomeKit - so the HomeKit permission prompt never
+appears while the Pi runs - and shows a card above the modules:
+
+| Plug | Card |
+| --- | --- |
+| off | „Uschi ist aus“ with **Ein** |
+| on | „Uschi antwortet nicht“ with **Erneut prüfen** (Ein would change nothing) |
+| unreadable (no access, no home, no device „Uschi“) | „Uschi nicht erreichbar“ with **Ein** |
+
+**Ein** switches the plug on, then polls the webserver every 2 s for up
+to 90 s (wall time) while the card shows the boot progress; it
+disappears once Uschi answers. Errors (no access, device not found, no
+power control) appear in red under the button. The settings screen
+offers the same button after a failed connection test; Tasks and Todos
+only point to the start page. HomeKit needs the
+`com.apple.developer.homekit` entitlement
+(`ios/UschiApp/Resources/UschiApp.entitlements`) and
+`NSHomeKitUsageDescription`; both work with the free personal team. The
+plug name is the constant `PowerOnModel.deviceName`. Native macOS has no
+HomeKit, so the menu bar app has no Ein button. Before switching the
+plug off, shut the Pi down cleanly (`sudo shutdown -h now`) to protect
+the SD card.
+
 The interface follows the checked-in specification
 [`docs/Uschi-Design/USCHI_IOS_DESIGN.md`](docs/Uschi-Design/USCHI_IOS_DESIGN.md)
 (dark-only, native controls, lime AccentColor asset; reference captures

@@ -24,7 +24,7 @@ struct TasksScreenView: View {
             ContentUnavailableView(
                 "Aufgaben nicht erreichbar",
                 systemImage: "wifi.exclamationmark",
-                description: Text("Keine Verbindung zum Uschi-Server. Verbindung in den Einstellungen prüfen.")
+                description: Text("Keine Verbindung zum Uschi-Server. Ist Uschi aus, lässt sie sich auf der Startseite einschalten.")
             )
         case .loaded:
             form

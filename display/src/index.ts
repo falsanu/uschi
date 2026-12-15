@@ -11,6 +11,7 @@ import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
 import { BvgModule } from "./modules/bvg.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
+import { WebcamModule, MoonrakerWebcamClient } from "./modules/webcam.js";
 import { UnifiModule, UnifiProxyClient } from "./modules/unifi.js";
 import { UnifiDetailModule } from "./modules/unifidetail.js";
 import { AmbienceModule } from "./modules/ambience.js";
@@ -337,6 +338,19 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
         fonts.textFont
       );
   }
+  // webcam (issue #64): the printer camera, full panel; the snapshot
+  // URL is discovered via Moonraker, WEBCAM_URL only overrides it
+  if (process.env.FLUIDD_URL || process.env.WEBCAM_URL) {
+    registry["webcam"] = () =>
+      new WebcamModule(
+        fonts.textFont,
+        new MoonrakerWebcamClient(
+          (process.env.FLUIDD_URL ?? process.env.WEBCAM_URL) as string,
+          process.env.MOONRAKER_API_KEY,
+          process.env.WEBCAM_URL
+        )
+      );
+  }
   // unifi (issue #29): the route shows the overview („Netzwerk OK" or
   // alarm); registered only with host + API key set
   if (unifiConfigured()) {
@@ -503,10 +517,18 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
    * without a child respawn. Children come from the same registry as
    * the built-in routes, cached per HUD+module: re-activating a HUD
    * pauses and resumes its children instead of refetching everything.
-   * draw, video, screensaver, lava and campfire own the full panel, a hud never
+   * draw, video, screensaver, lava, campfire and webcam own the full panel, a hud never
    * rotates itself - those are rejected here, unknown names likewise.
    */
-  const NOT_ROTATABLE = new Set(["hud", "draw", "screensaver", "video", "lava", "campfire"]);
+  const NOT_ROTATABLE = new Set([
+    "hud",
+    "draw",
+    "screensaver",
+    "video",
+    "lava",
+    "campfire",
+    "webcam",
+  ]);
   const childCache = new Map<string, Module>();
   const hudsFile = () => runtimeDataFile("huds.json");
   const resolveDynamic = (name: string): (() => Module) | undefined => {

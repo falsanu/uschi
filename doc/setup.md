@@ -101,6 +101,7 @@ Uschi reads a single environment file at the repo root: `/opt/uschi2026/.env`
 ```bash
 FLUIDD_URL=http://IP-OF-PRINTER:7125
 # MOONRAKER_API_KEY=YOURMOONRAKERAPIKEY (optional; only sent when set)
+# WEBCAM_URL=http://IP-OF-PRINTER/server/files/camera/monitor.jpg (optional override; webcam discovers it via FLUIDD_URL)
 BVG_STATIONS="900140017 900141506"
 IMAGE_FOLDER="/absolute/path/on/raspberry/with/trailing/slash/"
 PIXEL_GIF_FOLDER="/absolute/path/on/raspberry/with/trailing/slash/"
@@ -129,7 +130,7 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # Optional:
 # PORT=3000
 # Display shown when the host starts; uses the frontend route names
-# (hud, hudschool, soccer, bvg, fluidd, spotify, washing, unifi,
+# (hud, hudschool, soccer, bvg, fluidd, webcam, spotify, washing, unifi,
 # unifidetail, lava, campfire, newsticker, kidsnews, imageslider,
 # pixelgifs, screensaver, schimpfolino, jokeoftheday, draw, video).
 # The startup display from the /huds page wins over this (#58).
@@ -244,6 +245,14 @@ Modules and their frontend routes:
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
 - `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;
   optional `MOONRAKER_API_KEY`)
+- `webcam` — the printer's built-in camera live, full panel (issue #64).
+  The printer serves no stream, only a JPEG the camera rewrites every
+  ~3 s while its monitor runs: the module polls it, crops it to fill
+  192x128 and wakes the camera (`camera.start_monitor` over the
+  Moonraker websocket) on every route entry and, with a 60 s
+  cooldown, whenever the picture is stale. A frame older than 30 s
+  shows „Kamera aus". The snapshot URL comes from Moonraker's webcam
+  list (`FLUIDD_URL`); `WEBCAM_URL` overrides it. Never in a rotation.
 - `unifi` — network overview of the UniFi OS console (issue #29):
   „Netzwerk OK" with the client count vs. alarm when a subsystem is
   not ok (WAN down first of all); always in the `hud` rotation, plus an

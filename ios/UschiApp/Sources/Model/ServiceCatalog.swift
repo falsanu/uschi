@@ -34,6 +34,7 @@ let serviceGroups: [ServiceGroup] = [
         ServiceEntry(route: "tasks", label: "Tasks", icon: "checklist"),
         ServiceEntry(route: "washing", label: "Waschmaschine", icon: "washer"),
         ServiceEntry(route: "fluidd", label: "Fluidd", icon: "printer"),
+        ServiceEntry(route: "webcam", label: "Druckerkamera", icon: "web.camera"),
         ServiceEntry(route: "spotify", label: "Spotify", icon: "music.note"),
         ServiceEntry(route: "unifi", label: "Netz", icon: "wifi.router"),
         ServiceEntry(route: "unifidetail", label: "Netz-Details", icon: "chart.bar"),

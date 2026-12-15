@@ -9,6 +9,9 @@ import SwiftUI
 struct ModulesView: View {
     @Environment(\.uschiClient) private var client
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    // #48: is Uschi on? The card offers "Ein" when not
+    @EnvironmentObject private var power: PowerOnModel
 
     @State private var busyRoute: String?
     @State private var activeRoute: String?
@@ -30,6 +33,9 @@ struct ModulesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    PowerOnCard {
+                        huds = (try? await client.fetchHuds()) ?? huds
+                    }
                     ForEach(groups) { group in
                         VStack(alignment: .leading, spacing: 10) {
                             GroupDivider(title: group.title)
@@ -71,10 +77,20 @@ struct ModulesView: View {
                 }
             }
             .task {
+                async let check: Void = power.refresh()
                 huds = (try? await client.fetchHuds()) ?? []
+                await check
             }
             .refreshable {
+                async let check: Void = power.refresh()
                 huds = (try? await client.fetchHuds()) ?? huds
+                await check
+            }
+            // back from the background: Uschi may have been switched
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task { await power.refresh() }
+                }
             }
         }
     }
@@ -102,6 +118,7 @@ struct ModulesView: View {
                 activeRoute = entry.route
             } catch {
                 failureText = "\(entry.label) konnte nicht gestartet werden: \(error.localizedDescription)"
+                await power.refresh() // maybe Uschi is off: show the card
             }
         }
     }

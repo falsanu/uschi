@@ -35,6 +35,8 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSHomeKitUsageDescription</key>
+	<string>Uschi schaltet ihre Steckdose „Uschi“ in Apple Home ein, wenn der Raspberry Pi nicht erreichbar ist.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

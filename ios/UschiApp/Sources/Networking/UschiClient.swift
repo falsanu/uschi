@@ -67,9 +67,15 @@ final class UschiClient {
         return request
     }
 
+    /// Reads that decide "reachable or not" give up quickly: with klaus
+    /// off nobody answers, and the 60 s URLSession default kept the
+    /// screens on their spinner instead of the "Ein" button (#48).
+    static let reachabilityTimeout: TimeInterval = 6
+
     func tasksRequest() throws -> URLRequest {
         var request = URLRequest(url: tasksURL())
         request.httpMethod = "GET"
+        request.timeoutInterval = Self.reachabilityTimeout
         return request
     }
 
@@ -191,6 +197,7 @@ final class UschiClient {
             .appendingPathComponent("api")
             .appendingPathComponent("status"))
         request.httpMethod = "GET"
+        request.timeoutInterval = Self.reachabilityTimeout
         return request
     }
 

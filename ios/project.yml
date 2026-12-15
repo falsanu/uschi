@@ -38,6 +38,8 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: UschiApp/Resources/Info.plist
+        # #48: HomeKit, to power the "Uschi" smart plug when klaus is down
+        CODE_SIGN_ENTITLEMENTS: UschiApp/Resources/UschiApp.entitlements
         ENABLE_PREVIEWS: YES
         DEVELOPMENT_ASSET_PATHS: ""
         # USCHI_IOS_DESIGN.md: one blue AccentColor asset in the catalog
@@ -49,6 +51,7 @@ targets:
         CFBundleShortVersionString: "2.8.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
+        NSHomeKitUsageDescription: "Uschi schaltet ihre Steckdose „Uschi“ in Apple Home ein, wenn der Raspberry Pi nicht erreichbar ist."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

@@ -52,6 +52,12 @@ struct SettingsScreenView: View {
                     .disabled(isRunning)
 
                     statusRow
+
+                    // #48: unreachable - offer to power the Pi on
+                    if case .failed = testState {
+                        PowerOnControls { testConnection() }
+                            .frame(maxWidth: .infinity)
+                    }
                 } header: {
                     Text("Verbindungsstatus")
                 }

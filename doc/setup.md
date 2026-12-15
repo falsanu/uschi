@@ -241,7 +241,19 @@ Modules and their frontend routes:
   `display/data/lesson-plans.json` (edit + push + re-switch, no rebuild).
   The rotation also hosts the weekly chores screen and one animated gif
   slot (`pixelgifs`) per pass.
-- `soccer` — league results, bl1 and bl2 alternating
+- `soccer` — per league (bl1, then bl2) three pages (issue #78): the
+  current matchday (5 s), the table (8 s; all 18 teams on one
+  page in two columns of 9, 4x6 font: rank in its zone color - green
+  Champions League / promotion, orange relegation playoff, red
+  relegation - short name, goal difference, points) and the top 9
+  scorers (5 s, shared ranks for equal goals). The favorite team
+  (`SOCCER_FAVORITE_TEAM`, default `Hertha`, matched as part of the
+  team name; empty switches it off) is drawn in white: its match, its
+  table row and its scorers. OpenLigaDB's scorer list has no club, so
+  the club comes from the season's match data (hourly, ~400 KB). The
+  single pages are routes of their own for custom HUDs
+  (`soccer-table-bl1`, `soccer-scorers-bl2`, ...); the `hud` rotation
+  keeps the matchday only.
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
 - `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;
   optional `MOONRAKER_API_KEY`)

@@ -9,6 +9,7 @@ import { WeatherWidget, WeatherModule } from "./modules/weather.js";
 import { WeatherWeekModule } from "./modules/weatherweek.js";
 import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
+import { SoccerTableModule, SoccerScorersModule } from "./modules/soccerstandings.js";
 import { BvgModule } from "./modules/bvg.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
 import { WebcamModule, MoonrakerWebcamClient } from "./modules/webcam.js";
@@ -141,6 +142,19 @@ function pixelGifQuery(): string {
  * Guarded like pixelGifQuery; the module normalizes an unknown face
  * back to digital.
  */
+/**
+ * The team highlighted in white on the soccer pages (#78): matched as
+ * a case-insensitive part of the team name. Default Hertha; set
+ * SOCCER_FAVORITE_TEAM= (empty) to switch the highlight off.
+ */
+function soccerFavorite(): string | undefined {
+  const value = process.env.SOCCER_FAVORITE_TEAM;
+  if (value === undefined) {
+    return "Hertha";
+  }
+  return value.trim() || undefined;
+}
+
 function watchface(): string {
   try {
     const face = JSON.parse(fs.readFileSync(runtimeDataFile("watchface.json"), "utf8"))?.watchface;
@@ -318,13 +332,28 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
     registry["untis-homework"] = untisRoute("untis-homework", ["homework"]);
     registry["untis-exams"] = untisRoute("untis-exams", ["exams"]);
   }
-  registry["soccer-bl1"] = () => new SoccerModule("bl1", fonts);
-  registry["soccer-bl2"] = () => new SoccerModule("bl2", fonts);
-  // both leagues, alternating 5s each
+  // #78: the favorite team is highlighted on every soccer page
+  const favorite = soccerFavorite();
+  const matchday = (league: string) => new SoccerModule(league, fonts, undefined, favorite);
+  const table = (league: string) => new SoccerTableModule(league, fonts, { favorite });
+  const scorers = (league: string) => new SoccerScorersModule(league, fonts, { favorite });
+  registry["soccer-bl1"] = () => matchday("bl1");
+  registry["soccer-bl2"] = () => matchday("bl2");
+  registry["soccer-table-bl1"] = () => table("bl1");
+  registry["soccer-table-bl2"] = () => table("bl2");
+  registry["soccer-scorers-bl1"] = () => scorers("bl1");
+  registry["soccer-scorers-bl2"] = () => scorers("bl2");
+  // per league matchday -> table -> scorers (#78); the table holds
+  // 18 rows of small print, so it stays 8 s instead of 5
+  const TABLE_SECONDS = 8;
   registry["soccer"] = () =>
     new RotationModule("soccer", [
-      new SoccerModule("bl1", fonts),
-      new SoccerModule("bl2", fonts),
+      matchday("bl1"),
+      { module: table("bl1"), seconds: TABLE_SECONDS },
+      scorers("bl1"),
+      matchday("bl2"),
+      { module: table("bl2"), seconds: TABLE_SECONDS },
+      scorers("bl2"),
     ]);
   if (process.env.BVG_STATIONS) {
     registry["bvg"] = () =>
@@ -505,8 +534,9 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
         new CalendarModule(process.env.CALENDAR_URL as string, fonts.textFont)
       );
     }
-    children.push(new SoccerModule("bl1", fonts));
-    children.push(new SoccerModule("bl2", fonts));
+    // hud keeps the matchday only (#78), favorite highlighted
+    children.push(matchday("bl1"));
+    children.push(matchday("bl2"));
     children.push(...perKidSchool());
     return new RotationModule("hud", children);
   };

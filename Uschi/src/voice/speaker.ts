@@ -33,6 +33,9 @@ export const aplay: PlayFile = (file, device) =>
  */
 export const ECHO_MS = 3000;
 
+/** breath between the chime and the answer */
+const CHIME_PAUSE_MS = 250;
+
 export interface SpeakerOptions {
   /** the ALSA device, re-resolved per utterance (USB card plugged in later) */
   device: () => string | null;
@@ -62,7 +65,7 @@ export class Speaker {
   async chime(): Promise<void> {
     this.pending++;
     const result = this.queue.then(() => this.playChime(this.options.device()));
-    this.queue = result.finally(() => {
+    this.queue = result.then(() => undefined).finally(() => {
       this.pending--;
       this.silentSince = this.now();
     });
@@ -70,15 +73,17 @@ export class Speaker {
   }
 
   /** Never throws: a broken chime must not cost the answer. */
-  private async playChime(device: string | null): Promise<void> {
+  private async playChime(device: string | null): Promise<boolean> {
     const chime = this.options.chime;
     if (!chime || !fs.existsSync(chime)) {
-      return;
+      return false;
     }
     try {
       await this.play(chime, device);
+      return true;
     } catch (error: any) {
       console.error("[voice] chime failed:", error?.message ?? error);
+      return false;
     }
   }
 
@@ -103,7 +108,9 @@ export class Speaker {
       try {
         fs.writeFileSync(file, wav);
         const device = this.options.device();
-        await this.playChime(device);
+        if (await this.playChime(device)) {
+          await new Promise((resolve) => setTimeout(resolve, CHIME_PAUSE_MS));
+        }
         await this.play(file, device);
         return true;
       } catch (error: any) {

@@ -165,6 +165,31 @@ describe("MicLoop", () => {
     strict.stop();
   });
 
+  it("does not wake up from Uschi's own voice", async () => {
+    let speaking: () => Promise<boolean> = async () => true;
+    const posts: any[] = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: { python: "python3", script: "wakeword.py", model: "m", threshold: 0.3 },
+      speaking: () => speaking(),
+      post: async (path, body) => void (path === "/api/voice/banner" && posts.push(body)),
+      spawn: fakeProcess,
+    });
+    loop.start();
+    loop.onChunk(chunk(3000));
+    loop.onWake("wake m 0.9");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(posts).toEqual([]);
+    // the webserver does not answer: better listen than be deaf
+    speaking = async () => {
+      throw new Error("timeout");
+    };
+    loop.onWake("wake m 0.9");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(posts[0]).toMatchObject({ kind: "listening" });
+    loop.stop();
+  });
+
   it("reports a hanging wake-word helper and recovers", async () => {
     const procs: any[] = [];
     const ears: boolean[] = [];

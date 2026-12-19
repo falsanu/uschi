@@ -38,6 +38,10 @@ export default class Voice extends Command {
       wakeword: wakewordFrom(process.env),
       vad: Number.isFinite(threshold) && threshold > 0 ? { threshold } : {},
       sensitivity: () => new VoiceSettings(VOICE_SETTINGS_FILE).sensitivity(),
+      speaking: async () => {
+        const response = await fetch(`${base}/api/voice`, { signal: AbortSignal.timeout(1000) });
+        return ((await response.json()) as { speaking?: boolean }).speaking === true;
+      },
       post: async (route, body, contentType) => {
         const isAudio = Buffer.isBuffer(body);
         const response = await fetch(`${base}${route}`, {

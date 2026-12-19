@@ -27,28 +27,43 @@ export const aplay: PlayFile = (file, device) =>
     );
   });
 
+/**
+ * After playback the Pi's mic may still report a wake word from Uschi's
+ * own voice: the helper lags, and the level window looks back 2.5 s.
+ */
+export const ECHO_MS = 3000;
+
 export interface SpeakerOptions {
   /** the ALSA device, re-resolved per utterance (USB card plugged in later) */
   device: () => string | null;
   play?: PlayFile;
   tmpDir?: string;
+  now?: () => number;
 }
 
 export class Speaker {
   private queue: Promise<void> = Promise.resolve();
   private pending = 0;
   private counter = 0;
+  private silentSince = -Infinity;
+  private now: () => number;
   private play: PlayFile;
   private tmpDir: string;
 
   constructor(private options: SpeakerOptions) {
     this.play = options.play ?? aplay;
+    this.now = options.now ?? Date.now;
     this.tmpDir = options.tmpDir ?? os.tmpdir();
   }
 
   /** Utterances waiting or playing right now. */
   queued(): number {
     return this.pending;
+  }
+
+  /** Uschi talks, or did a moment ago: what the mic hears may be herself. */
+  speaking(): boolean {
+    return this.pending > 0 || this.now() - this.silentSince < ECHO_MS;
   }
 
   /**
@@ -68,6 +83,7 @@ export class Speaker {
         return false;
       } finally {
         this.pending--;
+        this.silentSince = this.now();
         fs.rm(file, { force: true }, () => {});
       }
     };

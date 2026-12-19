@@ -36,6 +36,8 @@ export interface MicLoopOptions {
   sensitivity?: () => number;
   /** POST to the local webserver; resolves when it answered */
   post(path: string, body: Buffer | object, contentType?: string): Promise<void>;
+  /** is Uschi talking? Then a wake word is her own voice (answers to the apps, /api/say) */
+  speaking?: () => Promise<boolean>;
   spawn?: (command: string, args: string[]) => ChildProcess;
   /** after an utterance, wake words are ignored this long */
   cooldownMs?: number;
@@ -154,6 +156,27 @@ export class MicLoop {
       console.log(`[voice] ignored, too quiet: ${line} (level ${level} < ${minLevel})`);
       return;
     }
+    if (this.options.speaking) {
+      void this.wakeUnlessSpeaking(this.options.speaking, line, level);
+    } else {
+      this.wakeUp(line, level);
+    }
+  }
+
+  private async wakeUnlessSpeaking(
+    speaking: () => Promise<boolean>,
+    line: string,
+    level: number
+  ): Promise<void> {
+    // a webserver that does not answer must not make her deaf
+    if (await speaking().catch(() => false)) {
+      console.log(`[voice] ignored, Uschi is speaking: ${line} (level ${level})`);
+    } else if (!this.stopped) {
+      this.wakeUp(line, level);
+    }
+  }
+
+  private wakeUp(line: string, level: number): void {
     console.log(`[voice] wake word: ${line} (level ${level})`);
     this.listen();
   }

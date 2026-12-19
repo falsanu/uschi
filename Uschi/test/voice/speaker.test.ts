@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as fs from "fs";
-import { Speaker } from "../../src/voice/speaker";
+import { ECHO_MS, Speaker } from "../../src/voice/speaker";
 
 describe("Speaker", () => {
   it("plays utterances strictly one after the other (FIFO)", async () => {
@@ -29,6 +29,27 @@ describe("Speaker", () => {
     releases[1]();
     expect(await second).toBe(true);
     expect(speaker.queued()).toBe(0);
+  });
+
+  it("counts as speaking until the echo is gone", async () => {
+    let now = 1000;
+    let release = () => {};
+    const speaker = new Speaker({
+      device: () => null,
+      now: () => now,
+      play: () => new Promise((resolve) => (release = resolve)),
+    });
+    expect(speaker.speaking()).toBe(false);
+    const played = speaker.enqueue(Buffer.from("a"));
+    await new Promise((r) => setTimeout(r, 5));
+    now += 60_000; // however long the answer is
+    expect(speaker.speaking()).toBe(true);
+    release();
+    await played;
+    now += ECHO_MS - 1;
+    expect(speaker.speaking()).toBe(true);
+    now += 1;
+    expect(speaker.speaking()).toBe(false);
   });
 
   it("survives a failing player and keeps the queue moving", async () => {

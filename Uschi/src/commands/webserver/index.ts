@@ -664,6 +664,8 @@ export default class Webserver extends Command {
       wakeword: process.env.USCHI_WAKEWORD_MODEL || null,
       chattiness: chattinessFrom(process.env.USCHI_CHATTY),
       queued: speaker.queued(),
+      /** she talks (or just did): the mic process ignores wake words */
+      speaking: speaker.speaking(),
     });
     app.get("/api/voice", (req: Request, res: Response) => {
       res.json(voiceStatus());

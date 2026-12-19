@@ -14,9 +14,11 @@ Lautschrift, 20 % von sechs deutschen Piper-Stimmen. Das deutsche
 `de_DE-mls-medium` (236 Sprecher) taugt nicht: kurze Phrasen sind
 unverständlich und bis zu 6 s lang, das Trainingsfenster hat 2 s.
 
-> Stand: Der Ablauf lief am 19.12.2026 im Kleinen lokal durch (Python 3.13,
-> CPU, 200 Clips, künstliche Hintergrunddaten) bis zur fertigen `.onnx`. Ein
-> voller Lauf in Colab und die Erkennung echter Stimmen stehen noch aus.
+> Stand 19.12.2026: In Colab trainiert und auf klaus eingeschaltet, mit
+> Schwelle 0,3. Jans Stimme löst aus (Werte 0,32–0,99). Test mit künstlichen
+> Stimmen: 8 von 27 bei Schwelle 0,5, 13 von 27 bei 0,3, bei starkem Rauschen
+> 0; keine Fehlauslösung in 7,6 min Text, aber „Hey Sushi" und „Uschi" allein
+> wecken oft. Offen: andere Stimmen, Fernseher, Dauerbetrieb.
 
 ## Ablauf
 
@@ -274,7 +276,7 @@ Ordner nach `/opt/uschi2026/wakeword/hey_uschi.onnx`, dann in die `.env`
 ```
 USCHI_WAKEWORD_MODEL=/opt/uschi2026/wakeword/hey_uschi.onnx
 USCHI_WAKEWORD_PYTHON=/opt/uschi2026/.venv-voice/bin/python
-USCHI_WAKEWORD_THRESHOLD=0.5
+USCHI_WAKEWORD_THRESHOLD=0.3
 ```
 
 Nach `sudo systemctl restart uschi2026` meldet das Log
@@ -282,6 +284,6 @@ Nach `sudo systemctl restart uschi2026` meldet das Log
 `[voice] wake word: wake hey_uschi 0.87`.
 
 Feinjustierung: wacht Uschi bei Fernsehen oder Gesprächen auf,
-`USCHI_WAKEWORD_THRESHOLD` auf 0,6–0,7 heben, oder neu trainieren mit
+`USCHI_WAKEWORD_THRESHOLD` auf 0,5–0,7 heben, oder neu trainieren mit
 `max_negative_weight` 3000 statt 1500 (Zelle 10). Reagiert sie zu selten,
-Schwelle auf 0,4 senken oder `n_samples` auf 4000 erhöhen.
+mit `n_samples` 4000 neu trainieren.

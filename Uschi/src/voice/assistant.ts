@@ -1,4 +1,5 @@
 import { matchFastPath } from "./fast-path.js";
+import { describeModules, routeFor } from "./modules.js";
 import type { ChatMessage, MistralVoice, ToolCall, ToolDefinition } from "./mistral-voice.js";
 
 /**
@@ -52,7 +53,9 @@ export function systemPrompt(chattiness: Chattiness, persons: string[], routes: 
     PERSONA[chattiness],
     "Nutze die Werkzeuge, wenn der Wunsch etwas tun soll (Todo anlegen, abhaken, Anzeige starten, Nachricht zeigen, Status).",
     "Bevor du ein Todo abhakst, hol dir mit list_todos die Nummer.",
-    `Startbare Anzeigen: ${routes.join(", ")}.`,
+    "Startbare Anzeigen, jeweils Name und was sie zeigt:",
+    describeModules(routes),
+    "Fragt jemand nach etwas, das eine dieser Anzeigen zeigt und das du nicht selbst weißt, starte sie mit start_service und sag, dass du sie zeigst. Erfinde keine Werte: Was auf der Anzeige steht, siehst du nicht.",
     "Wenn du etwas nicht kannst, sag das ehrlich in einem Satz.",
     "Behaupte nie, etwas getan zu haben, das du nicht mit einem Werkzeug ausgeführt hast.",
     "Die Spracherkennung verhört sich manchmal: Klingt der Wunsch unsinnig oder unklar, frag kurz nach, statt zu raten.",
@@ -109,7 +112,7 @@ export const TOOLS: ToolDefinition[] = [
       description: "Startet eine Anzeige auf der LED-Matrix (oder 'off' zum Ausschalten).",
       parameters: {
         type: "object",
-        properties: { name: { type: "string", description: "Name der Anzeige" } },
+        properties: { name: { type: "string", description: "Name der Anzeige aus der Liste, zum Beispiel fluidd" } },
         required: ["name"],
       },
     },
@@ -258,9 +261,10 @@ export class VoiceAssistant {
           return { ok: true, result: this.host.completeTodo(person, Number(args.id)) };
         }
         case "start_service": {
-          const route = String(args.name ?? "").trim().toLowerCase();
-          if (route !== "off" && !this.host.routes().includes(route)) {
-            return { ok: false, result: `unbekannte Anzeige: ${route}` };
+          const name = String(args.name ?? "");
+          const route = routeFor(name, [...this.host.routes(), "off"]);
+          if (!route) {
+            return { ok: false, result: `unbekannte Anzeige: ${name}` };
           }
           const ok = await this.safeStart(route);
           return { ok, result: ok ? `gestartet: ${route}` : "Start fehlgeschlagen" };

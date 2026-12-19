@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { matchFastPath, normalizeUtterance } from "../../src/voice/fast-path";
+import { matchFastPath } from "../../src/voice/fast-path";
+import { normalizeUtterance } from "../../src/voice/normalize";
 
-const ROUTES = ["hud", "hudschool", "soccer", "campfire", "lava", "watchfaces", "jokeoftheday", "tasks", "untis"];
+const ROUTES = ["hud", "hudschool", "soccer", "campfire", "lava", "watchfaces", "jokeoftheday", "tasks", "untis", "fluidd", "washing"];
 
 describe("fast path", () => {
   it("normalizes punctuation and case", () => {
@@ -18,6 +19,11 @@ describe("fast path", () => {
     ["Uschi starte hudschool", "hudschool"],
     ["Uschi zeig mir einen Witz", "jokeoftheday"],
     ["Uschi starte Stundenplan", "untis"],
+    ["Zeig mir den Druckstatus", "fluidd"],
+    ["Druckstatus", "fluidd"],
+    ["Uschi, Druckstatus bitte!", "fluidd"],
+    ["Zeig die 3D-Drucker an", "fluidd"],
+    ["Die Wäsche", "washing"],
   ])("%s -> %s", (text, route) => {
     expect(matchFastPath(text, ROUTES)?.route).toBe(route);
   });
@@ -30,6 +36,7 @@ describe("fast path", () => {
     expect(matchFastPath("Uschi füge Milch zu Jans Todo-Liste hinzu", ROUTES)).toBeNull();
     expect(matchFastPath("Wie wird das Wetter morgen?", ROUTES)).toBeNull();
     expect(matchFastPath("starte das Wetter für morgen", ROUTES)).toBeNull();
+    expect(matchFastPath("Wie lange braucht der Druck noch?", ROUTES)).toBeNull();
     expect(matchFastPath("starte Raketen", ROUTES)).toBeNull();
   });
 

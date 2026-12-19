@@ -54,7 +54,7 @@ describe("Speaker", () => {
     expect(speaker.speaking()).toBe(false);
   });
 
-  it("plays the chime first, and answers without it when it is missing or broken", async () => {
+  it("chimes only on request, and a missing or broken chime is harmless", async () => {
     const chime = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "chime-")), "chime.wav");
     const played: string[] = [];
     let broken = false;
@@ -62,19 +62,20 @@ describe("Speaker", () => {
       device: () => null,
       chime,
       play: async (file) => {
-        if (file === chime && broken) throw new Error("bad wav");
+        if (broken) throw new Error("bad wav");
         played.push(file === chime ? "chime" : fs.readFileSync(file, "utf8"));
       },
     });
-    await speaker.enqueue(Buffer.from("a"));
+    await speaker.chime(); // no file yet
     fs.writeFileSync(chime, "x");
-    await speaker.enqueue(Buffer.from("b"));
-    broken = true;
-    expect(await speaker.enqueue(Buffer.from("c"))).toBe(true);
-    expect(played).toEqual(["a", "chime", "b", "c"]);
-    broken = false;
+    await speaker.enqueue(Buffer.from("a"));
+    expect(played).toEqual(["a"]);
     await speaker.chime();
-    expect(played.at(-1)).toBe("chime");
+    broken = true;
+    await speaker.chime();
+    broken = false;
+    await speaker.enqueue(Buffer.from("b"));
+    expect(played).toEqual(["a", "chime", "b"]);
     expect(speaker.queued()).toBe(0);
   });
 

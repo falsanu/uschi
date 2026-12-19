@@ -33,15 +33,12 @@ export const aplay: PlayFile = (file, device) =>
  */
 export const ECHO_MS = 3000;
 
-/** breath between the chime and the answer */
-const CHIME_PAUSE_MS = 250;
-
 export interface SpeakerOptions {
   /** the ALSA device, re-resolved per utterance (USB card plugged in later) */
   device: () => string | null;
   play?: PlayFile;
   tmpDir?: string;
-  /** a short WAV played before every utterance, skipped while it does not exist */
+  /** a short WAV for chime(), skipped while it does not exist */
   chime?: string;
   now?: () => number;
 }
@@ -65,25 +62,23 @@ export class Speaker {
   async chime(): Promise<void> {
     this.pending++;
     const result = this.queue.then(() => this.playChime(this.options.device()));
-    this.queue = result.then(() => undefined).finally(() => {
+    this.queue = result.finally(() => {
       this.pending--;
       this.silentSince = this.now();
     });
     await this.queue;
   }
 
-  /** Never throws: a broken chime must not cost the answer. */
-  private async playChime(device: string | null): Promise<boolean> {
+  /** Never throws: a broken chime must not stop the queue. */
+  private async playChime(device: string | null): Promise<void> {
     const chime = this.options.chime;
     if (!chime || !fs.existsSync(chime)) {
-      return false;
+      return;
     }
     try {
       await this.play(chime, device);
-      return true;
     } catch (error: any) {
       console.error("[voice] chime failed:", error?.message ?? error);
-      return false;
     }
   }
 
@@ -107,11 +102,7 @@ export class Speaker {
     const run = async (): Promise<boolean> => {
       try {
         fs.writeFileSync(file, wav);
-        const device = this.options.device();
-        if (await this.playChime(device)) {
-          await new Promise((resolve) => setTimeout(resolve, CHIME_PAUSE_MS));
-        }
-        await this.play(file, device);
+        await this.play(file, this.options.device());
         return true;
       } catch (error: any) {
         console.error("[voice] playback failed:", error?.message ?? error);

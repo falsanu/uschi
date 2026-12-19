@@ -25,7 +25,7 @@ export const FAVORITE_WHITE = 0xffffff;
 const ZONE_UP = 0x1f9d3a; // Champions League / promotion
 const ZONE_PLAYOFF = 0xd98a00; // relegation playoff
 const ZONE_DOWN = 0xc12a22; // relegation
-const RANK_GRAY = 0x5a5a5a;
+export const RANK_GRAY = 0x5a5a5a; // also the matchday's kickoff time (#102)
 
 /** Short names too long for a table column, in their usual short form. */
 const SHORTER_NAMES: Record<string, string> = {

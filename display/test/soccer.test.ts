@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LIVE_GREEN, SoccerModule, scoreParts } from "../src/modules/soccer";
-import { FAVORITE_WHITE, LEAGUE_RED, TEXT_BLUE } from "../src/modules/soccerstandings";
+import { FAVORITE_WHITE, LEAGUE_RED, RANK_GRAY, TEXT_BLUE } from "../src/modules/soccerstandings";
 import { GOAL_HIGHLIGHT_MS, IDLE_POLL_MS, LIVE_POLL_MS, MatchData } from "../src/modules/livescore";
 
 const KICKOFF = Date.parse("2026-12-19T12:00:00Z");
@@ -116,5 +116,28 @@ describe("SoccerModule", () => {
     } as any;
     soccer.draw(renderer, { x: 0, y: 0, width: 192, height: 100 } as any);
     expect(texts).toContain(" 1 :");
+  });
+
+  it("draws the kickoff time in gray, the teams in the row color", async () => {
+    const now = KICKOFF - 60 * MIN;
+    const soccer = new SoccerModule("bl2", fonts, async () => [match()], "Hertha", () => now);
+    await soccer.start();
+    soccer.stop();
+    const drawn: Array<[string, number]> = [];
+    let color = 0;
+    const renderer = {
+      font: () => renderer,
+      fgColor: (value: number) => {
+        color = value;
+        return renderer;
+      },
+      drawText: (text: string) => drawn.push([text, color]),
+      width: () => 192,
+    } as any;
+    soccer.draw(renderer, { x: 0, y: 0, width: 192, height: 100 } as any);
+    expect(drawn).toContainEqual([" Sa 13", RANK_GRAY]);
+    expect(drawn).toContainEqual([":00 ", RANK_GRAY]);
+    expect(drawn).toContainEqual(["St. Pauli", FAVORITE_WHITE]);
+    expect(drawn).toContainEqual(["Hertha", FAVORITE_WHITE]);
   });
 });

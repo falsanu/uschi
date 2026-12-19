@@ -1,6 +1,6 @@
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 import { replaceUmlaute, drawTextLine } from "@uschi/shared";
-import { isFavorite, FAVORITE_WHITE, TEXT_BLUE, LEAGUE_RED } from "./soccerstandings.js";
+import { isFavorite, FAVORITE_WHITE, TEXT_BLUE, LEAGUE_RED, RANK_GRAY } from "./soccerstandings.js";
 import {
   GoalTracker,
   MatchData,
@@ -24,7 +24,7 @@ export const LIVE_GREEN = 0x1f9d3a;
  * polled every minute (else every 10 min, see livescore.ts). Row colors,
  * strongest first: a goal in the last 2 min red, a live match green,
  * the favorite white (#78), everything else blue. A match before
- * kickoff shows its kickoff („Sa 15:30") in place of the score.
+ * kickoff shows its kickoff („Sa 15:30") in gray in place of the score.
  */
 export class SoccerModule implements Module {
   readonly name: string;
@@ -126,11 +126,15 @@ export class SoccerModule implements Module {
       const [goals1, goals2] = scoreParts(match, now);
       const team1 = (match.team1.shortName || match.team1.teamName).trim();
       const team2 = (match.team2.shortName || match.team2.teamName).trim();
-      renderer.fgColor(this.rowColor(match, now));
+      const rowColor = this.rowColor(match, now);
+      // the kickoff time in gray, the teams keep the row color (#102)
+      const middleColor = score(match, now) ? rowColor : RANK_GRAY;
 
+      renderer.fgColor(middleColor);
       renderer.drawText(goals1, half - this.smallFont.stringWidth(goals1), y0);
-      renderer.drawText(team1, half - this.smallFont.stringWidth(team1) - this.smallFont.stringWidth(goals1), y0);
       renderer.drawText(goals2, half, y0);
+      renderer.fgColor(rowColor);
+      renderer.drawText(team1, half - this.smallFont.stringWidth(team1) - this.smallFont.stringWidth(goals1), y0);
       renderer.drawText(team2, half + this.smallFont.stringWidth(goals2), y0);
     });
   }

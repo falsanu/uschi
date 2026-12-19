@@ -107,6 +107,17 @@ describe("HudsStore", () => {
     expect(store.create(weekendHud()).id).toBe("wochenende");
   });
 
+  it("accepts the live matchday of one league as a HUD module (#102)", () => {
+    const store = new HudsStore(file);
+    const hud = store.create({
+      ...weekendHud(),
+      modules: [{ module: "soccer-bl2", seconds: 30 }],
+      footer: { kind: "status", sources: ["team"] },
+    });
+    expect(hud.modules).toEqual([{ module: "soccer-bl2", seconds: 30 }]);
+    expect(hud.footer).toEqual({ kind: "status", sources: ["team"] });
+  });
+
   it("validates the footer kinds", () => {
     const store = new HudsStore(file);
     expect(() => store.create({ ...weekendHud(), footer: { kind: "feed" } })).toThrow(/url/);

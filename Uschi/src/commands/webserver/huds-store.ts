@@ -59,6 +59,9 @@ export const HUD_MODULES = [
   "unifi",
   "unifidetail",
   "soccer",
+  // #102: the live matchday per league, single pages for custom HUDs
+  "soccer-bl1",
+  "soccer-bl2",
   // #78: table and top scorers per league, single pages for custom HUDs
   "soccer-table-bl1",
   "soccer-table-bl2",

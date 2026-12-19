@@ -65,6 +65,8 @@ const CATALOG: Array<{ module: string; label: string }> = [
   { module: 'unifi', label: 'Netz (UniFi)' },
   { module: 'unifidetail', label: 'Netz-Details (UniFi)' },
   { module: 'soccer', label: 'Soccer' },
+  { module: 'soccer-bl1', label: 'Soccer: Spiele 1. BL (live)' },
+  { module: 'soccer-bl2', label: 'Soccer: Spiele 2. BL (live)' },
   { module: 'soccer-table-bl1', label: 'Soccer: Tabelle 1. BL' },
   { module: 'soccer-table-bl2', label: 'Soccer: Tabelle 2. BL' },
   { module: 'soccer-scorers-bl1', label: 'Soccer: Torschützen 1. BL' },

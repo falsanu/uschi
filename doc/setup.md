@@ -252,7 +252,8 @@ Modules and their frontend routes:
   table row and its scorers. OpenLigaDB's scorer list has no club, so
   the club comes from the season's match data (hourly, ~400 KB). The
   single pages are routes of their own for custom HUDs
-  (`soccer-table-bl1`, `soccer-scorers-bl2`, ...); the `hud` rotation
+  (`soccer-bl1`/`soccer-bl2` = the live matchday of one league (#102),
+  `soccer-table-bl1`, `soccer-scorers-bl2`, ...); the `hud` rotation
   keeps the matchday only.
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
 - `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;

@@ -110,6 +110,7 @@ export class MicLoop {
 
   private async finish(state: "done" | "no-speech"): Promise<void> {
     const wav = this.recorder?.wav();
+    console.log(`[voice] recording ${state}, loudest level ${Math.round(this.recorder?.peak ?? 0)}`);
     this.recorder = null;
     if (!this.options.wakeword) {
       this.stopCapture(); // on-demand mode: free the mic again
@@ -152,11 +153,14 @@ export class MicLoop {
     capture.stdout?.on("data", (chunk: Buffer) => this.onChunk(chunk));
     capture.on("error", (error) => console.error("[voice] arecord failed to start:", error.message));
     capture.on("exit", (code) => {
-      if (this.capture === capture) {
+      // stopCapture() clears this.capture before the kill: arecord then
+      // exits 1 ("interrupted system call"), which is no mic failure
+      const intentional = this.capture !== capture;
+      if (!intentional) {
         this.capture = null;
       }
-      if (this.stopped || code === null || code === 0) {
-        return; // our own stop (SIGTERM) or a clean end
+      if (this.stopped || intentional || code === null || code === 0) {
+        return;
       }
       console.error(`[voice] arecord exited ${code}: ${stderr.trim()}`);
       void this.banner("Kein Mikrofon", "error");

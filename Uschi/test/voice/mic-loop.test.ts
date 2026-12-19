@@ -8,8 +8,9 @@ function fakeProcess() {
   proc.stdout = new PassThrough();
   proc.stderr = new PassThrough();
   proc.stdin = new PassThrough();
+  // like arecord: a SIGTERM mid-read exits 1 ("interrupted system call")
   proc.kill = () => {
-    proc.emit("exit", null, "SIGTERM");
+    proc.emit("exit", 1, null);
     return true;
   };
   return proc;
@@ -52,6 +53,27 @@ describe("MicLoop", () => {
     expect((voicePost?.body as Buffer).toString("ascii", 0, 4)).toBe("RIFF");
     expect(posts[0]).toMatchObject({ path: "/api/voice/banner", body: { kind: "listening" } });
     expect(loop.listen()).toBe(true); // idle again
+    // freeing the mic on purpose is no "Kein Mikrofon"
+    expect(posts.some((p) => p.body?.kind === "error")).toBe(false);
+  });
+
+  it("reports a mic that fails on its own", async () => {
+    const procs: any[] = [];
+    const posts: any[] = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: null,
+      post: async (_path, body) => void posts.push(body),
+      spawn: () => {
+        const proc = fakeProcess();
+        procs.push(proc);
+        return proc;
+      },
+    });
+    loop.listen();
+    procs[0].emit("exit", 1, null);
+    expect(posts.at(-1)).toMatchObject({ kind: "error", text: "Kein Mikrofon" });
+    expect(loop.listen()).toBe(true); // back to idle
   });
 
   it("wake word: feeds the helper and starts a recording on 'wake'", async () => {

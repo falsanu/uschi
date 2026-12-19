@@ -23,6 +23,8 @@ export interface WakewordConfig {
   script: string;
   model: string;
   threshold: number;
+  /** how loud the wake word must be (RMS); default: twice the speech threshold */
+  minLevel?: number;
 }
 
 export interface MicLoopOptions {
@@ -139,12 +141,13 @@ export class MicLoop {
     if (Date.now() < this.quietUntil) {
       return;
     }
-    // the model sometimes fires on mere room noise: nobody can have said
-    // the wake word when nothing reached the speech threshold
+    // the model often fires on room noise and faint sounds: a wake word
+    // only counts when something clearly louder than that was heard
     const level = Math.round(Math.max(0, ...this.levels.map((l) => l.level)));
-    const threshold = this.options.vad?.threshold ?? DEFAULT_VAD.threshold;
-    if (level < threshold) {
-      console.log(`[voice] ignored in silence: ${line} (level ${level} < ${threshold})`);
+    const minLevel =
+      this.options.wakeword?.minLevel ?? 2 * (this.options.vad?.threshold ?? DEFAULT_VAD.threshold);
+    if (level < minLevel) {
+      console.log(`[voice] ignored, too quiet: ${line} (level ${level} < ${minLevel})`);
       return;
     }
     console.log(`[voice] wake word: ${line} (level ${level})`);

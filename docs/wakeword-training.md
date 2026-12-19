@@ -20,7 +20,8 @@ unverständlich und bis zu 6 s lang, das Trainingsfenster hat 2 s.
 > 0; keine Fehlauslösung in 7,6 min Text, aber „Hey Sushi" und „Uschi" allein
 > wecken oft. Im stillen Raum löst das Modell auf klaus rund 15-mal pro
 > Minute aus (Werte bis 0,88); `mic-loop.ts` verwirft Treffer, wenn der Pegel
-> davor unter `USCHI_VAD_THRESHOLD` lag („ignored in silence" im Log). Ein
+> davor unter `USCHI_WAKEWORD_MIN_LEVEL` lag (Standard: das Doppelte von
+> `USCHI_VAD_THRESHOLD`; „ignored, too quiet" im Log). Ein
 > nächstes Training braucht daher stille Aufnahmen dieses Mikrofons als
 > Gegenbeispiele. Offen: andere Stimmen, Fernseher, Dauerbetrieb.
 

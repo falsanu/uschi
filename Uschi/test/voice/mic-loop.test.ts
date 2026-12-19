@@ -110,6 +110,11 @@ describe("MicLoop", () => {
     helper.stdout.write("wake hey_jarvis 0.81\n");
     await new Promise((r) => setTimeout(r, 5));
     expect(posts).toHaveLength(0);
+    // faint sounds above the speech threshold (500) are not enough
+    loop.onChunk(chunk(900));
+    helper.stdout.write("wake hey_jarvis 0.81\n");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(posts).toHaveLength(0);
     // speech longer than 2.5 s ago does not count either
     loop.onChunk(chunk(3000));
     for (let i = 0; i < 26; i++) loop.onChunk(chunk(10));

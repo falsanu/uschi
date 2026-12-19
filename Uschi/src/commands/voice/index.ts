@@ -14,12 +14,14 @@ export function wakewordFrom(env: NodeJS.ProcessEnv): WakewordConfig | null {
     return null;
   }
   const threshold = Number(env.USCHI_WAKEWORD_THRESHOLD);
+  const minLevel = Number(env.USCHI_WAKEWORD_MIN_LEVEL);
   return {
     python: env.USCHI_WAKEWORD_PYTHON?.trim() || "python3",
     // Uschi/dist/commands/voice -> Uschi/voice/wakeword.py
     script: path.resolve(import.meta.dirname, "..", "..", "..", "voice", "wakeword.py"),
     model,
     threshold: Number.isFinite(threshold) && threshold > 0 && threshold < 1 ? threshold : 0.5,
+    ...(Number.isFinite(minLevel) && minLevel > 0 && { minLevel }),
   };
 }
 

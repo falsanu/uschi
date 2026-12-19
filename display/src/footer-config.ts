@@ -20,7 +20,7 @@ export function parseStatusSources(value: string): string[] {
     .split(",")
     .map((source) => source.trim().toLowerCase())
     .filter(Boolean);
-  const knownSources = ["fluidd", "washing", "unifi"];
+  const knownSources = ["fluidd", "washing", "unifi", "team"];
   const known = sources.filter((source) => knownSources.includes(source));
   if (known.length !== sources.length) {
     const dropped = sources.filter((source) => !knownSources.includes(source));
@@ -34,7 +34,7 @@ export function parseStatusSources(value: string): string[] {
 /**
  * The footer configuration for a route, evaluated fresh on every switch:
  * kids news headlines (KIDSNEWS_FOOTER_<MODULE>) win over live status
- * one-liners (STATUS_FOOTER_<MODULE>=fluidd,washing,unifi), which win
+ * one-liners (STATUS_FOOTER_<MODULE>=fluidd,washing,unifi,team), which win
  * over an RSS feed (NEWS_FOOTER_<MODULE>). A configured feed under a
  * status footer becomes its idle fallthrough, not a conflict.
  */

@@ -242,11 +242,12 @@ function validateFooter(footer: any): HudFooter | undefined {
     case "status": {
       const sources = Array.isArray(footer.sources)
         ? footer.sources.filter(
-            (source: unknown) => source === "fluidd" || source === "washing" || source === "unifi"
+            (source: unknown) =>
+              source === "fluidd" || source === "washing" || source === "unifi" || source === "team"
           )
         : [];
       if (!sources.length) {
-        throw new ValidationError("a status footer needs fluidd, washing and/or unifi");
+        throw new ValidationError("a status footer needs fluidd, washing, unifi and/or team");
       }
       return { kind: "status", sources };
     }

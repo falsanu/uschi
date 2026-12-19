@@ -112,7 +112,7 @@ describe("HudsStore", () => {
     expect(() => store.create({ ...weekendHud(), footer: { kind: "feed" } })).toThrow(/url/);
     expect(() =>
       store.create({ ...weekendHud(), footer: { kind: "status", sources: [] } })
-    ).toThrow(/fluidd, washing and\/or unifi/);
+    ).toThrow(/fluidd, washing, unifi and\/or team/);
     expect(() =>
       store.create({ ...weekendHud(), footer: { kind: "telepathy" } as any })
     ).toThrow(/kids, feed or status/);

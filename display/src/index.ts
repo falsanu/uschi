@@ -37,6 +37,7 @@ import { DrawModule } from "./modules/draw.js";
 import { ModuleDispatcher } from "./dispatcher.js";
 import { footerConfigFor } from "./footer-config.js";
 import { StatusFooterService, type StatusSource } from "./modules/statusfooter.js";
+import { TeamLiveScore } from "./modules/livescore.js";
 
 /**
  * The Display: the single child process that hosts all Modules (ADR-0008).
@@ -661,6 +662,12 @@ async function main(): Promise<void> {
                 process.env.UNIFI_API_KEY
               )
             : warnMissingFooterEnv("unifi", "UNIFI_HOST")
+          : undefined,
+        // #102: the favorite's live score; dark with SOCCER_FAVORITE_TEAM= (empty)
+        teamScore: sources.includes("team")
+          ? soccerFavorite()
+            ? new TeamLiveScore(soccerFavorite() as string)
+            : warnMissingFooterEnv("team", "SOCCER_FAVORITE_TEAM")
           : undefined,
       }),
     header,

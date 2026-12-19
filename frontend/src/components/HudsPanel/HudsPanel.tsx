@@ -501,6 +501,7 @@ export function HudsPanel() {
                   <Checkbox value="fluidd" label="Fluidd (3D-Druck)" />
                   <Checkbox value="washing" label="Waschmaschine" />
                   <Checkbox value="unifi" label="Netz (UniFi)" />
+                  <Checkbox value="team" label="Livescore Lieblingsverein" />
                 </Group>
               </Checkbox.Group>
             )}

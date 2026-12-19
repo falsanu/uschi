@@ -109,8 +109,11 @@ GERMAN_VOICES = {paths!r}
 # GPU nur, wenn onnxruntime sie wirklich anbietet (sonst CPU, reicht für kurze Clips)
 import onnxruntime as _ort
 _PIPER_CUDA = "CUDAExecutionProvider" in _ort.get_available_providers()
-_piper_load = PiperVoice.load
-PiperVoice.load = staticmethod(lambda m, use_cuda=False, **kw: _piper_load(m, use_cuda=_PIPER_CUDA, **kw))
+# idempotent: a reload of this module must not wrap the wrapper (RecursionError)
+if not hasattr(PiperVoice, "_uschi_load"):
+    PiperVoice._uschi_load = staticmethod(PiperVoice.load)
+    PiperVoice.load = staticmethod(
+        lambda m, use_cuda=False, **kw: PiperVoice._uschi_load(m, use_cuda=_PIPER_CUDA, **kw))
 
 def generate_samples(text, output_dir, model=None, **kwargs):
     for key in ("batch_size", "auto_reduce_batch_size", "slerp_weights", "verbose"):
@@ -122,19 +125,20 @@ for f in ['/content/piper-sample-generator/generate_samples.py',
     assert os.path.exists(f), (f'{f} fehlt: Zelle 2 (Clone repos) und die Patch-Zelle '
                                '(Patch A–E) müssen VOR dieser Zelle laufen')
     src = open(f).read()
-    if MARK not in src:
-        open(f, 'a').write(OVERRIDE)
+    if MARK in src:  # an older version of this patch: replace it
+        src = src[:src.index(MARK)].rstrip() + '\n'
+    with open(f, 'w') as out:
+        out.write(src + OVERRIDE)
     print('  patched', f)
 ```
 
 ## Hörprobe
 
 ```python
-import sys, glob, shutil, importlib
+import sys, glob, shutil
 import IPython.display as ipd
 sys.path.insert(0, '/content/piper-sample-generator')
 import generate_samples as gs
-importlib.reload(gs)
 
 shutil.rmtree('/content/preview', ignore_errors=True)
 # sechs der 236 mls-Sprecher ...

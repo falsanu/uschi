@@ -2,6 +2,7 @@ import { Command } from "@oclif/core";
 import dotenv from "dotenv";
 import path from "path";
 import { captureDevice } from "../../voice/audio-device.js";
+import { VoiceSettings, VOICE_SETTINGS_FILE } from "../../voice/voice-settings.js";
 import { MicLoop, WakewordConfig } from "../../voice/mic-loop.js";
 
 // same .env as the webserver (the host spawns this process from Uschi/)
@@ -36,6 +37,7 @@ export default class Voice extends Command {
       device: captureDevice(),
       wakeword: wakewordFrom(process.env),
       vad: Number.isFinite(threshold) && threshold > 0 ? { threshold } : {},
+      sensitivity: () => new VoiceSettings(VOICE_SETTINGS_FILE).sensitivity(),
       post: async (route, body, contentType) => {
         const isAudio = Buffer.isBuffer(body);
         const response = await fetch(`${base}${route}`, {

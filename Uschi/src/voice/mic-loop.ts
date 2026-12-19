@@ -1,6 +1,7 @@
 import { spawn, ChildProcess } from "child_process";
 import * as readline from "readline";
 import { UtteranceRecorder, VadOptions, SAMPLE_RATE, DEFAULT_VAD, rms } from "./recording.js";
+import { DEFAULT_SENSITIVITY, wakeLevelFor } from "./voice-settings.js";
 
 /**
  * MicLoop (#2): the body of `uschi-cli voice`. It owns the USB mic:
@@ -23,7 +24,7 @@ export interface WakewordConfig {
   script: string;
   model: string;
   threshold: number;
-  /** how loud the wake word must be (RMS); default: twice the speech threshold */
+  /** how loud the wake word must be (RMS) at the default sensitivity; default: twice the speech threshold */
   minLevel?: number;
 }
 
@@ -31,6 +32,8 @@ export interface MicLoopOptions {
   device: string | null;
   wakeword: WakewordConfig | null;
   vad?: Partial<VadOptions>;
+  /** 1-10, asked on every wake word (see voice-settings.ts) */
+  sensitivity?: () => number;
   /** POST to the local webserver; resolves when it answered */
   post(path: string, body: Buffer | object, contentType?: string): Promise<void>;
   spawn?: (command: string, args: string[]) => ChildProcess;
@@ -144,8 +147,9 @@ export class MicLoop {
     // the model often fires on room noise and faint sounds: a wake word
     // only counts when something clearly louder than that was heard
     const level = Math.round(Math.max(0, ...this.levels.map((l) => l.level)));
-    const minLevel =
+    const base =
       this.options.wakeword?.minLevel ?? 2 * (this.options.vad?.threshold ?? DEFAULT_VAD.threshold);
+    const minLevel = wakeLevelFor(this.options.sensitivity?.() ?? DEFAULT_SENSITIVITY, base);
     if (level < minLevel) {
       console.log(`[voice] ignored, too quiet: ${line} (level ${level} < ${minLevel})`);
       return;

@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.8.0</string>
+	<string>2.9.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSAppTransportSecurity</key>
@@ -37,6 +37,8 @@
 	</dict>
 	<key>NSHomeKitUsageDescription</key>
 	<string>Uschi schaltet ihre Steckdose „Uschi“ in Apple Home ein, wenn der Raspberry Pi nicht erreichbar ist.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Gedrückt halten und mit Uschi sprechen: Die Aufnahme geht an deinen Raspberry Pi.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

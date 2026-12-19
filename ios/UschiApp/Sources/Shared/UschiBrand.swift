@@ -96,20 +96,28 @@ struct UschiLogo: View {
 }
 
 /// Logo plus "Uschi" in heavy type with the blue gradient, as in the
-/// header of the web frontend.
+/// header of the web frontend. With `listening` the dot sits between
+/// them: green while "Hey Uschi" works, red while it does not (#2).
 struct UschiWordmark: View {
     var logoSize: CGFloat = 32
     var font: Font = .title2
+    var listening: Bool?
 
     var body: some View {
         HStack(spacing: 8) {
             UschiLogo(size: logoSize)
+            if let listening {
+                Circle()
+                    .fill(listening ? Color.green : Color.red)
+                    .frame(width: 10, height: 10)
+            }
             Text("Uschi")
                 .font(font.weight(.black))
                 .foregroundStyle(UschiBrand.wordmarkGradient)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Uschi")
+        .accessibilityValue(listening.map { $0 ? "hört auf „Hey Uschi“" : "hört nicht zu" } ?? "")
         .accessibilityAddTraits(.isHeader)
     }
 }

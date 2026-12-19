@@ -11,6 +11,7 @@ struct MenuBarContentView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var autostart: AutostartController
     @ObservedObject var video: VideoModel
+    @ObservedObject var voice: VoiceModel
     @FocusState private var searchFocused: Bool
     @State private var showSettings = false
 
@@ -22,6 +23,10 @@ struct MenuBarContentView: View {
             header
                 .padding(.horizontal, 14)
                 .padding(.top, 12)
+                .padding(.bottom, 10)
+
+            voiceRow
+                .padding(.horizontal, 14)
                 .padding(.bottom, 10)
 
             searchField
@@ -64,13 +69,36 @@ struct MenuBarContentView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            UschiWordmark(logoSize: 28, font: .title2)
+            UschiWordmark(logoSize: 28, font: .title2, listening: voice.listening)
             Spacer()
             ModuleButton(entry: offEntry, destructive: true, active: model.isActive(offEntry)) {
                 Task { await model.select(offEntry.route) }
             }
             .frame(width: 74)
             .help("Alle Module ausschalten")
+        }
+    }
+
+    /// Push-to-talk with the Mac's microphone; next to it the switch for
+    /// Uschi's own ears on the Pi.
+    private var voiceRow: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                PushToTalkButton(model: voice, minHeight: 30, cornerRadius: 8)
+                if voice.hasEars {
+                    Button {
+                        Task { await voice.setMuted(!voice.muted) }
+                    } label: {
+                        Image(systemName: voice.muted ? "ear.trianglebadge.exclamationmark" : "ear")
+                            .frame(width: 22, height: 22)
+                    }
+                    .help(voice.muted ? "Uschi wieder zuhören lassen" : "Uschi soll nicht zuhören")
+                    .accessibilityLabel(voice.muted ? "Wieder zuhören" : "Nicht zuhören")
+                }
+            }
+            if !VoiceAnswerView.isEmpty(voice) {
+                VoiceAnswerView(model: voice)
+            }
         }
     }
 
@@ -269,6 +297,10 @@ struct MenuBarContentView: View {
                     .controlSize(.small)
                 if let error = autostart.errorText {
                     errorLine(error)
+                }
+                if voice.hasWakeword {
+                    SensitivitySlider(model: voice)
+                        .help("Wie leicht Uschi auf „Hey Uschi“ aufwacht")
                 }
             }
             HStack(spacing: 10) {

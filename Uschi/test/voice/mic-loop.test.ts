@@ -134,6 +134,37 @@ describe("MicLoop", () => {
     loop.stop();
   });
 
+  it("asks for the sensitivity on every wake word", () => {
+    let sensitivity = 7;
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: { python: "python3", script: "wakeword.py", model: "m", threshold: 0.3, minLevel: 400 },
+      sensitivity: () => sensitivity,
+      post: async () => {},
+      spawn: fakeProcess,
+    });
+    loop.start();
+    loop.onChunk(chunk(300));
+    loop.onWake("wake m 0.9");
+    sensitivity = 10; // limit 200 from now on
+    loop.onWake("wake m 0.9");
+    expect(loop.listen()).toBe(false); // the second one started a recording
+    loop.stop();
+
+    const strict = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: { python: "python3", script: "wakeword.py", model: "m", threshold: 0.3, minLevel: 400 },
+      sensitivity: () => 1,
+      post: async () => {},
+      spawn: fakeProcess,
+    });
+    strict.start();
+    strict.onChunk(chunk(1500));
+    strict.onWake("wake m 0.9");
+    expect(strict.listen()).toBe(true); // 1500 < 1600: was still idle
+    strict.stop();
+  });
+
   it("reports a hanging wake-word helper and recovers", async () => {
     const procs: any[] = [];
     const ears: boolean[] = [];

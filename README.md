@@ -52,7 +52,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Status: Uschi version + system state (hostname, IP, OS, CPU temp, RAM, uptime, keys in the house blue; the node version only via `GET /api/status`) and Mistral token consumption („Tokens: heute / total", only with `MISTRAL_API_KEY`), credits in the footer strip | `status`, also `GET /api/status` for frontends (there: `mistralTokensToday` / `mistralTokensTotal`, counted at the MistralClient seam into `data/mistral-tokens.json`) | `MISTRAL_API_KEY` only for the Tokens line (a `NEWS_FOOTER_STATUS` ticker displaces the credits) |
 | Custom HUDs (#58): own rotations defined in the web UI (`/huds`) - which modules, per-module seconds, footer (news/kids/status), startable from web, iOS and macOS; the startup display is configurable there too and wins over `START_SERVICE` | `hud/<id>`; built-in `hud` stays as fallback | none (persisted in `data/huds.json` on the Pi) |
 | Drawing & text via web interface | `draw` | – |
-| Voice (#2): Uschi speaks (Mistral TTS, German voice „Heidi", FIFO queue, `aplay` on the USB sound card) and listens - typed command, browser push-to-talk / audio upload, or the Pi's USB mic (push-to-talk via the web UI, optionally the local openWakeWord wake word „Hey Uschi", self-trained: [guide](docs/wakeword-training.md)). Speech goes through Mistral STT; „starte <Anzeige>" runs locally (works offline), everything else via Mistral tool calling (add/list/complete todos, start a display, status, message). Transcript and answer appear as a banner over every module. The „Nicht zuhören" button closes the Pi's mic until switched on again (survives restarts); a dot left of „Uschi" in the panel and web header is green while the wake word is active, red otherwise. Audio only over USB - the onboard audio stays off (ADR-0011) | web UI `/sprechen`; `POST /api/say {text}`, `POST /api/voice` (raw audio body), `POST /api/voice/text {text}`, `POST /api/listen`, `POST /api/voice/mute {muted}`, `GET /api/voice` | `MISTRAL_API_KEY`; optional `MISTRAL_TTS_VOICE`, `MISTRAL_TTS_MODEL`, `MISTRAL_STT_MODEL`, `USCHI_CHATTY`, `USCHI_AUDIO_DEVICE`, `USCHI_MIC_DEVICE`, `USCHI_VOICE=off`, `USCHI_VAD_THRESHOLD`, `USCHI_WAKEWORD_MODEL` + `USCHI_WAKEWORD_PYTHON` (see `.env.sample`) |
+| Voice (#2): Uschi speaks (Mistral TTS, German voice „Heidi", FIFO queue, `aplay` on the USB sound card) and listens - typed command, browser push-to-talk / audio upload, or the Pi's USB mic (push-to-talk via the web UI, optionally the local openWakeWord wake word „Hey Uschi", self-trained: [guide](docs/wakeword-training.md)). Speech goes through Mistral STT; „starte <Anzeige>" runs locally (works offline), everything else via Mistral tool calling (add/list/complete todos, start a display, status, message). Transcript and answer appear as a banner over every module. The „Nicht zuhören" button closes the Pi's mic until switched on again (survives restarts); a dot left of „Uschi" in the panel and web header is green while the wake word is active, red otherwise. A slider sets how loud „Hey Uschi" must be (1 only loud calls - 10 also quiet ones, default 7), effective at once. The iOS and macOS apps have hold-to-talk with their own microphone, the dot, the switch and the slider; hold-to-talk in the browser needs https (#104). Audio only over USB - the onboard audio stays off (ADR-0011) | web UI `/sprechen`; `POST /api/say {text}`, `POST /api/voice` (raw audio body), `POST /api/voice/text {text}`, `POST /api/listen`, `POST /api/voice/mute {muted}`, `POST /api/voice/sensitivity {sensitivity}`, `GET /api/voice` | `MISTRAL_API_KEY`; optional `MISTRAL_TTS_VOICE`, `MISTRAL_TTS_MODEL`, `MISTRAL_STT_MODEL`, `USCHI_CHATTY`, `USCHI_AUDIO_DEVICE`, `USCHI_MIC_DEVICE`, `USCHI_VOICE=off`, `USCHI_VAD_THRESHOLD`, `USCHI_WAKEWORD_MIN_LEVEL`, `USCHI_WAKEWORD_MODEL` + `USCHI_WAKEWORD_PYTHON` (see `.env.sample`) |
 
 ## Planned Features
 
@@ -103,6 +103,15 @@ plug name is the constant `PowerOnModel.deviceName`. Native macOS has no
 HomeKit, so the menu bar app has no Ein button. Before switching the
 plug off, shut the Pi down cleanly (`sudo shutdown -h now`) to protect
 the SD card.
+
+**Voice (#2).** "Halten zum Sprechen" sits at the
+bottom of the Module screen and on the "Sprechen" screen. While the button is held the app records
+16 kHz mono WAV (at most 30 s) and sends it to `POST /api/voice` on
+release; Uschi answers aloud on the Pi, the app shows what she heard and
+said. The "Sprechen" screen also has the switch for the Pi's microphone
+and the "Hey Uschi" sensitivity; the dot next to the wordmark shows
+whether the wake word is active. The first use asks for the microphone
+(`NSMicrophoneUsageDescription`).
 
 The interface follows the checked-in specification
 [`docs/Uschi-Design/USCHI_IOS_DESIGN.md`](docs/Uschi-Design/USCHI_IOS_DESIGN.md)
@@ -177,6 +186,14 @@ xcodebuild -project ios/UschiApp.xcodeproj -scheme UschiMenuBar \
 # appears in the menu bar
 open ios/build/Build/Products/Debug/UschiMenuBar.app
 ```
+
+**Voice (#2).** "Halten zum Sprechen" sits at the
+top of the window, the ear next to it switches the Pi's microphone. While the button is held the app records
+16 kHz mono WAV (at most 30 s) and sends it to `POST /api/voice` on
+release; Uschi answers aloud on the Pi, the app shows what she heard and
+said. The "Hey Uschi" sensitivity is in the settings (gear), the dot
+next to the wordmark shows whether the wake word is active. The first use asks for the microphone
+(`NSMicrophoneUsageDescription`).
 
 "Beim Anmelden starten" registers the app via `SMAppService.mainApp`
 (System Settings > General > Login Items). Headless smoke test

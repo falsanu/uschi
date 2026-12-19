@@ -19,7 +19,7 @@ import { Speaker } from "../../voice/speaker.js";
 import { VoiceAssistant, ToolHost, chattinessFrom } from "../../voice/assistant.js";
 import { VoiceService, BannerLine, ERROR_COLOR, TRANSCRIPT_COLOR } from "../../voice/voice-service.js";
 import { VoiceChild } from "../../voice/voice-child.js";
-import { MicMute } from "../../voice/mic-mute.js";
+import { VoiceSettings, VOICE_SETTINGS_FILE, validSensitivity } from "../../voice/voice-settings.js";
 import { Ears } from "../../voice/ears.js";
 import {
   parseVideoUrl,
@@ -622,9 +622,9 @@ export default class Webserver extends Command {
     // the mic process: on by default when a USB card with a mic is there,
     // USCHI_VOICE=off keeps the mic closed, so does the mute switch
     const voiceChild = new VoiceChild();
-    const micMute = new MicMute(path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "voice.json"));
+    const voiceSettings = new VoiceSettings(VOICE_SETTINGS_FILE);
     const ears = new Ears();
-    const listening = (): boolean => voiceChild.running() && !micMute.muted() && ears.listening();
+    const listening = (): boolean => voiceChild.running() && !voiceSettings.muted() && ears.listening();
     // the dot in the panel's header; repeated because a respawned display
     // child (off, video, crash) starts without knowing the state
     const sendEars = (): void => {
@@ -643,7 +643,7 @@ export default class Webserver extends Command {
       console.log("[voice] mic process disabled (USCHI_VOICE=off)");
     } else if (!captureDevice()) {
       console.log("[voice] no USB sound card: mic process not started");
-    } else if (micMute.muted()) {
+    } else if (voiceSettings.muted()) {
       console.log("[voice] muted: mic process not started");
     } else {
       startMic();
@@ -655,10 +655,12 @@ export default class Webserver extends Command {
       configured: mistralVoice.configured(),
       playbackDevice: playbackDevice(),
       captureDevice: captureDevice(),
-      micProcess: voiceChild.running() && !micMute.muted(),
-      muted: micMute.muted(),
+      micProcess: voiceChild.running() && !voiceSettings.muted(),
+      muted: voiceSettings.muted(),
       /** the wake word is active: "Hey Uschi" works right now */
       listening: listening(),
+      /** 1 (only loud calls) to 10 (also quiet ones) */
+      sensitivity: voiceSettings.sensitivity(),
       wakeword: process.env.USCHI_WAKEWORD_MODEL || null,
       chattiness: chattinessFrom(process.env.USCHI_CHATTY),
       queued: speaker.queued(),
@@ -675,7 +677,7 @@ export default class Webserver extends Command {
       }
       let failure: string | null = null;
       try {
-        micMute.set(muted);
+        voiceSettings.set({ muted });
       } catch (error: any) {
         failure = `could not persist the mute state: ${error?.message ?? error}`;
         console.error(`[voice] ${failure}`);
@@ -690,6 +692,23 @@ export default class Webserver extends Command {
       console.log(`[voice] mic ${muted ? "muted" : "unmuted"}`);
       showBanner([{ text: muted ? "Ich höre nicht zu" : "Ich höre wieder zu", color: TRANSCRIPT_COLOR }], 5);
       res.status(failure ? 500 : 200).json({ ...voiceStatus(), ...(failure && { error: failure }) });
+    });
+
+    // how easily "Hey Uschi" wakes her; the mic process reads it per wake word
+    app.post("/api/voice/sensitivity", (req: Request, res: Response): any => {
+      const sensitivity = req.body?.sensitivity;
+      if (!validSensitivity(sensitivity)) {
+        return res.status(400).json({ error: "sensitivity must be a whole number from 1 to 10" });
+      }
+      try {
+        voiceSettings.set({ sensitivity });
+      } catch (error: any) {
+        const failure = `could not persist the sensitivity: ${error?.message ?? error}`;
+        console.error(`[voice] ${failure}`);
+        return res.status(500).json({ ...voiceStatus(), error: failure });
+      }
+      console.log(`[voice] sensitivity ${sensitivity}`);
+      res.json(voiceStatus());
     });
 
     app.post("/api/say", async (req: Request, res: Response): Promise<any> => {
@@ -749,7 +768,7 @@ export default class Webserver extends Command {
 
     // push-to-talk on the Pi: the mic process records one utterance
     app.post("/api/listen", (req: Request, res: Response): any => {
-      if (micMute.muted()) {
+      if (voiceSettings.muted()) {
         return res.status(409).json({ error: "Zuhören ist ausgeschaltet" });
       }
       if (!voiceChild.running()) {

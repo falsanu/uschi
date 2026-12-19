@@ -64,6 +64,8 @@ struct ModuleButtonStyle: ButtonStyle {
     var destructive = false
     var active = false
     var cornerRadius: CGFloat = 8
+    /// finger down / finger up, for push-to-talk
+    var onPress: ((Bool) -> Void)?
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -72,6 +74,7 @@ struct ModuleButtonStyle: ButtonStyle {
         let pressed = configuration.isPressed
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return configuration.label
+            .onChange(of: pressed) { _, isPressed in onPress?(isPressed) }
             .foregroundStyle(destructive ? Color.white : Color.black)
             .background {
                 ZStack {

@@ -12,6 +12,7 @@ import {
   Button,
   FileButton,
   Group,
+  Slider,
   Stack,
   Text,
   Textarea,
@@ -27,6 +28,8 @@ interface VoiceStatus {
   captureDevice: string | null;
   micProcess: boolean;
   muted: boolean;
+  /** 1 (only loud calls) to 10 (also quiet ones) */
+  sensitivity: number;
   wakeword: string | null;
 }
 
@@ -141,6 +144,12 @@ export function VoicePanel() {
       setStatus(res.data);
     });
 
+  const saveSensitivity = (sensitivity: number) =>
+    run('sensitivity', async () => {
+      const res = await client.post('/api/voice/sensitivity', { sensitivity });
+      setStatus(res.data);
+    });
+
   return (
     <Stack gap="xs">
       {status?.captureDevice && (
@@ -163,9 +172,36 @@ export function VoicePanel() {
                 ? 'Das Mikrofon am Pi ist an.'
                 : 'Das Mikrofon am Pi läuft gerade nicht.'}
           </Text>
+          {status.wakeword && (
+            <>
+              <Text size="sm" fw={500} mt="xs" id="sensitivity-label">
+                Empfindlichkeit für „Hey Uschi“: {status.sensitivity}
+              </Text>
+              <Slider
+                aria-labelledby="sensitivity-label"
+                min={1}
+                max={10}
+                step={1}
+                label={null}
+                value={status.sensitivity}
+                onChange={(sensitivity) => setStatus({ ...status, sensitivity })}
+                onChangeEnd={saveSensitivity}
+              />
+              <Group justify="space-between">
+                <Text size="xs" c="dimmed">
+                  Nur lautes Rufen
+                </Text>
+                <Text size="xs" c="dimmed">
+                  Auch leises Rufen
+                </Text>
+              </Group>
+            </>
+          )}
         </>
       )}
-      <Title order={4}>Uschi spricht</Title>
+      <Title order={4} mt="md">
+        Uschi spricht
+      </Title>
       {status && !status.playbackDevice && (
         <Alert color="orange" p="xs">
           Keine USB-Soundkarte am Pi gefunden.

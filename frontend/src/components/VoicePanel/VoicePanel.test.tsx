@@ -14,6 +14,7 @@ const READY = {
   captureDevice: 'plughw:CARD=Device,DEV=0',
   micProcess: true,
   muted: false,
+  sensitivity: 7,
   wakeword: null,
 };
 
@@ -66,6 +67,19 @@ describe('VoicePanel', () => {
     await user.click(unmute);
     expect(post).toHaveBeenLastCalledWith('/api/voice/mute', { muted: false });
     expect(await screen.findByRole('button', { name: 'Nicht zuhören' })).toBeInTheDocument();
+  });
+
+  it('sets how easily "Hey Uschi" wakes her', async () => {
+    const user = userEvent.setup();
+    get.mockResolvedValue({ data: { ...READY, wakeword: 'hey_uschi.onnx' } });
+    post.mockResolvedValue({ data: { ...READY, wakeword: 'hey_uschi.onnx', sensitivity: 6 } });
+    render(<VoicePanel />);
+    const slider = await screen.findByRole('slider');
+    expect(slider).toHaveAttribute('aria-valuenow', '7');
+    slider.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(post).toHaveBeenLastCalledWith('/api/voice/sensitivity', { sensitivity: 6 });
+    expect(await screen.findByText(/Empfindlichkeit .*: 6/)).toBeInTheDocument();
   });
 
   it('warns when the Pi has no USB sound card', async () => {

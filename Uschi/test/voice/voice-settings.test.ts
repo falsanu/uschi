@@ -3,18 +3,37 @@ import { EventEmitter } from "events";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { MicMute } from "../../src/voice/mic-mute";
+import { VoiceSettings, validSensitivity, wakeLevelFor } from "../../src/voice/voice-settings";
 import { VoiceChild } from "../../src/voice/voice-child";
 
-describe("MicMute", () => {
+describe("VoiceSettings", () => {
   it("listens by default and remembers the switch across restarts", () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mute-")), "data", "voice.json");
-    const mute = new MicMute(file);
+    const mute = new VoiceSettings(file);
     expect(mute.muted()).toBe(false);
-    mute.set(true);
-    expect(new MicMute(file).muted()).toBe(true);
-    mute.set(false);
-    expect(new MicMute(file).muted()).toBe(false);
+    mute.set({ muted: true });
+    expect(new VoiceSettings(file).muted()).toBe(true);
+    mute.set({ muted: false });
+    expect(new VoiceSettings(file).muted()).toBe(false);
+  });
+});
+
+describe("sensitivity", () => {
+  it("defaults to 7 and is kept next to the mute switch", () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "voice-")), "voice.json");
+    fs.writeFileSync(file, JSON.stringify({ muted: true })); // written before the slider existed
+    const settings = new VoiceSettings(file);
+    expect(settings.sensitivity()).toBe(7);
+    settings.set({ sensitivity: 3 });
+    expect(new VoiceSettings(file).sensitivity()).toBe(3);
+    expect(new VoiceSettings(file).muted()).toBe(true);
+    fs.writeFileSync(file, JSON.stringify({ sensitivity: 99 }));
+    expect(new VoiceSettings(file).sensitivity()).toBe(7);
+  });
+
+  it("turns into the loudness a wake word needs", () => {
+    expect([1, 4, 7, 10].map((s) => wakeLevelFor(s, 400))).toEqual([1600, 800, 400, 200]);
+    expect([0, 11, 2.5, "5", null].some(validSensitivity)).toBe(false);
   });
 });
 

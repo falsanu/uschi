@@ -39,6 +39,9 @@ export interface MicLoopOptions {
 /** how far back a wake word may lie: the phrase itself plus the helper's lag */
 const WAKE_LEVEL_WINDOW_BYTES = 2.5 * SAMPLE_RATE * 2;
 
+/** this much unread audio (3 s) means the wake-word helper hangs or lags */
+const WAKE_MAX_BACKLOG_BYTES = 3 * SAMPLE_RATE * 2;
+
 /** how often the wake-word state is repeated to the webserver (see ears.ts) */
 const EARS_REPORT_MS = 10_000;
 
@@ -58,6 +61,8 @@ export class MicLoop {
   private wakeReady = false;
   /** arecord delivers audio */
   private hearing = false;
+  /** the helper does not keep up: audio is dropped until it does */
+  private lagging = false;
   private earsReported = false;
   private earsTimer: NodeJS.Timeout | null = null;
 
@@ -122,7 +127,11 @@ export class MicLoop {
       bytes -= this.levels.shift()!.bytes;
     }
     if (this.wake?.stdin?.writable) {
-      this.wake.stdin.write(chunk);
+      this.lagging = this.wake.stdin.writableLength > WAKE_MAX_BACKLOG_BYTES;
+      if (!this.lagging) {
+        this.wake.stdin.write(chunk);
+      }
+      this.earsChanged();
     }
   }
 
@@ -255,9 +264,13 @@ export class MicLoop {
     });
   }
 
+  private earsOpen(): boolean {
+    return this.wakeReady && this.hearing && !this.lagging;
+  }
+
   /** Tells the webserver whether "Hey Uschi" works right now (the header dot). */
   private earsChanged(): void {
-    if (this.options.wakeword && (this.wakeReady && this.hearing) !== this.earsReported) {
+    if (this.options.wakeword && this.earsOpen() !== this.earsReported) {
       this.reportEars();
     }
   }
@@ -266,7 +279,7 @@ export class MicLoop {
     if (this.stopped) {
       return;
     }
-    this.earsReported = this.wakeReady && this.hearing;
+    this.earsReported = this.earsOpen();
     // a lost report is repeated by the timer
     this.options.post("/api/voice/ears", { listening: this.earsReported }).catch(() => {});
   }

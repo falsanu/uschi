@@ -129,6 +129,37 @@ describe("MicLoop", () => {
     loop.stop();
   });
 
+  it("reports a hanging wake-word helper and recovers", async () => {
+    const procs: any[] = [];
+    const ears: boolean[] = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: { python: "python3", script: "wakeword.py", model: "hey_jarvis", threshold: 0.5 },
+      post: async (path, body: any) => {
+        if (path === "/api/voice/ears") ears.push(body.listening);
+      },
+      spawn: () => {
+        const proc = fakeProcess();
+        procs.push(proc);
+        return proc;
+      },
+    });
+    loop.start();
+    const helper = procs[0];
+    loop.onChunk(chunk(10));
+    helper.stdout.write("ready hey_jarvis threshold=0.5\n");
+    await new Promise((r) => setTimeout(r, 5));
+    for (let i = 0; i < 200; i++) loop.onChunk(chunk(10)); // 20 s nobody reads
+    expect(ears).toEqual([true, false]);
+    expect(helper.stdin.writableLength).toBeLessThan(110_000); // no endless backlog
+
+    helper.stdin.resume(); // it reads again
+    await new Promise((r) => setTimeout(r, 20));
+    loop.onChunk(chunk(10));
+    expect(ears).toEqual([true, false, true]);
+    loop.stop();
+  });
+
   it("without a mic it says so and does not spawn anything", () => {
     const posts: any[] = [];
     const loop = new MicLoop({ device: null, wakeword: null, post: async (_p, b) => void posts.push(b) });

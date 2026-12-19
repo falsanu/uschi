@@ -8,8 +8,9 @@ import { isFavorite } from "./soccerstandings.js";
  * function of the match data and the clock, except the two small
  * stateful helpers at the end (GoalTracker, TeamLiveScore).
  *
- * OpenLigaDB carries no live minute and no explicit "running" flag, so
- * the state comes from the clock: a match is live inside its match
+ * OpenLigaDB carries no live minute and no explicit "running" flag, and
+ * its live scores lag; espn.ts lays ESPN's live state over the matches
+ * (ADR-0014). Without that overlay the state comes from the clock: a match is live inside its match
  * window - from kickoff until matchIsFinished, at most MATCH_WINDOW_MS
  * (a match whose finish flag never arrives must not stay live forever).
  */
@@ -36,7 +37,13 @@ export type MatchData = {
   team2: Team;
   matchResults?: MatchResult[];
   goals: Goal[];
+  /** ESPN's live state laid over the match (espn.ts, ADR-0014). */
+  live?: LiveOverlay;
 };
+
+/** pre / in / post as ESPN reports it, the score and the match clock
+ * („37'", „HT", „90'+3'"), only while in play. */
+export type LiveOverlay = { state: "pre" | "in" | "post"; home: number; away: number; clock?: string };
 
 export type MatchState = "scheduled" | "live" | "finished";
 
@@ -60,6 +67,10 @@ export function kickoff(match: MatchData): number | undefined {
 export function matchState(match: MatchData, now: number): MatchState {
   if (match.matchIsFinished) {
     return "finished";
+  }
+  // the live source knows better than the clock (late kickoff, early end)
+  if (match.live) {
+    return match.live.state === "in" ? "live" : match.live.state === "post" ? "finished" : "scheduled";
   }
   const start = kickoff(match);
   if (start === undefined) {
@@ -97,6 +108,9 @@ export function nextPollMs(matches: MatchData[], now: number): number {
  * match without goals, null before kickoff.
  */
 export function score(match: MatchData, now: number): [number, number] | null {
+  if (match.live && match.live.state !== "pre") {
+    return [match.live.home, match.live.away];
+  }
   const results = match.matchResults ?? [];
   const final = results[results.length - 1];
   if (results.length > 1 && final) {
@@ -182,7 +196,8 @@ export function findTeamMatch(matches: MatchData[], favorite: string | undefined
 
 /**
  * The footer one-liner of a match: „St. Pauli 0:1 Hertha live", with
- * „TOR! " in front for GOAL_HIGHLIGHT_MS after a goal, or „Endstand: …"
+ * „TOR! " in front for GOAL_HIGHLIGHT_MS after a goal, the match clock
+ * instead of „live" when ESPN has one („… Hertha 37'"), or „Endstand: …"
  * once finished. Null before kickoff (no preview, #102: Q6).
  */
 export function teamLine(match: MatchData, now: number, recentGoal: boolean): string | null {
@@ -195,7 +210,7 @@ export function teamLine(match: MatchData, now: number, recentGoal: boolean): st
   if (state === "finished") {
     return `Endstand: ${pairing}`;
   }
-  return `${recentGoal ? "TOR! " : ""}${pairing} live`;
+  return `${recentGoal ? "TOR! " : ""}${pairing} ${match.live?.clock || "live"}`;
 }
 
 /**

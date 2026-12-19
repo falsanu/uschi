@@ -44,9 +44,9 @@ The strip at the bottom edge of the matrix, below every Module's content area. I
 _Avoid_: ticker (that is the scrolling movement), status bar
 
 **Livescore**:
-The running score of a soccer match while it is played, refreshed every minute inside its Match window - on the soccer matchday pages and as the `team` line of the status Footer („St. Pauli 0:1 Hertha live"). No match minute: the source has none.
+The running score of a soccer match while it is played, refreshed every minute inside its Match window - on the soccer matchday pages and as the `team` line of the status Footer („St. Pauli 0:1 Hertha 37'"). OpenLigaDB gives the matchday, ESPN the live score and match clock on top (ADR-0014).
 _Avoid_: live ticker, live result
 
 **Match window**:
-The time a match counts as running: from kickoff until the source flags it finished, at most 2.5 hours. Inside it the Livescore polls every minute, outside every 10 minutes.
+The time a match counts as running: from kickoff until the source flags it finished (ESPN's state when available), at most 2.5 hours. Inside it the Livescore polls every minute, outside every 10 minutes.
 _Avoid_: match time, game window

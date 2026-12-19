@@ -12,6 +12,9 @@ import { FooterConfig } from "./dispatcher.js";
 
 export const FOOTER_EXCLUDED = new Set(["draw", "newsticker", "kidsnews"]);
 
+/** The status footer sources the display knows - env and custom HUDs. */
+export const STATUS_SOURCES = ["fluidd", "washing", "unifi", "team"];
+
 /** Parses STATUS_FOOTER_<MODULE>: a comma list, order = band order.
  * Unknown sources are dropped with a warning - a typo must not show
  * an empty footer band that looks broken. */
@@ -20,7 +23,7 @@ export function parseStatusSources(value: string): string[] {
     .split(",")
     .map((source) => source.trim().toLowerCase())
     .filter(Boolean);
-  const knownSources = ["fluidd", "washing", "unifi", "team"];
+  const knownSources = STATUS_SOURCES;
   const known = sources.filter((source) => knownSources.includes(source));
   if (known.length !== sources.length) {
     const dropped = sources.filter((source) => !knownSources.includes(source));

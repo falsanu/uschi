@@ -55,6 +55,7 @@ describe("MistralVoice", () => {
     expect(form.get("model")).toBe("voxtral-mini-latest");
     expect(form.get("language")).toBe("de");
     expect((form.get("file") as File).name).toBe("voice.wav");
+    expect(form.getAll("context_bias")).toEqual(["Uschi"]);
   });
 
   it("chats with tools and returns tool calls", async () => {

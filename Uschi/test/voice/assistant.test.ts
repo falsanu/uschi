@@ -122,6 +122,7 @@ describe("persona", () => {
     expect(chattinessFrom("ausfuehrlich")).toBe("ausführlich");
     expect(systemPrompt("knapp", ["Jan"], ["hud"])).toMatch(/ein bis zwei kurze Sätze/);
     expect(systemPrompt("lustig", ["Jan"], ["hud"])).toMatch(/Witz/);
+    expect(systemPrompt("knapp", ["Jan"], ["hud"])).toMatch(/Behaupte nie/);
   });
 
   it("matches person names loosely", () => {

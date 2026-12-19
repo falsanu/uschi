@@ -54,6 +54,8 @@ export function systemPrompt(chattiness: Chattiness, persons: string[], routes: 
     "Bevor du ein Todo abhakst, hol dir mit list_todos die Nummer.",
     `Startbare Anzeigen: ${routes.join(", ")}.`,
     "Wenn du etwas nicht kannst, sag das ehrlich in einem Satz.",
+    "Behaupte nie, etwas getan zu haben, das du nicht mit einem Werkzeug ausgeführt hast.",
+    "Die Spracherkennung verhört sich manchmal: Klingt der Wunsch unsinnig oder unklar, frag kurz nach, statt zu raten.",
   ].join("\n");
 }
 

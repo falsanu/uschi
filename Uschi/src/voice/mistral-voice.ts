@@ -119,6 +119,8 @@ export interface MistralVoiceOptions {
   chatModel: string;
   transport: VoiceTransport;
   tokenFile: string | null;
+  /** words the transcription should prefer (Mistral context_bias) */
+  sttHints: string[];
 }
 
 export class MistralVoice {
@@ -133,6 +135,7 @@ export class MistralVoice {
       chatModel: options.chatModel ?? (env.MISTRAL_MODEL || DEFAULT_CHAT_MODEL),
       transport: options.transport ?? fetchTransport,
       tokenFile: options.tokenFile === undefined ? MISTRAL_TOKENS_FILE : options.tokenFile,
+      sttHints: options.sttHints ?? ["Uschi"],
     };
   }
 
@@ -169,6 +172,10 @@ export class MistralVoice {
     const form = new FormData();
     form.append("model", this.options.sttModel);
     form.append("language", language);
+    // the names STT must not mishear ("Oshin" instead of "Uschi", 2026-12-19)
+    for (const term of this.options.sttHints) {
+      form.append("context_bias", term);
+    }
     form.append("file", new Blob([new Uint8Array(audio)]), filename);
     const reply = await this.options.transport(`${BASE_URL}/audio/transcriptions`, form, this.auth());
     this.count(reply?.usage);

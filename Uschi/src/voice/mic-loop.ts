@@ -1,6 +1,6 @@
 import { spawn, ChildProcess } from "child_process";
 import * as readline from "readline";
-import { UtteranceRecorder, VadOptions, SAMPLE_RATE } from "./recording.js";
+import { UtteranceRecorder, VadOptions, SAMPLE_RATE, DEFAULT_VAD, rms } from "./recording.js";
 
 /**
  * MicLoop (#2): the body of `uschi-cli voice`. It owns the USB mic:
@@ -36,6 +36,9 @@ export interface MicLoopOptions {
   cooldownMs?: number;
 }
 
+/** how far back a wake word may lie: the phrase itself plus the helper's lag */
+const WAKE_LEVEL_WINDOW_BYTES = 2.5 * SAMPLE_RATE * 2;
+
 type Mode = "idle" | "recording" | "busy";
 
 export class MicLoop {
@@ -44,6 +47,8 @@ export class MicLoop {
   private recorder: UtteranceRecorder | null = null;
   private mode: Mode = "idle";
   private quietUntil = 0;
+  /** levels of the last 2.5 s fed to the wake-word helper */
+  private levels: Array<{ bytes: number; level: number }> = [];
   private spawner: (command: string, args: string[]) => ChildProcess;
   private stopped = false;
 
@@ -79,6 +84,7 @@ export class MicLoop {
     }
     this.mode = "recording";
     this.recorder = new UtteranceRecorder(this.options.vad);
+    this.levels = [];
     void this.banner("Ich höre zu …", "listening");
     if (!this.capture) {
       this.startCapture();
@@ -95,6 +101,11 @@ export class MicLoop {
       }
       return;
     }
+    this.levels.push({ bytes: chunk.length, level: rms(chunk) });
+    let bytes = this.levels.reduce((sum, l) => sum + l.bytes, 0);
+    while (this.levels.length > 1 && bytes - this.levels[0].bytes >= WAKE_LEVEL_WINDOW_BYTES) {
+      bytes -= this.levels.shift()!.bytes;
+    }
     if (this.wake?.stdin?.writable) {
       this.wake.stdin.write(chunk);
     }
@@ -104,7 +115,15 @@ export class MicLoop {
     if (Date.now() < this.quietUntil) {
       return;
     }
-    console.log(`[voice] wake word: ${line}`);
+    // the model sometimes fires on mere room noise: nobody can have said
+    // the wake word when nothing reached the speech threshold
+    const level = Math.round(Math.max(0, ...this.levels.map((l) => l.level)));
+    const threshold = this.options.vad?.threshold ?? DEFAULT_VAD.threshold;
+    if (level < threshold) {
+      console.log(`[voice] ignored in silence: ${line} (level ${level} < ${threshold})`);
+      return;
+    }
+    console.log(`[voice] wake word: ${line} (level ${level})`);
     this.listen();
   }
 

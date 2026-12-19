@@ -16,6 +16,8 @@ export type Spawner = (command: string, args: string[]) => ChildProcess;
 export class VoiceChild {
   private child: ChildProcess | null = null;
   private stopped = false;
+  /** stop() was called for the current child */
+  private stopping = false;
   private delay = MIN_DELAY_MS;
   private timer: NodeJS.Timeout | null = null;
   private startedAt = 0;
@@ -34,8 +36,9 @@ export class VoiceChild {
   start(): void {
     this.stopped = false;
     if (this.child) {
-      return;
+      return; // still shutting down after stop(): its exit handler restarts it
     }
+    this.stopping = false;
     console.log("[voice] starting the mic process");
     this.startedAt = Date.now();
     const child = this.spawner(this.command, this.args);
@@ -44,6 +47,10 @@ export class VoiceChild {
     child.on("exit", (code, signal) => {
       this.child = null;
       if (this.stopped) {
+        return;
+      }
+      if (this.stopping) {
+        this.start(); // stopped and started again before it was gone
         return;
       }
       // a process that ran a while earns a fresh, short delay
@@ -73,6 +80,7 @@ export class VoiceChild {
 
   stop(): void {
     this.stopped = true;
+    this.stopping = this.child !== null;
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;

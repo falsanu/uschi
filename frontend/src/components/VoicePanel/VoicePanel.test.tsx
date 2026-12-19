@@ -13,6 +13,7 @@ const READY = {
   playbackDevice: 'plughw:CARD=Device,DEV=0',
   captureDevice: 'plughw:CARD=Device,DEV=0',
   micProcess: true,
+  muted: false,
   wakeword: null,
 };
 
@@ -51,6 +52,20 @@ describe('VoicePanel', () => {
     await waitFor(() => expect(button).toBeEnabled());
     await user.click(button);
     expect(post).toHaveBeenCalledWith('/api/listen');
+  });
+
+  it('mutes the mic on the Pi and turns it on again', async () => {
+    const user = userEvent.setup();
+    post.mockResolvedValueOnce({ data: { ...READY, micProcess: false, muted: true } });
+    post.mockResolvedValueOnce({ data: READY });
+    render(<VoicePanel />);
+    await user.click(await screen.findByRole('button', { name: 'Nicht zuhören' }));
+    expect(post).toHaveBeenLastCalledWith('/api/voice/mute', { muted: true });
+    const unmute = await screen.findByRole('button', { name: 'Wieder zuhören' });
+    expect(screen.getByRole('button', { name: 'Am Pi zuhören' })).toBeDisabled();
+    await user.click(unmute);
+    expect(post).toHaveBeenLastCalledWith('/api/voice/mute', { muted: false });
+    expect(await screen.findByRole('button', { name: 'Nicht zuhören' })).toBeInTheDocument();
   });
 
   it('warns when the Pi has no USB sound card', async () => {

@@ -19,6 +19,7 @@ import { Speaker } from "../../voice/speaker.js";
 import { VoiceAssistant, ToolHost, chattinessFrom } from "../../voice/assistant.js";
 import { VoiceService, BannerLine, ERROR_COLOR, TRANSCRIPT_COLOR } from "../../voice/voice-service.js";
 import { VoiceChild } from "../../voice/voice-child.js";
+import { MicMute } from "../../voice/mic-mute.js";
 import {
   parseVideoUrl,
   probeVideoUrl,
@@ -618,28 +619,61 @@ export default class Webserver extends Command {
       showBanner: (lines) => showBanner(lines),
     });
     // the mic process: on by default when a USB card with a mic is there,
-    // USCHI_VOICE=off keeps the mic closed
+    // USCHI_VOICE=off keeps the mic closed, so does the mute switch
     const voiceChild = new VoiceChild();
+    const micMute = new MicMute(path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "voice.json"));
+    const startMic = (): void => {
+      if (process.env.USCHI_VOICE !== "off" && captureDevice()) {
+        voiceChild.start();
+      }
+    };
     if (process.env.USCHI_VOICE === "off") {
       console.log("[voice] mic process disabled (USCHI_VOICE=off)");
     } else if (!captureDevice()) {
       console.log("[voice] no USB sound card: mic process not started");
+    } else if (micMute.muted()) {
+      console.log("[voice] muted: mic process not started");
     } else {
-      voiceChild.start();
+      startMic();
     }
 
     const flag = (value: unknown) => value === "1" || value === "true";
 
+    const voiceStatus = () => ({
+      configured: mistralVoice.configured(),
+      playbackDevice: playbackDevice(),
+      captureDevice: captureDevice(),
+      micProcess: voiceChild.running() && !micMute.muted(),
+      muted: micMute.muted(),
+      wakeword: process.env.USCHI_WAKEWORD_MODEL || null,
+      chattiness: chattinessFrom(process.env.USCHI_CHATTY),
+      queued: speaker.queued(),
+    });
     app.get("/api/voice", (req: Request, res: Response) => {
-      res.json({
-        configured: mistralVoice.configured(),
-        playbackDevice: playbackDevice(),
-        captureDevice: captureDevice(),
-        micProcess: voiceChild.running(),
-        wakeword: process.env.USCHI_WAKEWORD_MODEL || null,
-        chattiness: chattinessFrom(process.env.USCHI_CHATTY),
-        queued: speaker.queued(),
-      });
+      res.json(voiceStatus());
+    });
+
+    // "nicht zuhören": muting ends the mic process, the Pi's mic is closed
+    app.post("/api/voice/mute", (req: Request, res: Response): any => {
+      const muted = req.body?.muted;
+      if (typeof muted !== "boolean") {
+        return res.status(400).json({ error: "muted must be true or false" });
+      }
+      let failure: string | null = null;
+      try {
+        micMute.set(muted);
+      } catch (error: any) {
+        failure = `could not persist the mute state: ${error?.message ?? error}`;
+        console.error(`[voice] ${failure}`);
+      }
+      if (muted) {
+        voiceChild.stop();
+      } else {
+        startMic();
+      }
+      console.log(`[voice] mic ${muted ? "muted" : "unmuted"}`);
+      showBanner([{ text: muted ? "Ich höre nicht zu" : "Ich höre wieder zu", color: TRANSCRIPT_COLOR }], 5);
+      res.status(failure ? 500 : 200).json({ ...voiceStatus(), ...(failure && { error: failure }) });
     });
 
     app.post("/api/say", async (req: Request, res: Response): Promise<any> => {
@@ -692,6 +726,9 @@ export default class Webserver extends Command {
 
     // push-to-talk on the Pi: the mic process records one utterance
     app.post("/api/listen", (req: Request, res: Response): any => {
+      if (micMute.muted()) {
+        return res.status(409).json({ error: "Zuhören ist ausgeschaltet" });
+      }
       if (!voiceChild.running()) {
         return res.status(409).json({ error: "mic process not running (no USB card or USCHI_VOICE=off)" });
       }

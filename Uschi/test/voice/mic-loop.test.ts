@@ -78,10 +78,11 @@ describe("MicLoop", () => {
 
   it("wake word: feeds the helper and starts a recording on 'wake'", async () => {
     const spawned: Array<{ command: string; proc: any }> = [];
+    const posts: any[] = [];
     const loop = new MicLoop({
       device: "plughw:CARD=Device,DEV=0",
       wakeword: { python: "python3", script: "wakeword.py", model: "hey_jarvis", threshold: 0.5 },
-      post: async () => {},
+      post: async (_path, body) => void posts.push(body),
       spawn: (command) => {
         const proc = fakeProcess();
         spawned.push({ command, proc });
@@ -96,8 +97,22 @@ describe("MicLoop", () => {
     loop.onChunk(chunk(10));
     await new Promise((r) => setTimeout(r, 5));
     expect(fed).toHaveLength(1);
+    // the model fires on room noise: nobody spoke, so no recording
+    helper.stdout.write("wake hey_jarvis 0.81\n");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(posts).toHaveLength(0);
+    // speech longer than 2.5 s ago does not count either
+    loop.onChunk(chunk(3000));
+    for (let i = 0; i < 26; i++) loop.onChunk(chunk(10));
+    helper.stdout.write("wake hey_jarvis 0.81\n");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(posts).toHaveLength(0);
+
+    loop.onChunk(chunk(3000));
+    for (let i = 0; i < 5; i++) loop.onChunk(chunk(10));
     helper.stdout.write("wake hey_jarvis 0.93\n");
     await new Promise((r) => setTimeout(r, 5));
+    expect(posts[0]).toMatchObject({ kind: "listening" });
     expect(loop.listen()).toBe(false); // already recording
     loop.stop();
   });

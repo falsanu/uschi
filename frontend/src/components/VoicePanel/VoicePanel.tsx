@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   IconMicrophone,
+  IconMicrophoneOff,
   IconPlayerStop,
   IconSend,
   IconUpload,
@@ -25,6 +26,7 @@ interface VoiceStatus {
   playbackDevice: string | null;
   captureDevice: string | null;
   micProcess: boolean;
+  muted: boolean;
   wakeword: string | null;
 }
 
@@ -133,8 +135,36 @@ export function VoicePanel() {
       await client.post('/api/listen');
     });
 
+  const setMuted = (muted: boolean) =>
+    run('mute', async () => {
+      const res = await client.post('/api/voice/mute', { muted });
+      setStatus(res.data);
+    });
+
   return (
     <Stack gap="xs">
+      {status?.captureDevice && (
+        <>
+          <Button
+            size="md"
+            color={status.muted ? 'green' : 'red'}
+            loading={busy === 'mute'}
+            onClick={() => setMuted(!status.muted)}
+            leftSection={
+              status.muted ? <IconMicrophone size={18} /> : <IconMicrophoneOff size={18} />
+            }
+          >
+            {status.muted ? 'Wieder zuhören' : 'Nicht zuhören'}
+          </Button>
+          <Text size="sm" c="dimmed">
+            {status.muted
+              ? 'Das Mikrofon am Pi ist aus. Uschi reagiert nicht auf „Hey Uschi“.'
+              : status.micProcess
+                ? 'Das Mikrofon am Pi ist an.'
+                : 'Das Mikrofon am Pi läuft gerade nicht.'}
+          </Text>
+        </>
+      )}
       <Title order={4}>Uschi spricht</Title>
       {status && !status.playbackDevice && (
         <Alert color="orange" p="xs">

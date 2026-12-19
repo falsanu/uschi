@@ -23,8 +23,9 @@ Beispiele sind 22 kHz; Zelle 12 des Notebooks rechnet alles auf 16 kHz um.
    gehen die Änderungen verloren).
 2. **Laufzeit → Laufzeittyp ändern**: GPU (L4 mit Colab Pro: ~75–90 min;
    kostenlose T4: ~2,5 h, plus etwas Zeit für die deutschen Stimmen).
-3. Zellen 1–6 einzeln ausführen (Installation, Repos, Patches A–E). Schlägt
-   die Installation von `piper-phonemize` fehl, hier abbrechen.
+3. **Vorher** die [Python-3.13-Korrektur](#python-313-korrektur) in Zelle 1
+   und Zelle 8 machen, dann Zellen 1–6 einzeln ausführen (Installation,
+   Repos, Patches A–E).
 4. **Unter der Patch-Zelle (Patch A–E)** eine neue Code-Zelle einfügen, Inhalt
    aus [Zelle 2b](#zelle-2b-deutsche-stimmen) unten, ausführen.
 5. Darunter eine weitere Zelle mit der [Hörprobe](#hörprobe) einfügen und
@@ -35,6 +36,34 @@ Beispiele sind 22 kHz; Zelle 12 des Notebooks rechnet alles auf 16 kHz um.
 7. **Laufzeit → Nach der aktuellen Zelle ausführen** (oder alle restlichen
    Zellen der Reihe nach). Die letzte Zelle lädt `hey_uschi.onnx` herunter.
 8. Datei an Claude/Jan geben: [Auf den Pi](#auf-den-pi).
+
+## Python-3.13-Korrektur
+
+Colab läuft seit Herbst 2026 mit Python 3.13; `piper-phonemize-cross` hat
+nur Pakete bis 3.12 (`No matching distribution found`). Gebraucht wird es
+hier nicht: die deutschen Stimmen laufen über `piper-tts` (abi3-Paket, auch
+für 3.13), das einen eigenen espeak-Phonemizer mitbringt.
+
+**Zelle 1** (Installation): die Zeile
+
+```
+!pip install -q piper-phonemize-cross
+```
+
+löschen, und weiter unten
+
+```
+from piper_phonemize import phonemize_espeak
+```
+
+ersetzen durch
+
+```
+from piper.phonemize_espeak import EspeakPhonemizer
+```
+
+**Zelle 8** (Prüfung): in der Liste der Module `'piper_phonemize', `
+löschen (die Zeile mit `'piper', 'openwakeword'`).
 
 ## Zelle 2b: deutsche Stimmen
 
@@ -73,6 +102,12 @@ OVERRIDE = f'''
 
 {MARK} (Uschi wake word) ──
 GERMAN_VOICES = {paths!r}
+
+# GPU nur, wenn onnxruntime sie wirklich anbietet (sonst CPU, reicht für kurze Clips)
+import onnxruntime as _ort
+_PIPER_CUDA = "CUDAExecutionProvider" in _ort.get_available_providers()
+_piper_load = PiperVoice.load
+PiperVoice.load = staticmethod(lambda m, use_cuda=False, **kw: _piper_load(m, use_cuda=_PIPER_CUDA, **kw))
 
 def generate_samples(text, output_dir, model=None, **kwargs):
     for key in ("batch_size", "auto_reduce_batch_size", "slerp_weights", "verbose"):

@@ -14,7 +14,7 @@ export interface ModuleInfo {
 
 export const MODULES: Record<string, ModuleInfo> = {
   hud: {
-    shows: "Übersicht im Wechsel: Wetter, Kalender, BVG, 3D-Druck und mehr",
+    shows: "Übersicht im Wechsel: Wetter von jetzt, Kalender, BVG, 3D-Druck und mehr",
     words: ["wetter", "hud", "übersicht", "kalender", "termine", "startseite"],
   },
   hudschool: {
@@ -85,7 +85,7 @@ export const MODULES: Record<string, ModuleInfo> = {
   pixelgifs: { shows: "animierte Pixel-GIFs", words: ["gifs", "gif", "pixel gifs", "animationen"] },
   watchfaces: { shows: "große Uhr", words: ["uhr", "uhrzeit"] },
   weatherweek: {
-    shows: "Wettervorhersage für sieben Tage",
+    shows: "Wettervorhersage für die nächsten sieben Tage, auch für morgen und das Wochenende",
     words: ["wochenwetter", "wetterwoche", "wettervorhersage", "vorhersage", "wetterbericht", "wetter woche"],
   },
   status: {

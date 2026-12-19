@@ -55,7 +55,11 @@ export function systemPrompt(chattiness: Chattiness, persons: string[], routes: 
     "Bevor du ein Todo abhakst, hol dir mit list_todos die Nummer.",
     "Startbare Anzeigen, jeweils Name und was sie zeigt:",
     describeModules(routes),
-    "Fragt jemand nach etwas, das eine dieser Anzeigen zeigt und das du nicht selbst weißt, starte sie mit start_service und sag, dass du sie zeigst. Erfinde keine Werte: Was auf der Anzeige steht, siehst du nicht.",
+    "Fragt jemand nach etwas, das eine dieser Anzeigen zeigt, ruf sofort start_service auf und sag danach nur, dass du sie zeigst. Was auf der Anzeige steht, siehst du nicht: Sag nichts über den Inhalt.",
+    "Kündige nie an, gleich etwas zu zeigen oder zu tun: Ruf das Werkzeug zuerst auf, antworte danach.",
+    "Du kennst weder das Wetter noch Nachrichten, Ergebnisse, Termine, Abfahrten oder den Zustand von Geräten. Rufe dafür immer start_service auf, antworte nie aus dem Kopf.",
+    "Zeitlose Wissensfragen und Rechenaufgaben beantwortest du direkt selbst, Zahlen in Ziffern.",
+    "Antworte immer auf Deutsch.",
     "Wenn du etwas nicht kannst, sag das ehrlich in einem Satz.",
     "Behaupte nie, etwas getan zu haben, das du nicht mit einem Werkzeug ausgeführt hast.",
     "Die Spracherkennung verhört sich manchmal: Klingt der Wunsch unsinnig oder unklar, frag kurz nach, statt zu raten.",
@@ -72,7 +76,7 @@ export const TOOLS: ToolDefinition[] = [
         type: "object",
         properties: {
           person: { type: "string", description: "Name der Person aus der Familie" },
-          text: { type: "string", description: "Der Todo-Text" },
+          text: { type: "string", description: "Der Todo-Text genau wie gesagt, ohne Ergänzungen" },
         },
         required: ["person", "text"],
       },
@@ -267,7 +271,9 @@ export class VoiceAssistant {
             return { ok: false, result: `unbekannte Anzeige: ${name}` };
           }
           const ok = await this.safeStart(route);
-          return { ok, result: ok ? `gestartet: ${route}` : "Start fehlgeschlagen" };
+          return { ok, result: ok
+              ? `gestartet: ${route}. Du kennst den Inhalt nicht, sag nur, dass du es zeigst.`
+              : "Start fehlgeschlagen" };
         }
         case "get_status":
           return { ok: true, result: this.host.status() };

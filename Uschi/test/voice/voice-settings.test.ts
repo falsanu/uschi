@@ -6,25 +6,24 @@ import path from "path";
 import { VoiceSettings, validSensitivity, wakeLevelFor } from "../../src/voice/voice-settings";
 import { VoiceChild } from "../../src/voice/voice-child";
 
-describe("VoiceSettings", () => {
-  it("listens by default and remembers the switch across restarts", () => {
+describe("mute", () => {
+  it("is on after every start, whatever was chosen before", () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mute-")), "data", "voice.json");
-    const mute = new VoiceSettings(file);
-    expect(mute.muted()).toBe(false);
-    mute.set({ muted: true });
+    const settings = new VoiceSettings(file);
+    expect(settings.muted()).toBe(true);
+    settings.setMuted(false);
+    expect(settings.muted()).toBe(false);
     expect(new VoiceSettings(file).muted()).toBe(true);
-    mute.set({ muted: false });
-    expect(new VoiceSettings(file).muted()).toBe(false);
   });
 });
 
 describe("sensitivity", () => {
-  it("defaults to 7 and is kept next to the mute switch", () => {
+  it("defaults to 7 and survives a restart", () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "voice-")), "voice.json");
-    fs.writeFileSync(file, JSON.stringify({ muted: true })); // written before the slider existed
+    fs.writeFileSync(file, JSON.stringify({ muted: false })); // written by an older version
     const settings = new VoiceSettings(file);
     expect(settings.sensitivity()).toBe(7);
-    settings.set({ sensitivity: 3 });
+    settings.setSensitivity(3);
     expect(new VoiceSettings(file).sensitivity()).toBe(3);
     expect(new VoiceSettings(file).muted()).toBe(true);
     fs.writeFileSync(file, JSON.stringify({ sensitivity: 99 }));

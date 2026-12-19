@@ -26,10 +26,12 @@ interface State {
 /**
  * VoiceSettings (#2): what the frontends switch at runtime - "nicht
  * zuhören" (while muted the mic process is not running at all, so nothing
- * is recorded or analysed) and the wake-word sensitivity. The state lives
- * in data/ (deploy-excluded) and survives restarts and deploys. The
- * webserver writes it; the mic process reads it on every wake word, so a
- * moved slider counts at once.
+ * is recorded or analysed) and the wake-word sensitivity. Every start of
+ * the webserver begins muted: the mic only opens when someone switches it
+ * on, so that choice is deliberately not saved. The sensitivity lives in
+ * data/ (deploy-excluded) and survives restarts. The webserver writes it;
+ * the mic process reads it on every wake word, so a moved slider counts at
+ * once.
  */
 export class VoiceSettings {
   private state: State;
@@ -46,12 +48,16 @@ export class VoiceSettings {
     return this.state.sensitivity;
   }
 
+  setMuted(muted: boolean): void {
+    this.state.muted = muted;
+  }
+
   /** Takes effect even when the file cannot be written; then it throws. */
-  set(change: Partial<State>): void {
-    this.state = { ...this.state, ...change };
+  setSensitivity(sensitivity: number): void {
+    this.state.sensitivity = sensitivity;
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2) + "\n");
+    fs.writeFileSync(tmp, JSON.stringify({ sensitivity: this.state.sensitivity }, null, 2) + "\n");
     fs.renameSync(tmp, this.file);
   }
 
@@ -60,10 +66,10 @@ export class VoiceSettings {
     try {
       saved = JSON.parse(fs.readFileSync(this.file, "utf8"));
     } catch {
-      // no file yet: listening with the default sensitivity
+      // no file yet: the default sensitivity
     }
     return {
-      muted: saved?.muted === true,
+      muted: true,
       sensitivity: validSensitivity(saved?.sensitivity) ? saved.sensitivity : DEFAULT_SENSITIVITY,
     };
   }

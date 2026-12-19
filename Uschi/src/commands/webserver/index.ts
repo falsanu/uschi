@@ -623,8 +623,8 @@ export default class Webserver extends Command {
       speaker,
       showBanner: (lines) => showBanner(lines),
     });
-    // the mic process: on by default when a USB card with a mic is there,
-    // USCHI_VOICE=off keeps the mic closed, so does the mute switch
+    // the mic process: off after every start, the frontends switch it on;
+    // USCHI_VOICE=off keeps the mic closed for good
     const voiceChild = new VoiceChild();
     const voiceSettings = new VoiceSettings(VOICE_SETTINGS_FILE);
     const ears = new Ears();
@@ -647,10 +647,8 @@ export default class Webserver extends Command {
       console.log("[voice] mic process disabled (USCHI_VOICE=off)");
     } else if (!captureDevice()) {
       console.log("[voice] no USB sound card: mic process not started");
-    } else if (voiceSettings.muted()) {
-      console.log("[voice] muted: mic process not started");
     } else {
-      startMic();
+      console.log("[voice] mic is off until someone switches it on");
     }
 
     const flag = (value: unknown) => value === "1" || value === "true";
@@ -681,13 +679,7 @@ export default class Webserver extends Command {
       if (typeof muted !== "boolean") {
         return res.status(400).json({ error: "muted must be true or false" });
       }
-      let failure: string | null = null;
-      try {
-        voiceSettings.set({ muted });
-      } catch (error: any) {
-        failure = `could not persist the mute state: ${error?.message ?? error}`;
-        console.error(`[voice] ${failure}`);
-      }
+      voiceSettings.setMuted(muted);
       ears.report(false); // a fresh mic process reports when it is ready
       if (muted) {
         voiceChild.stop();
@@ -697,7 +689,7 @@ export default class Webserver extends Command {
       sendEars();
       console.log(`[voice] mic ${muted ? "muted" : "unmuted"}`);
       showBanner([{ text: muted ? "Ich höre nicht zu" : "Ich höre wieder zu", color: TRANSCRIPT_COLOR }], 5);
-      res.status(failure ? 500 : 200).json({ ...voiceStatus(), ...(failure && { error: failure }) });
+      res.json(voiceStatus());
     });
 
     // how easily "Hey Uschi" wakes her; the mic process reads it per wake word
@@ -707,7 +699,7 @@ export default class Webserver extends Command {
         return res.status(400).json({ error: "sensitivity must be a whole number from 1 to 10" });
       }
       try {
-        voiceSettings.set({ sensitivity });
+        voiceSettings.setSensitivity(sensitivity);
       } catch (error: any) {
         const failure = `could not persist the sensitivity: ${error?.message ?? error}`;
         console.error(`[voice] ${failure}`);

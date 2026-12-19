@@ -39,6 +39,9 @@ export interface MicLoopOptions {
 /** how far back a wake word may lie: the phrase itself plus the helper's lag */
 const WAKE_LEVEL_WINDOW_BYTES = 2.5 * SAMPLE_RATE * 2;
 
+/** how often the wake-word state is repeated to the webserver (see ears.ts) */
+const EARS_REPORT_MS = 10_000;
+
 type Mode = "idle" | "recording" | "busy";
 
 export class MicLoop {
@@ -51,6 +54,12 @@ export class MicLoop {
   private levels: Array<{ bytes: number; level: number }> = [];
   private spawner: (command: string, args: string[]) => ChildProcess;
   private stopped = false;
+  /** the wake-word model is loaded */
+  private wakeReady = false;
+  /** arecord delivers audio */
+  private hearing = false;
+  private earsReported = false;
+  private earsTimer: NodeJS.Timeout | null = null;
 
   constructor(private options: MicLoopOptions) {
     this.spawner =
@@ -66,6 +75,7 @@ export class MicLoop {
     if (this.options.wakeword) {
       this.startWakeword(this.options.wakeword);
       this.startCapture();
+      this.earsTimer = setInterval(() => this.reportEars(), EARS_REPORT_MS);
     } else {
       console.log("[voice] no USCHI_WAKEWORD_MODEL: listening only on request (POST /api/listen)");
     }
@@ -73,6 +83,9 @@ export class MicLoop {
 
   stop(): void {
     this.stopped = true;
+    if (this.earsTimer) {
+      clearInterval(this.earsTimer);
+    }
     this.capture?.kill("SIGTERM");
     this.wake?.kill("SIGTERM");
   }
@@ -94,6 +107,8 @@ export class MicLoop {
 
   /** Feeds one PCM chunk: to the recording when one runs, else to the wake-word helper. */
   onChunk(chunk: Buffer): void {
+    this.hearing = true;
+    this.earsChanged();
     if (this.recorder) {
       const state = this.recorder.feed(chunk);
       if (state !== "listening") {
@@ -177,6 +192,8 @@ export class MicLoop {
       const intentional = this.capture !== capture;
       if (!intentional) {
         this.capture = null;
+        this.hearing = false;
+        this.earsChanged();
       }
       if (this.stopped || intentional || code === null || code === 0) {
         return;
@@ -215,6 +232,10 @@ export class MicLoop {
         if (line.startsWith("wake")) {
           this.onWake(line);
         } else if (line.trim()) {
+          if (line.startsWith("ready")) {
+            this.wakeReady = true;
+            this.earsChanged();
+          }
           console.log(`[voice] wakeword: ${line}`);
         }
       });
@@ -223,6 +244,8 @@ export class MicLoop {
     wake.on("exit", (code) => {
       if (this.wake === wake) {
         this.wake = null;
+        this.wakeReady = false;
+        this.earsChanged();
       }
       if (this.stopped) {
         return;
@@ -230,6 +253,22 @@ export class MicLoop {
       console.error(`[voice] wake-word helper exited (${code}), restart in 30 s`);
       setTimeout(() => !this.stopped && !this.wake && this.startWakeword(config), 30_000);
     });
+  }
+
+  /** Tells the webserver whether "Hey Uschi" works right now (the header dot). */
+  private earsChanged(): void {
+    if (this.options.wakeword && (this.wakeReady && this.hearing) !== this.earsReported) {
+      this.reportEars();
+    }
+  }
+
+  private reportEars(): void {
+    if (this.stopped) {
+      return;
+    }
+    this.earsReported = this.wakeReady && this.hearing;
+    // a lost report is repeated by the timer
+    this.options.post("/api/voice/ears", { listening: this.earsReported }).catch(() => {});
   }
 
   private async banner(text: string, kind: "listening" | "error" | "clear"): Promise<void> {

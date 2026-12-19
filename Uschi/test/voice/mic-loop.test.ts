@@ -79,10 +79,14 @@ describe("MicLoop", () => {
   it("wake word: feeds the helper and starts a recording on 'wake'", async () => {
     const spawned: Array<{ command: string; proc: any }> = [];
     const posts: any[] = [];
+    const ears: boolean[] = [];
     const loop = new MicLoop({
       device: "plughw:CARD=Device,DEV=0",
       wakeword: { python: "python3", script: "wakeword.py", model: "hey_jarvis", threshold: 0.5 },
-      post: async (_path, body) => void posts.push(body),
+      post: async (path, body: any) => {
+        if (path === "/api/voice/ears") ears.push(body.listening);
+        else posts.push(body);
+      },
       spawn: (command) => {
         const proc = fakeProcess();
         spawned.push({ command, proc });
@@ -97,6 +101,11 @@ describe("MicLoop", () => {
     loop.onChunk(chunk(10));
     await new Promise((r) => setTimeout(r, 5));
     expect(fed).toHaveLength(1);
+    // the wake word is active once the model is loaded and audio arrives
+    expect(ears).toEqual([]);
+    helper.stdout.write("ready hey_jarvis threshold=0.5\n");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(ears).toEqual([true]);
     // the model fires on room noise: nobody spoke, so no recording
     helper.stdout.write("wake hey_jarvis 0.81\n");
     await new Promise((r) => setTimeout(r, 5));
@@ -114,6 +123,9 @@ describe("MicLoop", () => {
     await new Promise((r) => setTimeout(r, 5));
     expect(posts[0]).toMatchObject({ kind: "listening" });
     expect(loop.listen()).toBe(false); // already recording
+    // the mic is unplugged: not listening any more
+    spawned[1].proc.emit("exit", 1, null);
+    expect(ears).toEqual([true, false]);
     loop.stop();
   });
 

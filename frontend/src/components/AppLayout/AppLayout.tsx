@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import logo from '../../logo.svg';
 import { VersionFooter } from '../VersionFooter/VersionFooter';
+import { ListeningDot } from './ListeningDot';
 import { NAV_ITEMS } from './navigation';
 
 /**
@@ -50,6 +51,7 @@ export function AppLayout() {
               style={{ display: 'flex', alignItems: 'center', gap: 8 }}
             >
               <Image src={logo} alt="" w={32} h={32} />
+              <ListeningDot />
               <Text
                 fw={900}
                 size="xl"

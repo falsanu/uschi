@@ -20,6 +20,7 @@ import { VoiceAssistant, ToolHost, chattinessFrom } from "../../voice/assistant.
 import { VoiceService, BannerLine, ERROR_COLOR, TRANSCRIPT_COLOR } from "../../voice/voice-service.js";
 import { VoiceChild } from "../../voice/voice-child.js";
 import { MicMute } from "../../voice/mic-mute.js";
+import { Ears } from "../../voice/ears.js";
 import {
   parseVideoUrl,
   probeVideoUrl,
@@ -622,6 +623,17 @@ export default class Webserver extends Command {
     // USCHI_VOICE=off keeps the mic closed, so does the mute switch
     const voiceChild = new VoiceChild();
     const micMute = new MicMute(path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "voice.json"));
+    const ears = new Ears();
+    const listening = (): boolean => voiceChild.running() && !micMute.muted() && ears.listening();
+    // the dot in the panel's header; repeated because a respawned display
+    // child (off, video, crash) starts without knowing the state
+    const sendEars = (): void => {
+      const display = this.serviceManager.activeService;
+      if (display?.name === "DisplayService" && display.running) {
+        display.send({ type: "ears", listening: listening() });
+      }
+    };
+    setInterval(sendEars, 2000);
     const startMic = (): void => {
       if (process.env.USCHI_VOICE !== "off" && captureDevice()) {
         voiceChild.start();
@@ -645,6 +657,8 @@ export default class Webserver extends Command {
       captureDevice: captureDevice(),
       micProcess: voiceChild.running() && !micMute.muted(),
       muted: micMute.muted(),
+      /** the wake word is active: "Hey Uschi" works right now */
+      listening: listening(),
       wakeword: process.env.USCHI_WAKEWORD_MODEL || null,
       chattiness: chattinessFrom(process.env.USCHI_CHATTY),
       queued: speaker.queued(),
@@ -666,11 +680,13 @@ export default class Webserver extends Command {
         failure = `could not persist the mute state: ${error?.message ?? error}`;
         console.error(`[voice] ${failure}`);
       }
+      ears.report(false); // a fresh mic process reports when it is ready
       if (muted) {
         voiceChild.stop();
       } else {
         startMic();
       }
+      sendEars();
       console.log(`[voice] mic ${muted ? "muted" : "unmuted"}`);
       showBanner([{ text: muted ? "Ich höre nicht zu" : "Ich höre wieder zu", color: TRANSCRIPT_COLOR }], 5);
       res.status(failure ? 500 : 200).json({ ...voiceStatus(), ...(failure && { error: failure }) });
@@ -722,6 +738,13 @@ export default class Webserver extends Command {
           ? (this.serviceManager.activeService?.send({ type: "banner", lines: [], seconds: 0 }) ?? false)
           : showBanner([{ text, color: kind === "error" ? ERROR_COLOR : TRANSCRIPT_COLOR }], kind === "error" ? 8 : 12);
       res.json({ shown });
+    });
+
+    // the mic process: is the wake word active?
+    app.post("/api/voice/ears", (req: Request, res: Response) => {
+      ears.report(req.body?.listening === true);
+      sendEars();
+      res.json({ listening: listening() });
     });
 
     // push-to-talk on the Pi: the mic process records one utterance

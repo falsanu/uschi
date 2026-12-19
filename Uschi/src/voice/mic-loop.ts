@@ -1,0 +1,219 @@
+import { spawn, ChildProcess } from "child_process";
+import * as readline from "readline";
+import { UtteranceRecorder, VadOptions, SAMPLE_RATE } from "./recording.js";
+
+/**
+ * MicLoop (#2): the body of `uschi-cli voice`. It owns the USB mic:
+ *
+ * - with a wake-word model (USCHI_WAKEWORD_MODEL) arecord runs
+ *   continuously and feeds the openWakeWord helper (Uschi/voice/wakeword.py);
+ *   a detection starts one recording,
+ * - without one, arecord only runs on demand: SIGUSR1 (sent by the host
+ *   for POST /api/listen) records one utterance.
+ *
+ * A recording ends by VAD (1.5 s silence, max 10 s) and goes to the
+ * webserver as POST /api/voice?wait=1 - the host does STT, routing,
+ * banner and speech, and answers after the reply has played, so Uschi
+ * never hears (and wakes on) her own voice. Every failure is logged and
+ * shown on the matrix; the loop itself never exits on purpose.
+ */
+
+export interface WakewordConfig {
+  python: string;
+  script: string;
+  model: string;
+  threshold: number;
+}
+
+export interface MicLoopOptions {
+  device: string | null;
+  wakeword: WakewordConfig | null;
+  vad?: Partial<VadOptions>;
+  /** POST to the local webserver; resolves when it answered */
+  post(path: string, body: Buffer | object, contentType?: string): Promise<void>;
+  spawn?: (command: string, args: string[]) => ChildProcess;
+  /** after an utterance, wake words are ignored this long */
+  cooldownMs?: number;
+}
+
+type Mode = "idle" | "recording" | "busy";
+
+export class MicLoop {
+  private capture: ChildProcess | null = null;
+  private wake: ChildProcess | null = null;
+  private recorder: UtteranceRecorder | null = null;
+  private mode: Mode = "idle";
+  private quietUntil = 0;
+  private spawner: (command: string, args: string[]) => ChildProcess;
+  private stopped = false;
+
+  constructor(private options: MicLoopOptions) {
+    this.spawner =
+      options.spawn ?? ((command, args) => spawn(command, args, { stdio: ["pipe", "pipe", "pipe"] }));
+  }
+
+  start(): void {
+    if (!this.options.device) {
+      console.error("[voice] no USB sound card found - set USCHI_MIC_DEVICE or plug one in");
+      void this.banner("Kein Mikrofon gefunden", "error");
+      return;
+    }
+    if (this.options.wakeword) {
+      this.startWakeword(this.options.wakeword);
+      this.startCapture();
+    } else {
+      console.log("[voice] no USCHI_WAKEWORD_MODEL: listening only on request (POST /api/listen)");
+    }
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.capture?.kill("SIGTERM");
+    this.wake?.kill("SIGTERM");
+  }
+
+  /** One utterance now (wake word or push-to-talk). Ignored while one runs. */
+  listen(): boolean {
+    if (this.mode !== "idle" || !this.options.device) {
+      return false;
+    }
+    this.mode = "recording";
+    this.recorder = new UtteranceRecorder(this.options.vad);
+    void this.banner("Ich höre zu …", "listening");
+    if (!this.capture) {
+      this.startCapture();
+    }
+    return true;
+  }
+
+  /** Feeds one PCM chunk: to the recording when one runs, else to the wake-word helper. */
+  onChunk(chunk: Buffer): void {
+    if (this.recorder) {
+      const state = this.recorder.feed(chunk);
+      if (state !== "listening") {
+        void this.finish(state);
+      }
+      return;
+    }
+    if (this.wake?.stdin?.writable) {
+      this.wake.stdin.write(chunk);
+    }
+  }
+
+  onWake(line: string): void {
+    if (Date.now() < this.quietUntil) {
+      return;
+    }
+    console.log(`[voice] wake word: ${line}`);
+    this.listen();
+  }
+
+  private async finish(state: "done" | "no-speech"): Promise<void> {
+    const wav = this.recorder?.wav();
+    this.recorder = null;
+    if (!this.options.wakeword) {
+      this.stopCapture(); // on-demand mode: free the mic again
+    }
+    if (state === "no-speech" || !wav) {
+      console.log("[voice] nobody spoke, back to idle");
+      void this.banner("", "clear");
+      this.mode = "idle";
+      return;
+    }
+    this.mode = "busy";
+    try {
+      await this.options.post("/api/voice?wait=1", wav, "audio/wav");
+    } catch (error: any) {
+      console.error("[voice] could not hand the utterance to the webserver:", error?.message ?? error);
+    } finally {
+      this.quietUntil = Date.now() + (this.options.cooldownMs ?? 1500);
+      this.mode = "idle";
+    }
+  }
+
+  private startCapture(): void {
+    const device = this.options.device as string;
+    const capture = this.spawner("arecord", [
+      "-q",
+      "-D",
+      device,
+      "-t",
+      "raw",
+      "-f",
+      "S16_LE",
+      "-r",
+      String(SAMPLE_RATE),
+      "-c",
+      "1",
+    ]);
+    this.capture = capture;
+    let stderr = "";
+    capture.stderr?.on("data", (data) => (stderr += String(data)));
+    capture.stdout?.on("data", (chunk: Buffer) => this.onChunk(chunk));
+    capture.on("error", (error) => console.error("[voice] arecord failed to start:", error.message));
+    capture.on("exit", (code) => {
+      if (this.capture === capture) {
+        this.capture = null;
+      }
+      if (this.stopped || code === null || code === 0) {
+        return; // our own stop (SIGTERM) or a clean end
+      }
+      console.error(`[voice] arecord exited ${code}: ${stderr.trim()}`);
+      void this.banner("Kein Mikrofon", "error");
+      if (this.recorder) {
+        this.recorder = null;
+        this.mode = "idle";
+      }
+      if (this.options.wakeword) {
+        setTimeout(() => !this.stopped && !this.capture && this.startCapture(), 10_000);
+      }
+    });
+  }
+
+  private stopCapture(): void {
+    const capture = this.capture;
+    this.capture = null;
+    capture?.kill("SIGTERM");
+  }
+
+  private startWakeword(config: WakewordConfig): void {
+    const wake = this.spawner(config.python, [
+      config.script,
+      "--model",
+      config.model,
+      "--threshold",
+      String(config.threshold),
+    ]);
+    this.wake = wake;
+    wake.stdin?.on("error", () => {}); // EPIPE when the helper dies: the exit handler reports
+    wake.stderr?.on("data", (data) => console.error(`[voice] wakeword: ${String(data).trim()}`));
+    if (wake.stdout) {
+      readline.createInterface({ input: wake.stdout }).on("line", (line) => {
+        if (line.startsWith("wake")) {
+          this.onWake(line);
+        } else if (line.trim()) {
+          console.log(`[voice] wakeword: ${line}`);
+        }
+      });
+    }
+    wake.on("error", (error) => console.error("[voice] wake-word helper failed to start:", error.message));
+    wake.on("exit", (code) => {
+      if (this.wake === wake) {
+        this.wake = null;
+      }
+      if (this.stopped) {
+        return;
+      }
+      console.error(`[voice] wake-word helper exited (${code}), restart in 30 s`);
+      setTimeout(() => !this.stopped && !this.wake && this.startWakeword(config), 30_000);
+    });
+  }
+
+  private async banner(text: string, kind: "listening" | "error" | "clear"): Promise<void> {
+    try {
+      await this.options.post("/api/voice/banner", { text, kind });
+    } catch {
+      // the webserver may be restarting: the banner is cosmetic
+    }
+  }
+}

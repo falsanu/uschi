@@ -1,0 +1,61 @@
+import { render, screen, userEvent, waitFor } from '@test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { VoicePanel } from './VoicePanel';
+
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+
+vi.mock('axios', () => ({
+  default: { create: () => ({ get, post }) },
+}));
+
+const READY = {
+  configured: true,
+  playbackDevice: 'plughw:CARD=Device,DEV=0',
+  captureDevice: 'plughw:CARD=Device,DEV=0',
+  micProcess: true,
+  wakeword: null,
+};
+
+describe('VoicePanel', () => {
+  beforeEach(() => {
+    get.mockReset();
+    post.mockReset();
+    get.mockResolvedValue({ data: READY });
+  });
+
+  it('makes Uschi say a text', async () => {
+    const user = userEvent.setup();
+    post.mockResolvedValue({ data: { spoken: true } });
+    render(<VoicePanel />);
+    await user.type(screen.getByPlaceholderText('Was soll Uschi sagen?'), 'Hallo Helena');
+    await user.click(screen.getByRole('button', { name: 'Sagen' }));
+    expect(post).toHaveBeenCalledWith('/api/say', { text: 'Hallo Helena' });
+  });
+
+  it('sends a typed command and shows the answer', async () => {
+    const user = userEvent.setup();
+    post.mockResolvedValue({
+      data: { transcript: 'starte Lagerfeuer', reply: 'Okay, ich starte Lagerfeuer.' },
+    });
+    render(<VoicePanel />);
+    await user.type(screen.getByPlaceholderText('Befehl tippen'), 'starte Lagerfeuer{Enter}');
+    expect(post).toHaveBeenCalledWith('/api/voice/text', { text: 'starte Lagerfeuer' });
+    expect(await screen.findByText('Uschi: Okay, ich starte Lagerfeuer.')).toBeInTheDocument();
+  });
+
+  it('starts listening on the Pi', async () => {
+    const user = userEvent.setup();
+    post.mockResolvedValue({ data: { listening: true } });
+    render(<VoicePanel />);
+    const button = screen.getByRole('button', { name: 'Am Pi zuhören' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(post).toHaveBeenCalledWith('/api/listen');
+  });
+
+  it('warns when the Pi has no USB sound card', async () => {
+    get.mockResolvedValue({ data: { ...READY, playbackDevice: null, micProcess: false } });
+    render(<VoicePanel />);
+    expect(await screen.findByText(/Keine USB-Soundkarte/)).toBeInTheDocument();
+  });
+});

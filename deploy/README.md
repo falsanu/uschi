@@ -77,6 +77,23 @@ Never synced, deliberately:
   files are gitignored, so a sync never touches them (see `deploy/config.sh`).
 - `.git/`, `.yarn/`, logs, `.DS_Store`, swap files.
 
+## Audio for the voice loop (#2)
+
+The Pi's onboard audio is off for good (ADR-0011: hardware pulsing of the
+LED matrix and `snd_bcm2835` exclude each other), so the 3.5 mm jack is
+dead. Speaker and microphone go over **USB**: a USB sound card (klaus:
+C-Media "Unitek Y-247A", ALSA card id `Device`, playback + mic in) with
+an active speaker and a mic on its jacks, or a USB conference speaker.
+Uschi picks the first USB card automatically (`plughw:CARD=<id>,DEV=0`);
+`USCHI_AUDIO_DEVICE` / `USCHI_MIC_DEVICE` override it. The ALSA default is
+HDMI and is never used.
+
+Volume is the card's mixer, not Uschi's: `amixer -c Device sset Speaker 70%`
+and `amixer -c Device sset Mic 60%` (capture); `sudo alsactl store` keeps
+it across reboots.
+
+The optional wake word needs openWakeWord in a venv: `deploy/install-voice.sh`.
+
 ## Differences from the old vibepuschi config
 
 - Host keys go to the regular `known_hosts` (accepted once) instead of

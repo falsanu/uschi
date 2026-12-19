@@ -13,6 +13,12 @@ import { TasksStore, CHORE_KIDS } from "./tasks-store.js";
 import { HudsStore, HudInput, ValidationError, isValidHudId } from "./huds-store.js";
 import { readSystemStatus } from "./status.js";
 import { Server } from "socket.io";
+import { playbackDevice, captureDevice } from "../../voice/audio-device.js";
+import { MistralVoice } from "../../voice/mistral-voice.js";
+import { Speaker } from "../../voice/speaker.js";
+import { VoiceAssistant, ToolHost, chattinessFrom } from "../../voice/assistant.js";
+import { VoiceService, BannerLine, ERROR_COLOR, TRANSCRIPT_COLOR } from "../../voice/voice-service.js";
+import { VoiceChild } from "../../voice/voice-child.js";
 import {
   parseVideoUrl,
   probeVideoUrl,
@@ -126,7 +132,7 @@ export default class Webserver extends Command {
     // them gets the app shell, the router picks the page. An explicit list
     // keeps unknown API paths a plain 404. Keep in step with
     // frontend/src/Router.tsx.
-    const frontendPages = ["/video", "/tasks", "/huds", "/malen", "/uhr", "/gifs"];
+    const frontendPages = ["/video", "/tasks", "/huds", "/malen", "/uhr", "/gifs", "/sprechen"];
     app.get(frontendPages, (req: Request, res: Response) => {
       res.sendFile(path.resolve(frontendDist, "index.html"));
     });
@@ -557,6 +563,139 @@ export default class Webserver extends Command {
     app.post("/api/todos/:person/cleanup", (req: Request, res: Response): any => {
       const person = Array.isArray(req.params.person) ? req.params.person[0] : req.params.person;
       res.json(tasksStore.cleanupTodos(person));
+    });
+
+    // ---- voice loop (#2): TTS, STT, fast path + LLM tool calling ----
+    // Audio only over a USB card: the onboard audio stays off (ADR-0011).
+    // Every route answers JSON and never throws - a failing Mistral call or
+    // a missing card is reported, the webserver keeps running (#14).
+    const showBanner = (lines: BannerLine[], seconds = 12): boolean =>
+      this.serviceManager.activeService?.send({ type: "banner", lines, seconds }) ?? false;
+    const voiceHost: ToolHost = {
+      routes: () => Object.keys(SERVICES),
+      startService: async (route) => {
+        if (route === "off") {
+          this.serviceManager.stopAll();
+          return true;
+        }
+        const entry = SERVICES[route];
+        if (!entry) {
+          return false;
+        }
+        const [serviceName, module] = entry.split(":");
+        return this.serviceManager.runService(serviceName, module);
+      },
+      persons: () => tasksStore.read().persons,
+      listTodos: (person) => tasksStore.read().todos[person] ?? [],
+      addTodo: (person, text) => {
+        const list = tasksStore.addTodo(person, text).todos[person] ?? [];
+        return list[list.length - 1];
+      },
+      completeTodo: (person, id) => {
+        const todo = (tasksStore.read().todos[person] ?? []).find((t) => t.id === id);
+        if (!todo) {
+          throw new Error(`no todo ${id} for ${person}`);
+        }
+        if (!todo.done) {
+          tasksStore.toggleTodo(person, id);
+        }
+        return { id: todo.id, text: todo.text };
+      },
+      status: () => {
+        const status = readSystemStatus() as unknown as Record<string, unknown>;
+        // the LLM needs no token counters or node internals
+        const { mistralTokensToday, mistralTokensTotal, ...rest } = status;
+        return rest;
+      },
+      sendMessage: (text) => showBanner([{ text, color: 0xffffff }], 20),
+    };
+    const mistralVoice = new MistralVoice();
+    const speaker = new Speaker({ device: () => playbackDevice() });
+    const voice = new VoiceService({
+      mistral: mistralVoice,
+      assistant: new VoiceAssistant(mistralVoice, voiceHost),
+      speaker,
+      showBanner: (lines) => showBanner(lines),
+    });
+    // the mic process: on by default when a USB card with a mic is there,
+    // USCHI_VOICE=off keeps the mic closed
+    const voiceChild = new VoiceChild();
+    if (process.env.USCHI_VOICE === "off") {
+      console.log("[voice] mic process disabled (USCHI_VOICE=off)");
+    } else if (!captureDevice()) {
+      console.log("[voice] no USB sound card: mic process not started");
+    } else {
+      voiceChild.start();
+    }
+
+    const flag = (value: unknown) => value === "1" || value === "true";
+
+    app.get("/api/voice", (req: Request, res: Response) => {
+      res.json({
+        configured: mistralVoice.configured(),
+        playbackDevice: playbackDevice(),
+        captureDevice: captureDevice(),
+        micProcess: voiceChild.running(),
+        wakeword: process.env.USCHI_WAKEWORD_MODEL || null,
+        chattiness: chattinessFrom(process.env.USCHI_CHATTY),
+        queued: speaker.queued(),
+      });
+    });
+
+    app.post("/api/say", async (req: Request, res: Response): Promise<any> => {
+      const text = String(req.body?.text ?? "").trim();
+      if (!text) {
+        return res.status(400).json({ error: "empty text" });
+      }
+      const result = await voice.say(text, { wait: flag(req.query.wait) });
+      res.status(result.spoken ? 200 : 503).json({ text, ...result });
+    });
+
+    // typed command: the same router as speech, without STT
+    app.post("/api/voice/text", async (req: Request, res: Response): Promise<any> => {
+      const text = String(req.body?.text ?? "").trim();
+      if (!text) {
+        return res.status(400).json({ error: "empty text" });
+      }
+      res.json(await voice.handleText(text, { wait: flag(req.query.wait) }));
+    });
+
+    // recorded audio (browser push-to-talk, file upload, the Pi's mic process)
+    app.post(
+      "/api/voice",
+      express.raw({
+        type: ["audio/*", "video/webm", "application/octet-stream"],
+        limit: "15mb",
+      }),
+      async (req: Request, res: Response): Promise<any> => {
+        const audio = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        if (!audio.length) {
+          return res.status(400).json({ error: "send the recording as the raw body (Content-Type audio/*)" });
+        }
+        const result = await voice.handleAudio(audio, req.headers["content-type"], {
+          wait: flag(req.query.wait),
+        });
+        res.status(result.error && !result.transcript ? 502 : 200).json(result);
+      }
+    );
+
+    // the mic process's own notices ("Ich höre zu", "Kein Mikrofon")
+    app.post("/api/voice/banner", (req: Request, res: Response) => {
+      const text = String(req.body?.text ?? "");
+      const kind = String(req.body?.kind ?? "");
+      const shown =
+        kind === "clear" || !text
+          ? (this.serviceManager.activeService?.send({ type: "banner", lines: [], seconds: 0 }) ?? false)
+          : showBanner([{ text, color: kind === "error" ? ERROR_COLOR : TRANSCRIPT_COLOR }], kind === "error" ? 8 : 12);
+      res.json({ shown });
+    });
+
+    // push-to-talk on the Pi: the mic process records one utterance
+    app.post("/api/listen", (req: Request, res: Response): any => {
+      if (!voiceChild.running()) {
+        return res.status(409).json({ error: "mic process not running (no USB card or USCHI_VOICE=off)" });
+      }
+      res.json({ listening: voiceChild.listen() });
     });
 
     const server = app.listen(port, () => {

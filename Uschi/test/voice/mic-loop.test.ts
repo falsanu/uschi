@@ -1,0 +1,90 @@
+import { describe, it, expect } from "vitest";
+import { EventEmitter } from "events";
+import { PassThrough } from "stream";
+import { MicLoop } from "../../src/voice/mic-loop";
+
+function fakeProcess() {
+  const proc: any = new EventEmitter();
+  proc.stdout = new PassThrough();
+  proc.stderr = new PassThrough();
+  proc.stdin = new PassThrough();
+  proc.kill = () => {
+    proc.emit("exit", null, "SIGTERM");
+    return true;
+  };
+  return proc;
+}
+
+function chunk(amplitude: number): Buffer {
+  const buffer = Buffer.alloc(3200);
+  for (let i = 0; i < 1600; i++) buffer.writeInt16LE(i % 2 ? amplitude : -amplitude, i * 2);
+  return buffer;
+}
+
+describe("MicLoop", () => {
+  it("push-to-talk: records on demand, posts the utterance, frees the mic", async () => {
+    const spawned: Array<{ command: string; proc: any }> = [];
+    const posts: Array<{ path: string; body: any }> = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: null,
+      post: async (path, body) => {
+        posts.push({ path, body });
+      },
+      spawn: (command) => {
+        const proc = fakeProcess();
+        spawned.push({ command, proc });
+        return proc;
+      },
+    });
+    loop.start();
+    expect(spawned).toHaveLength(0); // no wake word: the mic stays closed
+
+    expect(loop.listen()).toBe(true);
+    expect(loop.listen()).toBe(false); // one utterance at a time
+    expect(spawned[0].command).toBe("arecord");
+    for (let i = 0; i < 5; i++) loop.onChunk(chunk(3000));
+    for (let i = 0; i < 15; i++) loop.onChunk(chunk(0));
+    await new Promise((r) => setTimeout(r, 10));
+
+    const voicePost = posts.find((p) => p.path.startsWith("/api/voice?"));
+    expect(voicePost?.path).toBe("/api/voice?wait=1");
+    expect((voicePost?.body as Buffer).toString("ascii", 0, 4)).toBe("RIFF");
+    expect(posts[0]).toMatchObject({ path: "/api/voice/banner", body: { kind: "listening" } });
+    expect(loop.listen()).toBe(true); // idle again
+  });
+
+  it("wake word: feeds the helper and starts a recording on 'wake'", async () => {
+    const spawned: Array<{ command: string; proc: any }> = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: { python: "python3", script: "wakeword.py", model: "hey_jarvis", threshold: 0.5 },
+      post: async () => {},
+      spawn: (command) => {
+        const proc = fakeProcess();
+        spawned.push({ command, proc });
+        return proc;
+      },
+    });
+    loop.start();
+    expect(spawned.map((s) => s.command)).toEqual(["python3", "arecord"]);
+    const helper = spawned[0].proc;
+    const fed: Buffer[] = [];
+    helper.stdin.on("data", (d: Buffer) => fed.push(d));
+    loop.onChunk(chunk(10));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(fed).toHaveLength(1);
+    helper.stdout.write("wake hey_jarvis 0.93\n");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(loop.listen()).toBe(false); // already recording
+    loop.stop();
+  });
+
+  it("without a mic it says so and does not spawn anything", () => {
+    const posts: any[] = [];
+    const loop = new MicLoop({ device: null, wakeword: null, post: async (_p, b) => void posts.push(b) });
+    loop.start();
+    expect(loop.listen()).toBe(false);
+    expect(posts[0]).toMatchObject({ kind: "error" });
+  });
+});

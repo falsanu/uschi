@@ -7,14 +7,16 @@ eine Datei `hey_uschi.onnx`, die auf den Pi kommt.
 
 Grundlage ist das Notebook
 [openwakeword-colab-2026](https://github.com/alfiedennen/openwakeword-colab-2026)
-(`train_wakeword.ipynb`, geprüft am 19.12.2026). Es erzeugt seine
-Trainingsbeispiele mit einer englischen Stimme. Für „Hey Uschi" kommen
-deutsche [Piper-Stimmen](https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE)
-dazu: `de_DE-mls-medium` (236 Sprecher) plus sieben Einzelstimmen. Ihre
-Beispiele sind 22 kHz; Zelle 12 des Notebooks rechnet alles auf 16 kHz um.
+(`train_wakeword.ipynb`, geprüft am 19.12.2026). Es spricht seine
+Trainingsbeispiele englisch aus. Zelle 2b ändert das: 80 % der Clips kommen
+aus dem Modell des Notebooks (`libritts`, 904 Sprecher), aber mit deutscher
+Lautschrift, 20 % von sechs deutschen Piper-Stimmen. Das deutsche
+`de_DE-mls-medium` (236 Sprecher) taugt nicht: kurze Phrasen sind
+unverständlich und bis zu 6 s lang, das Trainingsfenster hat 2 s.
 
-> Ungetestet: Niemand hat dieses Notebook bisher mit deutschen Stimmen
-> durchlaufen lassen. Deshalb gibt es vor dem langen Lauf eine Hörprobe.
+> Stand: Der Ablauf lief am 19.12.2026 im Kleinen lokal durch (Python 3.13,
+> CPU, 200 Clips, künstliche Hintergrunddaten) bis zur fertigen `.onnx`. Ein
+> voller Lauf in Colab und die Erkennung echter Stimmen stehen noch aus.
 
 ## Ablauf
 
@@ -70,86 +72,168 @@ löschen (die Zeile mit `'piper', 'openwakeword'`).
 
 ## Zelle 2b: deutsche Stimmen
 
-```python
-# ── 2b. Deutsche Piper-Stimmen statt libritts (Uschi, #2) ──
-import os, subprocess
+Enthält auch die Reparaturen, ohne die die Trainingszellen abbrechen
+(openwakeword im Suchpfad, Aussprache von „uschi“, WAV-Laden ohne
+torchcodec). Darf mehrfach laufen.
 
-VOICE_DIR = '/content/piper-voices-de'
+```python
+# ── 2b. "Hey Uschi" mit deutscher Aussprache + Reparaturen (Uschi, #2) ──
+import os, subprocess, sys, sysconfig
+
+ROOT = '/content'
+PSG, OWW = f'{ROOT}/piper-sample-generator', f'{ROOT}/openwakeword'
+VOICE_DIR = f'{ROOT}/piper-voices-de'
+TARGETS = [f'{PSG}/generate_samples.py', f'{OWW}/openwakeword/generate_samples.py']
+DATA = f'{OWW}/openwakeword/data.py'
+for f in TARGETS + [DATA]:
+    assert os.path.exists(f), (f'{f} fehlt: Zelle 2 (Clone repos) und die Patch-Zelle '
+                               '(Patch A–E) müssen VOR dieser Zelle laufen')
+
 BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE'
-VOICES = [
-    'mls/medium/de_DE-mls-medium',            # 236 Sprecher
-    'thorsten/medium/de_DE-thorsten-medium',
-    'thorsten_emotional/medium/de_DE-thorsten_emotional-medium',
-    'kerstin/low/de_DE-kerstin-low',
-    'ramona/low/de_DE-ramona-low',
-    'karlsson/low/de_DE-karlsson-low',
-    'pavoque/low/de_DE-pavoque-low',
-    'eva_k/x_low/de_DE-eva_k-x_low',
-]
 os.makedirs(VOICE_DIR, exist_ok=True)
 paths = []
-for v in VOICES:
+for v in ['thorsten/medium/de_DE-thorsten-medium',
+          'thorsten_emotional/medium/de_DE-thorsten_emotional-medium',
+          'kerstin/low/de_DE-kerstin-low', 'ramona/low/de_DE-ramona-low',
+          'karlsson/low/de_DE-karlsson-low', 'pavoque/low/de_DE-pavoque-low']:
     name = v.split('/')[-1]
     for ext in ('.onnx', '.onnx.json'):
         dst = f'{VOICE_DIR}/{name}{ext}'
         if not os.path.exists(dst) or os.path.getsize(dst) == 0:
-            subprocess.run(['wget', '-q', '--tries=5', '-O', dst, f'{BASE}/{v}{ext}'], check=True)
+            subprocess.run(['curl', '-sfL', '--retry', '5', '-o', dst, f'{BASE}/{v}{ext}'], check=True)
     paths.append(f'{VOICE_DIR}/{name}.onnx')
-    print('  ok', name)
 
-# train.py ruft generate_samples() ohne Modell auf (Patch E: libritts).
-# Eine spätere Definition im selben Modul gewinnt: sie leitet auf die
-# deutschen Piper-Stimmen (generate_samples_onnx) um.
-MARK = '# ── PATCH: German Piper voices'
-OVERRIDE = f'''
 
-{MARK} (Uschi wake word) ──
-GERMAN_VOICES = {paths!r}
+def patch(path, mark, code):
+    """Hängt code an path an; eine ältere Fassung wird ersetzt."""
+    src = open(path).read()
+    if mark in src:
+        src = src[:src.index(mark)].rstrip() + '\n'
+    with open(path, 'w') as out:
+        out.write(f'{src}\n\n{mark} ──\n{code}')
 
-# GPU nur, wenn onnxruntime sie wirklich anbietet (sonst CPU, reicht für kurze Clips)
-import onnxruntime as _ort
-_PIPER_CUDA = "CUDAExecutionProvider" in _ort.get_available_providers()
-# idempotent: a reload of this module must not wrap the wrapper (RecursionError)
-if not hasattr(PiperVoice, "_uschi_load"):
-    PiperVoice._uschi_load = staticmethod(PiperVoice.load)
-    PiperVoice.load = staticmethod(
-        lambda m, use_cuda=False, **kw: PiperVoice._uschi_load(m, use_cuda=_PIPER_CUDA, **kw))
 
-def generate_samples(text, output_dir, model=None, **kwargs):
-    for key in ("batch_size", "auto_reduce_batch_size", "slerp_weights", "verbose"):
-        kwargs.pop(key, None)
-    return generate_samples_onnx(text=text, output_dir=output_dir, model=GERMAN_VOICES, **kwargs)
+# 1. Clips: 80 % libritts (904 Sprecher, zufällig gemischt), 20 % deutsche
+#    Stimmen. Beide bekommen deutsche Lautschrift vorgegeben.
+GENERATOR = f'GERMAN_VOICES = {paths!r}\nLIBRITTS = "{PSG}/models/en_US-libritts_r-medium.pt"\n' + '''
+import random as _random
+
+_LOADED = {}
+
+def _german_ipa(text):
+    # espeak liest "hey" deutsch als "hai"; gesprochen wird es "hej"
+    words = ["hˈeɪ" if w == "hey" else "".join(p for s in _PHONEMIZER.phonemize("de", w) for p in s)
+             for w in text.lower().split()]
+    return " ".join(words) + _random.choice(["!", "!", "."])
+
+def _trim(audio, sr):
+    hop = sr // 100
+    rms = np.array([np.sqrt(np.mean(audio[i:i + hop] ** 2)) for i in range(0, len(audio), hop)])
+    loud = np.where(rms > 0.05 * max(rms.max(), 1e-6))[0]
+    return audio[max(0, loud[0] - 3) * hop:(loud[-1] + 4) * hop] if len(loud) else audio
+
+def _libritts(texts):
+    if "pt" not in _LOADED:
+        model = torch.load(LIBRITTS, weights_only=False, map_location="cpu").eval()
+        _LOADED["pt"] = model.cuda() if torch.cuda.is_available() else model
+        _LOADED["cfg"] = json.load(open(LIBRITTS + ".json", encoding="utf-8"))
+    cfg = _LOADED["cfg"]
+    # das kurze "u" der englischen Sprecher klingt wie "o": meist lang vorgeben
+    ipa = [_german_ipa(t) for t in texts]
+    ipa = [p.replace("ˈʊʃiː", "ˈuːʃi") if _random.random() < 0.7 else p for p in ipa]
+    ids = [get_phonemes("de", cfg, p, False, True) for p in ipa]
+    longest = max(map(len, ids))
+    speakers = [torch.LongTensor([_random.randrange(cfg["num_speakers"]) for _ in ids]) for _ in "ab"]
+    with torch.no_grad():
+        audio, lengths = generate_audio(
+            _LOADED["pt"], *speakers, [i + [1] * (longest - len(i)) for i in ids], _random.uniform(0.2, 0.8),
+            _random.uniform(0.6, 0.9), _random.uniform(0.6, 0.9), _random.uniform(0.9, 1.3), None)
+    return [(audio[i, 0, :int(lengths[i].sum())].cpu().numpy(), cfg["audio"]["sample_rate"])
+            for i in range(len(ids))]
+
+def _piper(text):
+    path = _random.choice(GERMAN_VOICES)
+    if path not in _LOADED:
+        _LOADED[path] = PiperVoice.load(path)
+    voice = _LOADED[path]
+    ids = get_phonemes("de", {"phoneme_id_map": voice.config.phoneme_id_map}, _german_ipa(text), False, True)
+    audio = voice.phoneme_ids_to_audio(ids, SynthesisConfig(
+        speaker_id=_random.randrange(voice.config.num_speakers), length_scale=_random.uniform(0.9, 1.4),
+        noise_scale=_random.uniform(0.5, 0.8), noise_w_scale=_random.uniform(0.3, 0.8)))
+    return np.asarray(audio[0] if isinstance(audio, tuple) else audio).flatten(), voice.config.sample_rate
+
+def generate_samples(text, output_dir, model=None, max_samples=None, file_names=None, **kwargs):
+    """Ersetzt die Fassung oben: 16-kHz-Clips ohne Stille am Rand."""
+    from scipy.signal import resample_poly
+    texts = [text] if isinstance(text, str) else list(text)
+    n = max_samples or len(texts)
+    names = list(file_names) if file_names else [f"{i}.wav" for i in range(n)]
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for start in range(0, n, 25):
+        idx = list(range(start, min(start + 25, n)))
+        german = {i for i in idx if _random.random() < 0.2}
+        rest = [i for i in idx if i not in german]
+        clips = {i: _piper(texts[i % len(texts)]) for i in german}
+        if rest:
+            clips.update(zip(rest, _libritts([texts[i % len(texts)] for i in rest])))
+        for i, (audio, sr) in clips.items():
+            audio = resample_poly(_trim(audio, sr), 16000, sr)
+            audio = audio / max(np.abs(audio).max(), 1e-6) * _random.uniform(0.4, 0.9)
+            with wave.open(str(out / names[i]), "wb") as f:
+                f.setnchannels(1)
+                f.setsampwidth(2)
+                f.setframerate(16000)
+                f.writeframes((audio * 32767).astype(np.int16).tobytes())
+        if (start // 25) % 10 == 9:
+            print(f"  {idx[-1] + 1}/{n} Clips", flush=True)
 '''
-for f in ['/content/piper-sample-generator/generate_samples.py',
-          '/content/openwakeword/openwakeword/generate_samples.py']:
-    assert os.path.exists(f), (f'{f} fehlt: Zelle 2 (Clone repos) und die Patch-Zelle '
-                               '(Patch A–E) müssen VOR dieser Zelle laufen')
-    src = open(f).read()
-    if MARK in src:  # an older version of this patch: replace it
-        src = src[:src.index(MARK)].rstrip() + '\n'
-    with open(f, 'w') as out:
-        out.write(src + OVERRIDE)
-    print('  patched', f)
+for f in TARGETS:
+    patch(f, '# ── PATCH: German Piper voices', GENERATOR)
+
+# 2. "uschi" fehlt im englischen Aussprachewörterbuch (sonst wird das nicht
+#    installierte DeepPhonemizer verlangt); neue torchaudio-Versionen laden
+#    WAVs nur mit torchcodec, soundfile genügt.
+patch(DATA, '# ── PATCH: Uschi data.py', '''
+pronouncing.init_cmu()
+if not pronouncing.phones_for_word("uschi"):
+    pronouncing.lookup["uschi"].append("UH1 SH IY0")
+
+def _sf_load(uri, frame_offset=0, num_frames=-1, normalize=True, channels_first=True, **kwargs):
+    import soundfile
+    data, sr = soundfile.read(str(uri), start=frame_offset, frames=num_frames, dtype="float32", always_2d=True)
+    audio = torch.from_numpy(data)
+    return (audio.t().contiguous() if channels_first else audio), sr
+torchaudio.load = _sf_load
+''')
+
+# 3. train.py läuft als eigener Prozess und findet openwakeword nur so.
+with open(os.path.join(sysconfig.get_paths()['purelib'], 'openwakeword_src.pth'), 'w') as f:
+    f.write(OWW + '\n')
+
+# Probe in einem frischen Prozess, wie ihn die Trainingszellen starten
+probe = f'''
+import sys; sys.path.insert(0, {PSG!r})
+import openwakeword.train
+from openwakeword.data import generate_adversarial_texts
+from generate_samples import generate_samples
+generate_adversarial_texts("hey uschi", N=5, include_partial_phrase=1.0, include_input_words=0.2)
+generate_samples(["hey uschi"], {ROOT + "/preview"!r}, max_samples=16)
+'''
+subprocess.run(['rm', '-rf', f'{ROOT}/preview'])
+r = subprocess.run([sys.executable, '-W', 'ignore', '-c', probe], capture_output=True, text=True, cwd='/tmp')
+if r.returncode:
+    print(r.stderr[-3000:])
+assert r.returncode == 0, 'Probe fehlgeschlagen: bitte die Meldung oben schicken'
+print('OK: 16 Hörproben liegen in', f'{ROOT}/preview')
 ```
 
 ## Hörprobe
 
 ```python
-import sys, glob, shutil
+import glob
 import IPython.display as ipd
-sys.path.insert(0, '/content/piper-sample-generator')
-import generate_samples as gs
-
-shutil.rmtree('/content/preview', ignore_errors=True)
-# sechs der 236 mls-Sprecher ...
-gs.generate_samples(text=['hey uschi'], output_dir='/content/preview/mls', max_samples=6,
-                    length_scales=[1.0], noise_scales=[0.667], noise_scale_ws=[0.8])
-# ... und jede Einzelstimme einmal
-for p in gs.GERMAN_VOICES[1:]:
-    name = p.split('/')[-1].replace('.onnx', '')
-    gs.generate_samples_onnx(text=['hey uschi'], output_dir=f'/content/preview/{name}', model=p,
-                             max_samples=1, length_scales=[1.0])
-for f in sorted(glob.glob('/content/preview/**/*.wav', recursive=True)):
+for f in sorted(glob.glob('/content/preview/*.wav')):
     print(f)
     ipd.display(ipd.Audio(f))
 ```
@@ -166,15 +250,16 @@ MODEL_NAME    = 'hey_uschi'
 und im `config`-Block die leere Liste `'custom_negative_phrases': [],`
 ersetzen. Das sind ähnlich klingende deutsche Phrasen, bei denen Uschi
 **nicht** aufwachen soll (die automatisch erzeugten Gegenbeispiele des
-Notebooks sind englisch):
+Notebooks sind englische Wörter). `* 30` gibt ihnen Gewicht, sonst käme
+jede nur einmal unter 2000 Clips vor:
 
 ```python
     'custom_negative_phrases': [
         'uschi', 'hey du', 'hey', 'hey ute', 'hey uwe', 'hey jutta',
         'hey susi', 'hey sushi', 'sushi', 'hey lucy', 'hey usch',
         'duschen', 'kuscheln', 'huschen', 'muschel', 'hey mutti',
-        'hey schatz', 'hey uschis', 'he du schi', 'ei uschi',
-    ],
+        'hey schatz', 'he du', 'tschüssi', 'hey siri',
+    ] * 30,
 ```
 
 Sonst nichts ändern.

@@ -18,7 +18,11 @@ unverständlich und bis zu 6 s lang, das Trainingsfenster hat 2 s.
 > Schwelle 0,3. Jans Stimme löst aus (Werte 0,32–0,99). Test mit künstlichen
 > Stimmen: 8 von 27 bei Schwelle 0,5, 13 von 27 bei 0,3, bei starkem Rauschen
 > 0; keine Fehlauslösung in 7,6 min Text, aber „Hey Sushi" und „Uschi" allein
-> wecken oft. Offen: andere Stimmen, Fernseher, Dauerbetrieb.
+> wecken oft. Im stillen Raum löst das Modell auf klaus rund 15-mal pro
+> Minute aus (Werte bis 0,88); `mic-loop.ts` verwirft Treffer, wenn der Pegel
+> davor unter `USCHI_VAD_THRESHOLD` lag („ignored in silence" im Log). Ein
+> nächstes Training braucht daher stille Aufnahmen dieses Mikrofons als
+> Gegenbeispiele. Offen: andere Stimmen, Fernseher, Dauerbetrieb.
 
 ## Ablauf
 

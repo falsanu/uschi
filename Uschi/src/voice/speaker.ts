@@ -58,6 +58,17 @@ export class Speaker {
     this.tmpDir = options.tmpDir ?? os.tmpdir();
   }
 
+  /** Only the chime ("I heard you"), in the queue like everything else. */
+  async chime(): Promise<void> {
+    this.pending++;
+    const result = this.queue.then(() => this.playChime(this.options.device()));
+    this.queue = result.finally(() => {
+      this.pending--;
+      this.silentSince = this.now();
+    });
+    await this.queue;
+  }
+
   /** Never throws: a broken chime must not cost the answer. */
   private async playChime(device: string | null): Promise<void> {
     const chime = this.options.chime;

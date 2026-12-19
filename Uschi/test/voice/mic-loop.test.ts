@@ -165,6 +165,40 @@ describe("MicLoop", () => {
     strict.stop();
   });
 
+  it("chimes on the wake word and does not take the chime for speech", async () => {
+    let chimed = () => {};
+    const paths: string[] = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: { python: "python3", script: "wakeword.py", model: "m", threshold: 0.3 },
+      post: (path) => {
+        paths.push(path);
+        return path === "/api/voice/chime" ? new Promise((resolve) => (chimed = resolve)) : Promise.resolve();
+      },
+      spawn: fakeProcess,
+    });
+    loop.start();
+    loop.onChunk(chunk(3000));
+    loop.onWake("wake m 0.9");
+    expect(paths).toContain("/api/voice/chime");
+    // the chime itself, then silence: without the pause this would be "done"
+    for (let i = 0; i < 5; i++) loop.onChunk(chunk(3000));
+    for (let i = 0; i < 20; i++) loop.onChunk(chunk(0));
+    expect(paths.some((p) => p.startsWith("/api/voice?"))).toBe(false);
+    chimed();
+    await new Promise((r) => setTimeout(r, 260));
+    for (let i = 0; i < 5; i++) loop.onChunk(chunk(3000));
+    for (let i = 0; i < 15; i++) loop.onChunk(chunk(0));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(paths.filter((p) => p.startsWith("/api/voice?"))).toHaveLength(1);
+
+    // push-to-talk on the Pi stays quiet
+    const before = paths.filter((p) => p === "/api/voice/chime").length;
+    loop.listen();
+    expect(paths.filter((p) => p === "/api/voice/chime")).toHaveLength(before);
+    loop.stop();
+  });
+
   it("does not wake up from Uschi's own voice", async () => {
     let speaking: () => Promise<boolean> = async () => true;
     const posts: any[] = [];

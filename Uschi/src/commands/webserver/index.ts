@@ -765,6 +765,12 @@ export default class Webserver extends Command {
       res.json({ shown });
     });
 
+    // the mic process: "Hey Uschi" was heard; answers when the chime has played
+    app.post("/api/voice/chime", async (req: Request, res: Response) => {
+      await speaker.chime();
+      res.json({ done: true });
+    });
+
     // the mic process: is the wake word active?
     app.post("/api/voice/ears", (req: Request, res: Response) => {
       ears.report(req.body?.listening === true);

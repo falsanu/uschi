@@ -43,6 +43,16 @@ describe("recording", () => {
     expect(n).toBe(100);
   });
 
+  it("keeps the audio during the chime, but does not take it for speech", () => {
+    const rec = new UtteranceRecorder();
+    rec.paused = true;
+    for (let i = 0; i < 5; i++) expect(rec.feed(chunk(3000))).toBe("listening");
+    rec.paused = false;
+    for (let i = 0; i < 44; i++) expect(rec.feed(chunk(10))).toBe("listening");
+    expect(rec.feed(chunk(10))).toBe("no-speech");
+    expect(rec.wav().length).toBe(44 + 50 * 3200);
+  });
+
   it("gives up when nobody speaks", () => {
     const rec = new UtteranceRecorder();
     let state = "listening";

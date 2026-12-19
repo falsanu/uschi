@@ -71,6 +71,8 @@ export class UtteranceRecorder {
   private options: VadOptions;
   /** loudest chunk so far - logged to tune USCHI_VAD_THRESHOLD */
   peak = 0;
+  /** while true the audio is kept but not judged: Uschi's own chime is no speech */
+  paused = false;
 
   constructor(options: Partial<VadOptions> = {}) {
     this.options = { ...DEFAULT_VAD, ...options };
@@ -80,6 +82,9 @@ export class UtteranceRecorder {
     const ms = (chunk.length / BYTES_PER_SAMPLE / this.options.sampleRate) * 1000;
     this.chunks.push(chunk);
     this.totalMs += ms;
+    if (this.paused) {
+      return "listening";
+    }
     const level = rms(chunk);
     this.peak = Math.max(this.peak, level);
     if (level >= this.options.threshold) {

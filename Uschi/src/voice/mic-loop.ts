@@ -52,6 +52,10 @@ const WAKE_MAX_BACKLOG_BYTES = 3 * SAMPLE_RATE * 2;
 /** how often the wake-word state is repeated to the webserver (see ears.ts) */
 const EARS_REPORT_MS = 10_000;
 
+/** the chime after a wake word: what still rings in the mic, and how long to wait at most */
+const CHIME_TAIL_MS = 200;
+const CHIME_MAX_MS = 1500;
+
 type Mode = "idle" | "recording" | "busy";
 
 export class MicLoop {
@@ -178,7 +182,23 @@ export class MicLoop {
 
   private wakeUp(line: string, level: number): void {
     console.log(`[voice] wake word: ${line} (level ${level})`);
-    this.listen();
+    if (this.listen() && this.recorder) {
+      void this.chime(this.recorder);
+    }
+  }
+
+  /**
+   * The chime plays while the recording already runs, so a command spoken
+   * right after "Hey Uschi" is complete; only the silence detection waits.
+   */
+  private async chime(recorder: UtteranceRecorder): Promise<void> {
+    recorder.paused = true;
+    const limit = setTimeout(() => (recorder.paused = false), CHIME_MAX_MS);
+    await this.options.post("/api/voice/chime", {}).catch(() => {});
+    setTimeout(() => {
+      clearTimeout(limit);
+      recorder.paused = false;
+    }, CHIME_TAIL_MS);
   }
 
   private async finish(state: "done" | "no-speech"): Promise<void> {

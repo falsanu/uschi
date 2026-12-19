@@ -72,6 +72,10 @@ describe("Speaker", () => {
     broken = true;
     expect(await speaker.enqueue(Buffer.from("c"))).toBe(true);
     expect(played).toEqual(["a", "chime", "b", "c"]);
+    broken = false;
+    await speaker.chime();
+    expect(played.at(-1)).toBe("chime");
+    expect(speaker.queued()).toBe(0);
   });
 
   it("survives a failing player and keeps the queue moving", async () => {

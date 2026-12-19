@@ -118,8 +118,10 @@ VIDEO_FILE="/absolute/path/to/video.mp4"
 # NEWS_FOOTER_SOCCER=https://newsfeed.kicker.de/news/bundesliga
 # Status footer (issue #57): live fluidd + washing + unifi one-liners
 # instead of news, e.g. STATUS_FOOTER_SCHOOL=fluidd,washing,unifi
-# (known sources: fluidd, washing, unifi; the unifi line is always
-# visible when configured, issue #29). The NEWS feed under the same
+# (known sources: fluidd, washing, unifi, team; the unifi line is always
+# visible when configured, issue #29; team = the live score of
+# SOCCER_FAVORITE_TEAM while its bl1/bl2 match runs, issue #102).
+# Custom HUDs pick the same sources in the HUD editor. The NEWS feed under the same
 # module becomes the idle fallthrough; kids news wins over both.
 # STATUS_FOOTER_SCHOOL=fluidd,washing,unifi
 # UniFi module (issue #29): network overview of the UniFi OS console.
@@ -250,9 +252,18 @@ Modules and their frontend routes:
   (`SOCCER_FAVORITE_TEAM`, default `Hertha`, matched as part of the
   team name; empty switches it off) is drawn in white: its match, its
   table row and its scorers. OpenLigaDB's scorer list has no club, so
-  the club comes from the season's match data (hourly, ~400 KB). The
+  the club comes from the season's match data (hourly, ~400 KB).
+  Livescore (issue #102, ADR-0014): the matchday polls every minute
+  while a match runs (else every 10 min, at the latest at the next
+  kickoff); OpenLigaDB lags live, so ESPN's public scoreboard (no key)
+  lays score, state and match clock over every running match. Live rows
+  are green, a fresh goal red for 2 min, a kickoff time („Sa 15:30")
+  gray. The status footer source `team` shows the favorite's match:
+  „St. Pauli 0:1 Hertha 37'", „TOR! …" for 2 min after a goal,
+  „Endstand: …" for 30 min after. The
   single pages are routes of their own for custom HUDs
-  (`soccer-table-bl1`, `soccer-scorers-bl2`, ...); the `hud` rotation
+  (`soccer-bl1`/`soccer-bl2` = the live matchday of one league (#102),
+  `soccer-table-bl1`, `soccer-scorers-bl2`, ...); the `hud` rotation
   keeps the matchday only.
 - `bvg` — public transport departures (needs `BVG_STATIONS`)
 - `fluidd` — Snapmaker U1 print status via Moonraker (needs `FLUIDD_URL`;

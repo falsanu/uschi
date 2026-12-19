@@ -167,7 +167,7 @@ describe("huds store (#58)", () => {
             { module: 5 }, // no module name: dropped
             { module: "fluidd" }, // no seconds: clamped to 5
           ],
-          footer: { kind: "status", sources: ["fluidd", "washing", "dishwasher"] },
+          footer: { kind: "status", sources: ["fluidd", "washing", "dishwasher", "unifi", "team"] },
         },
         { id: "broken" }, // no modules: dropped whole
         "nonsense", // dropped
@@ -182,7 +182,7 @@ describe("huds store (#58)", () => {
       { module: "washing", seconds: 3 },
       { module: "fluidd", seconds: 5 },
     ]);
-    expect(hud?.footer).toEqual({ kind: "status", sources: ["fluidd", "washing"] });
+    expect(hud?.footer).toEqual({ kind: "status", sources: ["fluidd", "washing", "unifi", "team"] });
   });
 
   it("returns null for missing, broken or non-HUD files (fallback chain)", () => {

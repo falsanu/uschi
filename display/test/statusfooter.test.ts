@@ -3,6 +3,7 @@ import { StatusFooterService, StatusSource } from "../src/modules/statusfooter";
 import { FluiddClient, StatusResponse } from "../src/modules/fluidd";
 import { WashingClient, WashingSnapshot } from "../src/modules/washing";
 import { UnifiClient, HealthEntry } from "../src/modules/unifi";
+import { TeamLiveScore, MatchData } from "../src/modules/livescore";
 
 /** Injectable fake Moonraker: everything is settable per test. */
 class FakeFluiddClient implements FluiddClient {
@@ -338,5 +339,34 @@ describe("StatusFooterService", () => {
       fluiddClient: new FakeFluiddClient(),
     });
     expect(await bandOf(service)).toEqual(["Netz: OK, 0 Clients", "Druckt: test.gcode 25 %"]);
+  });
+
+  it("bands the favorite's live score as the team line (#102)", async () => {
+    const kickoff = Date.parse("2026-12-19T12:00:00Z");
+    const match: MatchData = {
+      matchDateTime: "2026-12-19T13:00:00",
+      matchDateTimeUTC: "2026-12-19T12:00:00Z",
+      team1: { shortName: "St. Pauli", teamName: "FC St. Pauli" },
+      team2: { shortName: "Hertha", teamName: "Hertha BSC" },
+      goals: [{ scoreTeam1: 0, scoreTeam2: 1 }],
+    };
+    const teamScore = new TeamLiveScore("Hertha", {
+      fetcher: async (league) => (league === "bl2" ? [match] : []),
+      clock: () => kickoff + 30 * 60 * 1000,
+    });
+    const service = await startService({
+      sources: ["team", "fluidd"],
+      teamScore,
+      fluiddClient: new FakeFluiddClient(),
+    });
+    expect(await bandOf(service)).toEqual(["St. Pauli 0:1 Hertha live", "Druckt: test.gcode 25 %"]);
+    service.stop();
+  });
+
+  it("leaves out the team line when no match runs", async () => {
+    const teamScore = new TeamLiveScore("Hertha", { fetcher: async () => [] });
+    const service = await startService({ sources: ["team"], teamScore });
+    expect(await bandOf(service)).toEqual([]);
+    service.stop();
   });
 });

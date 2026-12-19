@@ -4,6 +4,7 @@ import { WashingClient, WashingSnapshot, programDisplayName } from "./washing.js
 import { UnifiClient, HealthEntry, unifiAlarm, unifiClientCount } from "./unifi.js";
 import { HeadlinesSource } from "./footer.js";
 import { parseRssTitles, sourceNameFromUrl } from "./newsticker.js";
+import { TeamLiveScore } from "./livescore.js";
 
 /**
  * Status footer service (issue #57): live status one-liners of the
@@ -17,7 +18,9 @@ import { parseRssTitles, sourceNameFromUrl } from "./newsticker.js";
  * and cost no requests. When no source is active the band falls
  * through to the module's news feed, else it goes dark (the strip
  * stays reserved - no layout jump). The unifi line is deliberately
- * always visible when configured (#29: Q9), unlike the others.
+ * always visible when configured (#29: Q9), unlike the others. The
+ * team line (#102) shows the favorite's live score only while its
+ * match runs and for 30 min after.
  * Guarded like every fetcher (ADR-0001): a failed poll or a dropped
  * stream keeps the last data, it can never kill the display child.
  */
@@ -31,7 +34,7 @@ const FINISHED_VISIBLE_MS = 30 * 60 * 1000; // „Waschen: fertig" window, like 
 export const STATUS_REFRESH_MS = 1000;
 
 /** One status line source; both values come from the config env. */
-export type StatusSource = "fluidd" | "washing" | "unifi";
+export type StatusSource = "fluidd" | "washing" | "unifi" | "team";
 
 /** The live status band the dispatcher asks for on its 1 s cadence. */
 export type StatusBand = Promise<HeadlinesSource>;
@@ -45,6 +48,8 @@ export interface StatusFooterServiceOptions {
   fluiddClient?: FluiddClient;
   washingClient?: WashingClient;
   unifiClient?: UnifiClient;
+  /** The favorite team's live score (#102), polling on its own. */
+  teamScore?: TeamLiveScore;
   rssFetcher?: (url: string) => Promise<string>;
 }
 
@@ -99,6 +104,9 @@ export class StatusFooterService {
       await this.pollUnifi();
       this.timers.push(setInterval(() => void this.pollUnifi(), UNIFI_POLL_MS));
     }
+    if (this.options.teamScore) {
+      await this.options.teamScore.start();
+    }
     if (this.options.fallbackFeedUrl) {
       await this.fetchFallback();
       this.timers.push(setInterval(() => void this.fetchFallback(), NEWS_FETCH_MS));
@@ -111,6 +119,7 @@ export class StatusFooterService {
     }
     this.timers = [];
     this.options.washingClient?.close();
+    this.options.teamScore?.stop();
   }
 
   /**
@@ -139,7 +148,9 @@ export class StatusFooterService {
             ? this.washingLine()
             : source === "unifi"
               ? this.unifiLine()
-              : null;
+              : source === "team"
+                ? (this.options.teamScore?.line() ?? null)
+                : null;
       if (line) {
         lines.push(line);
       }

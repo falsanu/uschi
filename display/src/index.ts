@@ -37,6 +37,8 @@ import { DrawModule } from "./modules/draw.js";
 import { ModuleDispatcher } from "./dispatcher.js";
 import { footerConfigFor } from "./footer-config.js";
 import { StatusFooterService, type StatusSource } from "./modules/statusfooter.js";
+import { TeamLiveScore } from "./modules/livescore.js";
+import { withEspnLive } from "./modules/espn.js";
 
 /**
  * The Display: the single child process that hosts all Modules (ADR-0008).
@@ -334,7 +336,8 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   }
   // #78: the favorite team is highlighted on every soccer page
   const favorite = soccerFavorite();
-  const matchday = (league: string) => new SoccerModule(league, fonts, undefined, favorite);
+  // #102: OpenLigaDB matchday with the ESPN live overlay (ADR-0014)
+  const matchday = (league: string) => new SoccerModule(league, fonts, withEspnLive(), favorite);
   const table = (league: string) => new SoccerTableModule(league, fonts, { favorite });
   const scorers = (league: string) => new SoccerScorersModule(league, fonts, { favorite });
   registry["soccer-bl1"] = () => matchday("bl1");
@@ -661,6 +664,12 @@ async function main(): Promise<void> {
                 process.env.UNIFI_API_KEY
               )
             : warnMissingFooterEnv("unifi", "UNIFI_HOST")
+          : undefined,
+        // #102: the favorite's live score; dark with SOCCER_FAVORITE_TEAM= (empty)
+        teamScore: sources.includes("team")
+          ? soccerFavorite()
+            ? new TeamLiveScore(soccerFavorite() as string, { fetcher: withEspnLive() })
+            : warnMissingFooterEnv("team", "SOCCER_FAVORITE_TEAM")
           : undefined,
       }),
     header,

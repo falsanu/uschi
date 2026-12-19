@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import { FooterConfig } from "./dispatcher.js";
+import { STATUS_SOURCES } from "./footer-config.js";
 
 /**
  * The custom HUD store (issue #58): data/huds.json on the Pi,
@@ -51,8 +52,9 @@ function normalizeFooter(footer: any): HudFooter | undefined {
       return Array.isArray(footer.sources) && footer.sources.length
         ? {
             kind: "status",
+            // every known source - unifi and team (#102) were dropped here
             sources: footer.sources.filter(
-              (source: unknown) => source === "fluidd" || source === "washing"
+              (source: unknown) => typeof source === "string" && STATUS_SOURCES.includes(source)
             ),
           }
         : undefined;

@@ -6,6 +6,7 @@ describe("parseStatusSources", () => {
     expect(parseStatusSources("fluidd, washing")).toEqual(["fluidd", "washing"]);
     expect(parseStatusSources("Washing,FLUIDD")).toEqual(["washing", "fluidd"]);
     expect(parseStatusSources("fluidd,washing,unifi")).toEqual(["fluidd", "washing", "unifi"]);
+    expect(parseStatusSources("team, fluidd")).toEqual(["team", "fluidd"]);
   });
 
   it("drops unknown sources with a warning", () => {

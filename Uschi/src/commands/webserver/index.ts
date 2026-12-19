@@ -612,7 +612,11 @@ export default class Webserver extends Command {
       sendMessage: (text) => showBanner([{ text, color: 0xffffff }], 20),
     };
     const mistralVoice = new MistralVoice();
-    const speaker = new Speaker({ device: () => playbackDevice() });
+    const speaker = new Speaker({
+      device: () => playbackDevice(),
+      // data/ is deploy-excluded and not in git: the sound is a local file
+      chime: path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "chime.wav"),
+    });
     const voice = new VoiceService({
       mistral: mistralVoice,
       assistant: new VoiceAssistant(mistralVoice, voiceHost),

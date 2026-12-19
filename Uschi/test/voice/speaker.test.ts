@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import { ECHO_MS, Speaker } from "../../src/voice/speaker";
 
 describe("Speaker", () => {
@@ -50,6 +52,26 @@ describe("Speaker", () => {
     expect(speaker.speaking()).toBe(true);
     now += 1;
     expect(speaker.speaking()).toBe(false);
+  });
+
+  it("plays the chime first, and answers without it when it is missing or broken", async () => {
+    const chime = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "chime-")), "chime.wav");
+    const played: string[] = [];
+    let broken = false;
+    const speaker = new Speaker({
+      device: () => null,
+      chime,
+      play: async (file) => {
+        if (file === chime && broken) throw new Error("bad wav");
+        played.push(file === chime ? "chime" : fs.readFileSync(file, "utf8"));
+      },
+    });
+    await speaker.enqueue(Buffer.from("a"));
+    fs.writeFileSync(chime, "x");
+    await speaker.enqueue(Buffer.from("b"));
+    broken = true;
+    expect(await speaker.enqueue(Buffer.from("c"))).toBe(true);
+    expect(played).toEqual(["a", "chime", "b", "c"]);
   });
 
   it("survives a failing player and keeps the queue moving", async () => {

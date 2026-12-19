@@ -38,6 +38,8 @@ export interface SpeakerOptions {
   device: () => string | null;
   play?: PlayFile;
   tmpDir?: string;
+  /** a short WAV played before every utterance, skipped while it does not exist */
+  chime?: string;
   now?: () => number;
 }
 
@@ -54,6 +56,19 @@ export class Speaker {
     this.play = options.play ?? aplay;
     this.now = options.now ?? Date.now;
     this.tmpDir = options.tmpDir ?? os.tmpdir();
+  }
+
+  /** Never throws: a broken chime must not cost the answer. */
+  private async playChime(device: string | null): Promise<void> {
+    const chime = this.options.chime;
+    if (!chime || !fs.existsSync(chime)) {
+      return;
+    }
+    try {
+      await this.play(chime, device);
+    } catch (error: any) {
+      console.error("[voice] chime failed:", error?.message ?? error);
+    }
   }
 
   /** Utterances waiting or playing right now. */
@@ -76,7 +91,9 @@ export class Speaker {
     const run = async (): Promise<boolean> => {
       try {
         fs.writeFileSync(file, wav);
-        await this.play(file, this.options.device());
+        const device = this.options.device();
+        await this.playChime(device);
+        await this.play(file, device);
         return true;
       } catch (error: any) {
         console.error("[voice] playback failed:", error?.message ?? error);

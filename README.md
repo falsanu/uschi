@@ -52,7 +52,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | Status: Uschi version + system state (hostname, IP, OS, CPU temp, RAM, uptime, keys in the house blue; the node version only via `GET /api/status`) and Mistral token consumption („Tokens: heute / total", only with `MISTRAL_API_KEY`), credits in the footer strip | `status`, also `GET /api/status` for frontends (there: `mistralTokensToday` / `mistralTokensTotal`, counted at the MistralClient seam into `data/mistral-tokens.json`) | `MISTRAL_API_KEY` only for the Tokens line (a `NEWS_FOOTER_STATUS` ticker displaces the credits) |
 | Custom HUDs (#58): own rotations defined in the web UI (`/huds`) - which modules, per-module seconds, footer (news/kids/status), startable from web, iOS and macOS; the startup display is configurable there too and wins over `START_SERVICE` | `hud/<id>`; built-in `hud` stays as fallback | none (persisted in `data/huds.json` on the Pi) |
 | Drawing & text via web interface | `draw` | – |
-| Voice (#2): Uschi speaks (Mistral TTS, German voice „Heidi", FIFO queue, `aplay` on the USB sound card) and listens - typed command, browser push-to-talk / audio upload, or the Pi's USB mic (push-to-talk via the web UI, optionally a local openWakeWord wake word). Speech goes through Mistral STT; „starte <Anzeige>" runs locally (works offline), everything else via Mistral tool calling (add/list/complete todos, start a display, status, message). Transcript and answer appear as a banner over every module. Audio only over USB - the onboard audio stays off (ADR-0011) | web UI `/sprechen`; `POST /api/say {text}`, `POST /api/voice` (raw audio body), `POST /api/voice/text {text}`, `POST /api/listen`, `GET /api/voice` | `MISTRAL_API_KEY`; optional `MISTRAL_TTS_VOICE`, `MISTRAL_TTS_MODEL`, `MISTRAL_STT_MODEL`, `USCHI_CHATTY`, `USCHI_AUDIO_DEVICE`, `USCHI_MIC_DEVICE`, `USCHI_VOICE=off`, `USCHI_VAD_THRESHOLD`, `USCHI_WAKEWORD_MODEL` + `USCHI_WAKEWORD_PYTHON` (see `.env.sample`) |
+| Voice (#2): Uschi speaks (Mistral TTS, German voice „Heidi", FIFO queue, `aplay` on the USB sound card) and listens - typed command, browser push-to-talk / audio upload, or the Pi's USB mic (push-to-talk via the web UI, optionally the local openWakeWord wake word „Hey Uschi", self-trained: [guide](docs/wakeword-training.md)). Speech goes through Mistral STT; „starte <Anzeige>" runs locally (works offline), everything else via Mistral tool calling (add/list/complete todos, start a display, status, message). Transcript and answer appear as a banner over every module. Audio only over USB - the onboard audio stays off (ADR-0011) | web UI `/sprechen`; `POST /api/say {text}`, `POST /api/voice` (raw audio body), `POST /api/voice/text {text}`, `POST /api/listen`, `GET /api/voice` | `MISTRAL_API_KEY`; optional `MISTRAL_TTS_VOICE`, `MISTRAL_TTS_MODEL`, `MISTRAL_STT_MODEL`, `USCHI_CHATTY`, `USCHI_AUDIO_DEVICE`, `USCHI_MIC_DEVICE`, `USCHI_VOICE=off`, `USCHI_VAD_THRESHOLD`, `USCHI_WAKEWORD_MODEL` + `USCHI_WAKEWORD_PYTHON` (see `.env.sample`) |
 
 ## Planned Features
 
@@ -61,9 +61,6 @@ Most ideas are specced in the [open issues](https://github.com/falsanu/uschi/iss
 [Spotify now playing](https://github.com/falsanu/uschi/issues/30),
 [Footer news ticker](https://github.com/falsanu/uschi/issues/32),
 and the [migration map](https://github.com/falsanu/uschi/issues/5).
-
-Also on the wishlist: a custom „Uschi" wake word (the voice loop, #2, runs
-with any openWakeWord model meanwhile).
 
 ## Installation
 

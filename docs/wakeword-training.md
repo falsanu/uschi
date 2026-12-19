@@ -26,8 +26,11 @@ Beispiele sind 22 kHz; Zelle 12 des Notebooks rechnet alles auf 16 kHz um.
 3. **Vorher** die [Python-3.13-Korrektur](#python-313-korrektur) in Zelle 1
    und Zelle 8 machen, dann Zellen 1–6 einzeln ausführen (Installation,
    Repos, Patches A–E).
-4. **Unter der Patch-Zelle (Patch A–E)** eine neue Code-Zelle einfügen, Inhalt
-   aus [Zelle 2b](#zelle-2b-deutsche-stimmen) unten, ausführen.
+4. **Unter der Patch-Zelle (Patch A–E)** eine **neue** Code-Zelle einfügen
+   (Maus unter die Zelle → „+ Code“), Inhalt aus
+   [Zelle 2b](#zelle-2b-deutsche-stimmen) unten, ausführen. Keine
+   bestehende Zelle ersetzen: 2b braucht die geklonten Repos aus Zelle 2
+   und die Patches.
 5. Darunter eine weitere Zelle mit der [Hörprobe](#hörprobe) einfügen und
    ausführen. Klingt „Hey Uschi" deutsch und verständlich? Wenn nicht: hier
    stoppen.
@@ -116,6 +119,8 @@ def generate_samples(text, output_dir, model=None, **kwargs):
 '''
 for f in ['/content/piper-sample-generator/generate_samples.py',
           '/content/openwakeword/openwakeword/generate_samples.py']:
+    assert os.path.exists(f), (f'{f} fehlt: Zelle 2 (Clone repos) und die Patch-Zelle '
+                               '(Patch A–E) müssen VOR dieser Zelle laufen')
     src = open(f).read()
     if MARK not in src:
         open(f, 'a').write(OVERRIDE)

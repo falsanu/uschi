@@ -40,12 +40,12 @@ private final class VoiceStub: URLProtocol {
 }
 
 @MainActor
-private func makeModel(_ recorder: FakeRecorder, minDuration: TimeInterval = 0, maxDuration: TimeInterval = 30) -> VoiceModel {
+private func makeModel(_ recorder: FakeRecorder, minDuration: TimeInterval = 0, maxDuration: TimeInterval = 30, showAnswerFor: TimeInterval = 20) -> VoiceModel {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [VoiceStub.self]
     return VoiceModel(
         client: UschiClient(baseURL: base, configuration: configuration),
-        recorder: recorder, minDuration: minDuration, maxDuration: maxDuration
+        recorder: recorder, minDuration: minDuration, maxDuration: maxDuration, showAnswerFor: showAnswerFor
     )
 }
 
@@ -125,6 +125,20 @@ private func makeModel(_ recorder: FakeRecorder, minDuration: TimeInterval = 0, 
     }
     #expect(recorder.log == ["start", "stop"])
     #expect(model.answer != nil)
+}
+
+@MainActor
+@Test func theAnswerMakesRoomAgain() async {
+    let model = makeModel(FakeRecorder(), showAnswerFor: 0.2)
+    model.press()
+    await model.work?.value
+    model.release()
+    await model.work?.value
+    #expect(model.answer != nil)
+    for _ in 0..<100 where model.answer != nil {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(model.answer == nil)
 }
 
 @MainActor

@@ -25,6 +25,7 @@ final class VoiceModel: ObservableObject {
     private let recorder: VoiceRecording
     private let minDuration: TimeInterval
     private let maxDuration: TimeInterval
+    private let showAnswerFor: TimeInterval
     private var pressed = false
     private var startedAt = Date()
     private var editing = false
@@ -36,12 +37,14 @@ final class VoiceModel: ObservableObject {
         client: UschiClient,
         recorder: VoiceRecording? = nil,
         minDuration: TimeInterval = 0.4,
-        maxDuration: TimeInterval = 30
+        maxDuration: TimeInterval = 30,
+        showAnswerFor: TimeInterval = 20
     ) {
         self.client = client
         self.recorder = recorder ?? VoiceRecorder()
         self.minDuration = minDuration
         self.maxDuration = maxDuration
+        self.showAnswerFor = showAnswerFor
     }
 
     /// "Hey Uschi" works right now; false also while she is unreachable.
@@ -119,10 +122,19 @@ final class VoiceModel: ObservableObject {
                 let result = try await client.sendVoice(wav: wav)
                 answer = result
                 if result.reply == nil { errorText = result.error }
+                hideLater(result)
             } catch {
                 errorText = error.localizedDescription
             }
             phase = .idle
+        }
+    }
+
+    /// The answer makes room for the modules again after a while.
+    private func hideLater(_ shown: VoiceAnswer) {
+        Task { [showAnswerFor] in
+            try? await Task.sleep(for: .seconds(showAnswerFor))
+            if phase == .idle, answer == shown { answer = nil }
         }
     }
 

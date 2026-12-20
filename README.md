@@ -165,12 +165,8 @@ ios/build/Build/Products/Debug/UschiMenuBar.app/Contents/MacOS/UschiMenuBar \
 ## Shopping List
 (no affiliate links)
 ### Raspberry
-Raspberry Pi 4 
-[Reichelt](https://www.reichelt.de/raspberry-pi-5-b-4x-2-4-ghz-8-gb-ram-wlan-bt-rasp-pi-5-b-8gb-p359846.html?&trstct=vrt_pdn&nbc=1)  
-Power Supply
-[Reichelt](https://www.reichelt.de/raspberry-pi-netzteil-5-1-v-5-0-a-usb-type-c-eu-schwarz-rpi-ps-27w-bk-eu-p360111.html?&nbc=1&trstct=lsbght_sldr::359846)  
-Cooling
-[Reichelt](https://www.reichelt.de/raspberry-pi-luefter-fuer-raspberry-pi-5-rasp-active-cool-p360116.html?&nbc=1&trstct=lsbght_sldr::359846)  
+Raspberry Pi 4 Model B, 4 GB (no Pi 5: rpi-rgb-led-matrix does not support it).
+It gets its power and its fan from the controller board, no power supply of its own.  
 SD-Card (any size > 16GB will be ok)
 [Reichelt](https://www.reichelt.de/microsdhx-speicherkarte-256gb-sdsqxcd256ggn6ma-p358292.html?&trstct=pol_1&nbc=1)
 

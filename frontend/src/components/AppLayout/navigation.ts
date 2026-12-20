@@ -5,6 +5,7 @@ import {
   IconHome,
   IconLayoutDashboard,
   IconListCheck,
+  IconMicrophone,
   IconMovie,
 } from '@tabler/icons-react';
 
@@ -18,4 +19,5 @@ export const NAV_ITEMS = [
   { to: '/malen', label: 'Malen & Text', icon: IconBrush },
   { to: '/uhr', label: 'Uhr', icon: IconClock },
   { to: '/gifs', label: 'GIF-Suche', icon: IconGif },
+  { to: '/sprechen', label: 'Sprechen', icon: IconMicrophone },
 ];

@@ -23,7 +23,7 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     PRODUCT_BUNDLE_IDENTIFIER: de.falsanu.uschi
-    MARKETING_VERSION: "2.8.0"
+    MARKETING_VERSION: "2.9.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -48,9 +48,10 @@ targets:
       path: UschiApp/Resources/Info.plist
       properties:
         CFBundleDisplayName: Uschi
-        CFBundleShortVersionString: "2.8.0"
+        CFBundleShortVersionString: "2.9.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
+        NSMicrophoneUsageDescription: "Gedrückt halten und mit Uschi sprechen: Die Aufnahme geht an deinen Raspberry Pi."
         NSHomeKitUsageDescription: "Uschi schaltet ihre Steckdose „Uschi“ in Apple Home ein, wenn der Raspberry Pi nicht erreichbar ist."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -121,13 +122,14 @@ targets:
         # same blue AccentColor as the iOS app (its own catalog copy)
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_FILE: UschiMenuBar/Resources/Info.plist
-        MARKETING_VERSION: "2.8.0"
+        MARKETING_VERSION: "2.9.0"
     info:
       path: UschiMenuBar/Resources/Info.plist
       properties:
         CFBundleDisplayName: Uschi
-        CFBundleShortVersionString: "2.8.0"
+        CFBundleShortVersionString: "2.9.0"
         CFBundleVersion: "1"
+        NSMicrophoneUsageDescription: "Gedrückt halten und mit Uschi sprechen: Die Aufnahme geht an deinen Raspberry Pi."
         # menu bar app: no Dock icon, no main window
         LSUIElement: true
         # same ATS posture as the iOS app: local network + explicit

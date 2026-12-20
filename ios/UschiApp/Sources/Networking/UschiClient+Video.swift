@@ -25,12 +25,12 @@ private struct ErrorBody: Decodable {
 }
 
 extension UschiClient {
-    private func apiURL(_ segments: String...) -> URL {
+    func apiURL(_ segments: String...) -> URL {
         segments.reduce(baseURL.appendingPathComponent("api")) { $0.appendingPathComponent($1) }
     }
 
     /// Turns an HTTP error with a JSON `error` into its readable message.
-    private func readable(_ error: Error) -> Error {
+    func readable(_ error: Error) -> Error {
         if case APIError.httpStatus(_, let body) = error,
            let data = body.data(using: .utf8),
            let message = try? JSONDecoder().decode(ErrorBody.self, from: data).error {

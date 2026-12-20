@@ -35,6 +35,7 @@ import { SchimpfolinoModule } from "./modules/schimpfolino.js";
 import { JokeOfTheDayModule } from "./modules/jokeoftheday.js";
 import { DrawModule } from "./modules/draw.js";
 import { ModuleDispatcher } from "./dispatcher.js";
+import { VoiceBanner } from "./banner.js";
 import { footerConfigFor } from "./footer-config.js";
 import { StatusFooterService, type StatusSource } from "./modules/statusfooter.js";
 import { TeamLiveScore } from "./modules/livescore.js";
@@ -673,6 +674,7 @@ async function main(): Promise<void> {
           : undefined,
       }),
     header,
+    banner: new VoiceBanner(loadFont("5x8.bdf")),
   });
 
   // first light like the old respawn world: the initial module's start()

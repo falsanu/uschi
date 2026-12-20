@@ -36,12 +36,14 @@ struct UschiApp: App {
 /// The areas of the app, reachable from the tab bar (iPhone) or the
 /// sidebar (iPad, like the reference app's session list), in Jan's order:
 /// Module, Video, Todos, Text first (the iPhone tab bar shows four plus More;
-/// Tasks, Zeichnen and Einstellungen sit behind More).
+/// Sprechen, Tasks, Zeichnen, GIF-Suche and Einstellungen sit behind More;
+/// the push-to-talk button is on the Module screen too).
 enum Destination: String, Hashable, CaseIterable, Identifiable {
     case modules
     case video
     case todos
     case text
+    case voice
     case tasks
     case draw
     case gifs
@@ -53,6 +55,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         switch self {
         case .modules: return "Module"
         case .text: return "Text"
+        case .voice: return "Sprechen"
         case .draw: return "Zeichnen"
         case .gifs: return "GIF-Suche"
         case .video: return "Video"
@@ -66,6 +69,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         switch self {
         case .modules: return "square.grid.2x2"
         case .text: return "textformat"
+        case .voice: return "mic"
         case .draw: return "scribble.variable"
         case .gifs: return "sparkle.magnifyingglass"
         case .video: return "play.rectangle"
@@ -91,6 +95,8 @@ struct RootView: View {
     // shared by the Todos and Tasks screens: one roster, one load
     @StateObject private var tasksModel: TasksViewModel
     @StateObject private var videoModel: VideoModel
+    @StateObject private var voiceModel: VoiceModel
+    @Environment(\.scenePhase) private var scenePhase
     // the "Ein" flow of the unreachable states (#48), shared by all screens
     @StateObject private var powerModel: PowerOnModel
 
@@ -98,6 +104,7 @@ struct RootView: View {
         self.client = client
         _tasksModel = StateObject(wrappedValue: TasksViewModel(client: client))
         _videoModel = StateObject(wrappedValue: VideoModel(client: client))
+        _voiceModel = StateObject(wrappedValue: VoiceModel(client: client))
         _powerModel = StateObject(wrappedValue: PowerOnModel(
             powerSwitch: makePowerSwitch(),
             probe: { (try? await client.ping()) != nil }
@@ -115,6 +122,10 @@ struct RootView: View {
             }
         }
         .environmentObject(powerModel)
+        // the listening dot stays current while the app is in front
+        .task(id: scenePhase) {
+            if scenePhase == .active { await voiceModel.watch() }
+        }
     }
 
     private var tabLayout: some View {
@@ -150,8 +161,9 @@ struct RootView: View {
     @ViewBuilder
     private func screen(_ destination: Destination) -> some View {
         switch destination {
-        case .modules: ModulesView()
+        case .modules: ModulesView(voice: voiceModel)
         case .text: TextScreenView()
+        case .voice: VoiceScreenView(model: voiceModel)
         case .draw: DrawScreenView()
         case .gifs: GifsScreenView()
         case .video: VideoScreenView(model: videoModel)

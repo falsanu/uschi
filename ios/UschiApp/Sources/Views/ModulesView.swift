@@ -7,6 +7,7 @@ import SwiftUI
 /// GET /startservice/<route>; the last started tile keeps a light ring
 /// (tracked locally, the Pi has no endpoint for the running module).
 struct ModulesView: View {
+    @ObservedObject var voice: VoiceModel
     @Environment(\.uschiClient) private var client
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -60,12 +61,20 @@ struct ModulesView: View {
                 .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom) {
-                if let failureText {
-                    StatusLine(text: failureText, color: .red)
-                        .padding(.horizontal)
-                        .padding(.vertical, 10)
-                        .background(.thinMaterial)
+                VStack(spacing: 8) {
+                    if let failureText {
+                        StatusLine(text: failureText, color: .red)
+                    }
+                    if !VoiceAnswerView.isEmpty(voice) {
+                        VoiceAnswerView(model: voice)
+                    }
+                    PushToTalkButton(model: voice)
                 }
+                .frame(maxWidth: 760)
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .background(.thinMaterial)
             }
             // a light tick when a module started
             .sensoryFeedback(.success, trigger: activeRoute)
@@ -73,7 +82,7 @@ struct ModulesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    UschiWordmark(logoSize: 28, font: .title3)
+                    UschiWordmark(logoSize: 28, font: .title3, listening: voice.listening)
                 }
             }
             .task {

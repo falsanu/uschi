@@ -112,7 +112,15 @@ export interface DispatcherOptions {
   /** Creates the status footer service for a status footer (#57). */
   createStatusService(sources: string[], fallbackUrl?: string): StatusFooterService;
   /** Chrome drawn every frame above the module content (the header). */
-  header?: { draw(renderer: Renderer, frame: number): void };
+  header?: { draw(renderer: Renderer, frame: number): void; setListening?(listening: boolean): void };
+  /**
+   * The voice loop's overlay (#2): {type:"banner"} messages go here, on
+   * every module, and it is drawn over the content area each frame.
+   */
+  banner?: {
+    show(message: any): void;
+    draw(renderer: Renderer, area: { x: number; y: number; width: number; height: number }): void;
+  };
 }
 
 /** The active module plus everything derived from its route name. */
@@ -196,6 +204,19 @@ export class ModuleDispatcher {
       void this.activate(message.module);
       return;
     }
+    if (message?.type === "banner") {
+      try {
+        this.options.banner?.show(message);
+      } catch (error) {
+        console.error("[display] banner failed:", error);
+      }
+      return;
+    }
+    if (message?.type === "ears") {
+      // the voice loop (#2): wake word active or not, the dot in the header
+      this.options.header?.setListening?.(message.listening === true);
+      return;
+    }
     const module = this.active?.module as InteractiveModule | undefined;
     if (module && typeof module.onMessage === "function") {
       try {
@@ -237,6 +258,7 @@ export class ModuleDispatcher {
               renderer.height() - FOOTER_HEIGHT - HEADER_HEIGHT - padding.top - padding.bottom,
           };
       active.module.draw(renderer, area);
+      this.options.banner?.draw(renderer, area);
       if (fullPanel) {
         return; // no ticker, no drawFooter strip for the ambience module
       }

@@ -31,6 +31,12 @@ Further and better documentation you can find on @hzeller's documentation page: 
 
 ## 3D-Prints
 
+The current frame for the 3x2 panels holds the panels, the Pi and the power
+supply, stands on two feet or hangs on the wall:
+[sources, parts and shopping list](3DPrint/frame/README.md),
+[illustrated print and assembly manual (PDF, German)](3DPrint/frame/manual/uschi-led-rahmen-anleitung.pdf).
+It replaces the older parts below.
+
 I printed some parts to hold the LED-Panels together and created some kind of a foot. Feel free to modify these files for your needs.
 
 - [LED-Panel-Connector-v2](3DPrint/LED-Panel-Connector-v2.stl)

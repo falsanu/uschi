@@ -22,7 +22,7 @@ accent_d     = 0.6;  // Tiefe der Einlage (erste Druckschichten in Akzentfarbe)
 ledge   = 3;         // Halteleiste hinter dem Panel
 ledge_in = 16;       // wie weit die Halteleiste über die Panelrückseite greift
 
-/* [Messingeinsätze, geschätzt aus Foto, per Testschablone korrigieren] */
+/* [Messingeinsätze, gemessen und mit der Testschablone bestätigt] */
 insert_inset = 9.5;          // gemessen: Lochmitte bis Panelkante
 insert_spacing = 96.4;       // gemessen: Abstand der zwei Einsätze einer Kante
 insert_along = [(panel_size - insert_spacing) / 2, (panel_size + insert_spacing) / 2]; // gemessen 32 mm von der Ecke = mittig
@@ -46,7 +46,7 @@ strut_y     = insert_along[1]; // Linie der oberen Einsätze an den Seitenkanten
 strut_lift  = 16;          // Abstand Panelrückseite bis Strebe: Connector samt gebogener Kabel 14 mm + 2 mm Luft
 strut_t     = 5;
 strut_w     = 110;         // Breite der Platte (in Y): unten Pi/Netzteil, oben Klemmleisten
-pi_stack_h  = 40;          // Höhe Pi 5 + Matrix-HAT ab Platine (Annahme, nachmessen)
+pi_stack_h  = 40;          // Höhe Pi 4 + Matrix-HAT ab Platine (Annahme, nachmessen)
 pi_standoff = 5;
 psu_size    = [190, 52, 37];
 tb_size     = [107.3, 21.5, 16]; // Klemmleiste TB-1510, gemessen

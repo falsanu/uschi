@@ -1,4 +1,4 @@
-// Querstrebe hinter der unteren Panelreihe (Issue #72): trägt Pi 5 + Matrix-HAT,
+// Querstrebe hinter der unteren Panelreihe (Issue #72): trägt Pi 4 + Matrix-HAT,
 // Netzteil LPV-100 und die zwei Klemmleisten. Tief gesetzt, damit der Schwerpunkt unten liegt.
 // Zwei Hälften (links/rechts), jede für sich in drei Messingeinsätze geschraubt.
 // Teil wählen mit -D 'part="..."': strut_left, strut_right, spacers (4 auf den Knotenplatten + 2 außen auf der Halteleiste) (druckfertig), strut (Vorschau)

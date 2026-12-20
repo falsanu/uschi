@@ -165,7 +165,7 @@ ios/build/Build/Products/Debug/UschiMenuBar.app/Contents/MacOS/UschiMenuBar \
 ## Shopping List
 (no affiliate links)
 ### Raspberry
-Raspberry Pi 5 
+Raspberry Pi 4 
 [Reichelt](https://www.reichelt.de/raspberry-pi-5-b-4x-2-4-ghz-8-gb-ram-wlan-bt-rasp-pi-5-b-8gb-p359846.html?&trstct=vrt_pdn&nbc=1)  
 Power Supply
 [Reichelt](https://www.reichelt.de/raspberry-pi-netzteil-5-1-v-5-0-a-usb-type-c-eu-schwarz-rpi-ps-27w-bk-eu-p360111.html?&nbc=1&trstct=lsbght_sldr::359846)  

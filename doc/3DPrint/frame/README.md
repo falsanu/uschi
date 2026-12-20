@@ -45,7 +45,7 @@ Fotorealistische Vorschau mit Blender (`render/scene.py`, erwartet `frame.stl`, 
 
 Eine Rauchglasscheibe wäre im Schwebe-Stil 480×320 mm groß und säße direkt auf den Panels.
 
-Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `strut_left.stl`/`strut_right.stl` (hinter der unteren Panelreihe, damit der Schwerpunkt tief liegt: Pi 5 mit M2.5 auf Abstandshaltern, Netzteil mit zwei Kabelbindern), `spacers.stl` (4 lange + 2 kurze Hülsen unter der Strebe; die kurzen sitzen ganz außen auf der Halteleiste).
+Weitere Teile: `foot.stl` (2×, M4-Senkkopf in Einschmelzmuttern im Rahmen), `strut_left.stl`/`strut_right.stl` (hinter der unteren Panelreihe, damit der Schwerpunkt tief liegt: Pi 4 mit M2.5 auf Abstandshaltern, Netzteil mit zwei Kabelbindern), `spacers.stl` (4 lange + 2 kurze Hülsen unter der Strebe; die kurzen sitzen ganz außen auf der Halteleiste).
 
 Die zwei Schlüssellöcher für die Wand sitzen oben im hinteren Flansch der oberen Ecken, also über dem Schwerpunkt.
 

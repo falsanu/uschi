@@ -14,6 +14,7 @@ Stil: Das Panel soll im Rahmen schweben. Es liegt bündig mit der Rahmenvorderka
 | `seams.scad` | Fugenverbinder für die inneren Fugen: 2 Knotenplatten (Kreuzungen, je 8 Einsätze) + 6 Laschen (Fugenenden, je 2 Einsätze) |
 | `manual/` | Druck-, Zusammenbau- und Installationsanleitung (`index.html`, Bilder aus `steps.scad`) |
 | `3mf/` | Ecken samt Akzentstreifen als Zweifarb-3MF (`make_3mf.py`) |
+| `all-plates-manual-created.3mf` | fertig belegte Druckplatten für den Snapmaker U1 (Snapmaker Orca): Ecken, Querstrebe und Kleinteile, ohne Füße (`stl/foot.stl`, 2×) und Schablone |
 | `preview/` | Vorschaubilder |
 
 ## Teile exportieren

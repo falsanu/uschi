@@ -21,6 +21,7 @@ import { VoiceService, BannerLine, ERROR_COLOR, TRANSCRIPT_COLOR } from "../../v
 import { VoiceChild } from "../../voice/voice-child.js";
 import { VoiceSettings, VOICE_SETTINGS_FILE, validSensitivity } from "../../voice/voice-settings.js";
 import { Ears } from "../../voice/ears.js";
+import { waitForMicClosed } from "../../voice/mic-closed.js";
 import {
   parseVideoUrl,
   probeVideoUrl,
@@ -674,7 +675,7 @@ export default class Webserver extends Command {
     });
 
     // "nicht zuhören": muting ends the mic process, the Pi's mic is closed
-    app.post("/api/voice/mute", (req: Request, res: Response): any => {
+    app.post("/api/voice/mute", async (req: Request, res: Response): Promise<any> => {
       const muted = req.body?.muted;
       if (typeof muted !== "boolean") {
         return res.status(400).json({ error: "muted must be true or false" });
@@ -683,6 +684,15 @@ export default class Webserver extends Command {
       ears.report(false); // a fresh mic process reports when it is ready
       if (muted) {
         voiceChild.stop();
+        // "off" is only answered once the system reports the mic closed
+        if (!(await waitForMicClosed()) && voiceSettings.muted()) {
+          voiceSettings.setMuted(false); // the switch stays on
+          console.error("[voice] the mic is still open after switching it off");
+          return res.status(500).json({
+            ...voiceStatus(),
+            error: "Das Mikrofon ließ sich nicht ausschalten. Bitte ausstecken.",
+          });
+        }
       } else {
         startMic();
       }

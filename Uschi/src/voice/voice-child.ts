@@ -10,6 +10,8 @@ import { spawn, ChildProcess } from "child_process";
 
 const MIN_DELAY_MS = 5_000;
 const MAX_DELAY_MS = 300_000;
+/** a mic process that ignores SIGTERM this long gets SIGKILL */
+const KILL_AFTER_MS = 2_000;
 
 export type Spawner = (command: string, args: string[]) => ChildProcess;
 
@@ -85,6 +87,16 @@ export class VoiceChild {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    this.child?.kill("SIGTERM");
+    const child = this.child;
+    if (!child) {
+      return;
+    }
+    // only ever through the handle of our own child, never by pid
+    const force = setTimeout(() => {
+      console.error("[voice] mic process does not end, killing it");
+      child.kill("SIGKILL");
+    }, KILL_AFTER_MS);
+    child.once("exit", () => clearTimeout(force));
+    child.kill("SIGTERM");
   }
 }

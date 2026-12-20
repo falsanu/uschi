@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { EventEmitter } from "events";
 import fs from "fs";
 import os from "os";
@@ -58,6 +58,26 @@ describe("VoiceChild stop/start", () => {
     procs[0].emit("exit", 0, null);
     expect(child.running()).toBe(false);
     expect(procs).toHaveLength(1);
+  });
+
+  it("forces a hanging mic process to end, but not one that left in time", () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = setup();
+      hanging.child.start();
+      hanging.child.stop();
+      vi.advanceTimersByTime(2000);
+      expect(hanging.procs[0].kills).toEqual(["SIGTERM", "SIGKILL"]);
+
+      const good = setup();
+      good.child.start();
+      good.child.stop();
+      good.procs[0].emit("exit", 0, null);
+      vi.advanceTimersByTime(5000);
+      expect(good.procs[0].kills).toEqual(["SIGTERM"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("restarts at once when switched on before the old process is gone", () => {

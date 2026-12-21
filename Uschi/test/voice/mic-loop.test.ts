@@ -297,4 +297,77 @@ describe("MicLoop", () => {
     const voiceAt = posts.findIndex((p) => p.path.startsWith("/api/voice?"));
     expect(clearAt).toBeLessThan(voiceAt);
   });
+
+  it("conversation: listens once more without the wake word after a followUp answer", async () => {
+    const posts: Array<{ path: string; body: any }> = [];
+    let answers = [{ followUp: true }, { followUp: false }];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: null,
+      followUpMs: 4000,
+      post: async (path, body) => {
+        posts.push({ path, body });
+        return path.startsWith("/api/voice?") ? answers.shift() : { done: true };
+      },
+      spawn: () => fakeProcess(),
+    });
+    const speak = async () => {
+      for (let i = 0; i < 5; i++) loop.onChunk(chunk(3000));
+      for (let i = 0; i < 15; i++) loop.onChunk(chunk(0));
+      await new Promise((r) => setTimeout(r, 300)); // chime pause and tail
+    };
+    expect(loop.listen()).toBe(true);
+    await speak();
+    // the answer asked for more: recording again, with "Noch was?"
+    expect(loop.listen()).toBe(false);
+    expect(posts.filter((p) => p.path === "/api/voice/banner").map((p) => p.body.text)).toContain("Noch was?");
+    expect(posts.some((p) => p.path === "/api/voice/chime")).toBe(true);
+    await speak();
+    expect(posts.filter((p) => p.path.startsWith("/api/voice?"))).toHaveLength(2);
+    // no followUp: idle again
+    expect(loop.listen()).toBe(true);
+  });
+
+  it("conversation: silence in the follow-up window ends it", async () => {
+    const posts: Array<{ path: string; body: any }> = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: null,
+      followUpMs: 2000,
+      post: async (path, body) => {
+        posts.push({ path, body });
+        return path.startsWith("/api/voice?") ? { followUp: true } : null;
+      },
+      spawn: () => fakeProcess(),
+    });
+    loop.listen();
+    for (let i = 0; i < 5; i++) loop.onChunk(chunk(3000));
+    for (let i = 0; i < 15; i++) loop.onChunk(chunk(0));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(loop.listen()).toBe(false); // follow-up window open
+    for (let i = 0; i < 25; i++) loop.onChunk(chunk(0)); // 2.5 s nobody speaks
+    await new Promise((r) => setTimeout(r, 10));
+    expect(posts.filter((p) => p.path.startsWith("/api/voice?"))).toHaveLength(1);
+    expect(loop.listen()).toBe(true);
+  });
+
+  it("conversation: followUpMs 0 turns it off", async () => {
+    const posts: Array<{ path: string; body: any }> = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: null,
+      followUpMs: 0,
+      post: async (path, body) => {
+        posts.push({ path, body });
+        return path.startsWith("/api/voice?") ? { followUp: true } : null;
+      },
+      spawn: () => fakeProcess(),
+    });
+    loop.listen();
+    for (let i = 0; i < 5; i++) loop.onChunk(chunk(3000));
+    for (let i = 0; i < 15; i++) loop.onChunk(chunk(0));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(posts.some((p) => p.body?.text === "Noch was?")).toBe(false);
+    expect(loop.listen()).toBe(true);
+  });
 });

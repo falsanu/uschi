@@ -63,6 +63,7 @@ export function systemPrompt(chattiness: Chattiness, persons: string[], routes: 
     "Wenn du etwas nicht kannst, sag das ehrlich in einem Satz.",
     "Behaupte nie, etwas getan zu haben, das du nicht mit einem Werkzeug ausgeführt hast.",
     "Die Spracherkennung verhört sich manchmal: Klingt der Wunsch unsinnig oder unklar, frag kurz nach, statt zu raten.",
+    "Ihr führt ein Gespräch: Nach deiner Antwort kann man ohne Weckwort weiterreden. Frühere Fragen und Antworten stehen im Verlauf, beziehe dich darauf.",
   ].join("\n");
 }
 
@@ -150,6 +151,48 @@ export interface AssistantResult {
   via: "fastpath" | "llm" | "error";
   /** executed tool calls, for logs and the API response */
   actions: Array<{ tool: string; args: Record<string, unknown>; ok: boolean; result: unknown }>;
+  /** the conversation goes on: the mic listens once more without the wake word */
+  followUp: boolean;
+}
+
+/**
+ * The conversation memory: earlier questions and answers (text only, no
+ * tool rounds) go to the LLM with every new utterance. It is forgotten
+ * after memoryMs without a question and keeps at most maxTurns turns.
+ */
+export interface ConversationOptions {
+  memoryMs: number;
+  maxTurns: number;
+  now: () => number;
+}
+
+export const DEFAULT_CONVERSATION: ConversationOptions = {
+  memoryMs: 120_000,
+  maxTurns: 8,
+  now: Date.now,
+};
+
+/**
+ * "Danke", "Tschüss Uschi", "Stopp": an utterance made only of these ends
+ * the conversation. Returns the goodbye to say, or null.
+ */
+const FAREWELL_FILLERS = ["uschi", "dir", "dann", "ok", "okay", "gut", "schön", "sehr", "vielen", "das", "es", "mehr", "auch", "erstmal"];
+
+export function farewell(utterance: string): string | null {
+  const words = utterance
+    .toLowerCase()
+    .replace(/[^a-zäöüß' ]+/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !FAREWELL_FILLERS.includes(w));
+  if (words.length === 0 || words.length > 2) {
+    return null;
+  }
+  const thanks = ["danke", "dankeschön", "dank", "merci"];
+  const bye = ["tschüss", "tschüs", "ciao", "tschau", "stopp", "stop", "ende", "fertig", "nichts", "nein", "war's", "wars"];
+  if (!words.every((w) => thanks.includes(w) || bye.includes(w))) {
+    return null;
+  }
+  return words.some((w) => thanks.includes(w)) ? "Gern geschehen!" : "Bis später!";
 }
 
 /** The longest tool loop: a list_todos before a complete_todo plus slack. */
@@ -181,35 +224,78 @@ export function resolvePerson(name: unknown, persons: string[]): string | null {
 }
 
 export class VoiceAssistant {
+  private conversation: ConversationOptions;
+  /** earlier user/assistant turns, oldest first */
+  private history: ChatMessage[] = [];
+  private lastAt = -Infinity;
+
   constructor(
     private mistral: Pick<MistralVoice, "configured" | "chat">,
     private host: ToolHost,
-    private chattiness: Chattiness = chattinessFrom(process.env.USCHI_CHATTY)
-  ) {}
+    private chattiness: Chattiness = chattinessFrom(process.env.USCHI_CHATTY),
+    conversation: Partial<ConversationOptions> = {}
+  ) {
+    this.conversation = { ...DEFAULT_CONVERSATION, ...conversation };
+  }
+
+  /** Forgets the conversation (goodbye, or nothing asked for memoryMs). */
+  forget(): void {
+    this.history = [];
+    this.lastAt = -Infinity;
+  }
+
+  /** The remembered turns, for tests and logs. */
+  remembered(): ChatMessage[] {
+    return this.history.map((m) => ({ ...m }));
+  }
+
+  private remember(question: string, reply: string): void {
+    this.history.push({ role: "user", content: question }, { role: "assistant", content: reply });
+    this.history = this.history.slice(-2 * this.conversation.maxTurns);
+    this.lastAt = this.conversation.now();
+  }
 
   async handle(utterance: string): Promise<AssistantResult> {
     const text = utterance.trim();
     if (!text) {
-      return { reply: "Ich habe nichts verstanden.", via: "error", actions: [] };
+      return { reply: "Ich habe nichts verstanden.", via: "error", actions: [], followUp: false };
+    }
+    if (this.conversation.now() - this.lastAt > this.conversation.memoryMs) {
+      this.forget();
+    }
+
+    const goodbye = farewell(text);
+    if (goodbye) {
+      this.forget();
+      return { reply: goodbye, via: "fastpath", actions: [], followUp: false };
     }
 
     const fast = matchFastPath(text, [...this.host.routes(), "off"]);
     if (fast) {
       const ok = await this.safeStart(fast.route);
+      const reply = ok ? fast.reply : `Das konnte ich nicht starten.`;
+      this.remember(text, reply);
       return {
-        reply: ok ? fast.reply : `Das konnte ich nicht starten.`,
+        reply,
         via: "fastpath",
         actions: [{ tool: "start_service", args: { name: fast.route }, ok, result: ok }],
+        followUp: true,
       };
     }
 
     if (!this.mistral.configured()) {
-      return { reply: "Dafür brauche ich eine Internetverbindung zu Mistral.", via: "error", actions: [] };
+      return {
+        reply: "Dafür brauche ich eine Internetverbindung zu Mistral.",
+        via: "error",
+        actions: [],
+        followUp: false,
+      };
     }
 
     const actions: AssistantResult["actions"] = [];
     const messages: ChatMessage[] = [
       { role: "system", content: systemPrompt(this.chattiness, this.host.persons(), this.host.routes()) },
+      ...this.history.map((m) => ({ ...m })),
       { role: "user", content: text },
     ];
     try {
@@ -217,7 +303,8 @@ export class VoiceAssistant {
         const answer = await this.mistral.chat(messages, TOOLS);
         if (!answer.tool_calls?.length) {
           const reply = answer.content.trim() || "Erledigt.";
-          return { reply, via: "llm", actions };
+          this.remember(text, reply);
+          return { reply, via: "llm", actions, followUp: true };
         }
         messages.push(answer);
         for (const call of answer.tool_calls) {
@@ -232,10 +319,10 @@ export class VoiceAssistant {
           });
         }
       }
-      return { reply: "Das war mir zu kompliziert.", via: "llm", actions };
+      return { reply: "Das war mir zu kompliziert.", via: "llm", actions, followUp: false };
     } catch (error: any) {
       console.error("[voice] LLM failed:", error?.message ?? error);
-      return { reply: "Ich habe gerade keine Verbindung.", via: "error", actions };
+      return { reply: "Ich habe gerade keine Verbindung.", via: "error", actions, followUp: false };
     }
   }
 

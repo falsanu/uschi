@@ -17,6 +17,10 @@ import { DEFAULT_SENSITIVITY, wakeLevelFor } from "./voice-settings.js";
  * banner and speech, and answers after the reply has played, so Uschi
  * never hears (and wakes on) her own voice. Every failure is logged and
  * shown on the matrix; the loop itself never exits on purpose.
+ *
+ * Conversation: when the answer says followUp, the loop listens once more
+ * without the wake word ("Noch was?", the chime, followUpMs to start
+ * talking). Silence or a goodbye ("Danke", "Tschüss") ends it.
  */
 
 export interface WakewordConfig {
@@ -34,14 +38,22 @@ export interface MicLoopOptions {
   vad?: Partial<VadOptions>;
   /** 1-10, asked on every wake word (see voice-settings.ts) */
   sensitivity?: () => number;
-  /** POST to the local webserver; resolves when it answered */
-  post(path: string, body: Buffer | object, contentType?: string): Promise<void>;
+  /** POST to the local webserver; resolves with its JSON answer (or anything, when there is none) */
+  post(path: string, body: Buffer | object, contentType?: string): Promise<unknown>;
   /** is Uschi talking? Then a wake word is her own voice (answers to the apps, /api/say) */
   speaking?: () => Promise<boolean>;
   spawn?: (command: string, args: string[]) => ChildProcess;
   /** after an utterance, wake words are ignored this long */
   cooldownMs?: number;
+  /** after an answer: how long a reply may take to start without the wake word; 0 = no conversation */
+  followUpMs?: number;
 }
+
+/** the conversation window after an answer (USCHI_FOLLOWUP_MS) */
+export const DEFAULT_FOLLOWUP_MS = 6000;
+
+/** "Hey Uschi" heard, or Uschi asks for more after an answer */
+type Trigger = "wake" | "follow-up";
 
 /** how far back a wake word may lie: the phrase itself plus the helper's lag */
 const WAKE_LEVEL_WINDOW_BYTES = 2.5 * SAMPLE_RATE * 2;
@@ -125,16 +137,19 @@ export class MicLoop {
   }
 
   /** One utterance now (wake word or push-to-talk). Ignored while one runs. */
-  listen(): boolean {
+  listen(trigger: Trigger = "wake"): boolean {
     if (this.mode !== "idle" || !this.options.device) {
       return false;
     }
     this.mode = "recording";
-    this.recorder = new UtteranceRecorder(this.options.vad);
+    const followUpMs = this.options.followUpMs ?? DEFAULT_FOLLOWUP_MS;
+    this.recorder = new UtteranceRecorder(
+      trigger === "follow-up" ? { ...this.options.vad, noSpeechMs: followUpMs } : this.options.vad
+    );
     this.levels = [];
     this.meterPeak = 0;
     this.meterAt = 0;
-    void this.banner("Ich höre zu …", "listening");
+    void this.banner(trigger === "follow-up" ? "Noch was?" : "Ich höre zu …", "listening");
     if (!this.capture) {
       this.startCapture();
     }
@@ -239,13 +254,21 @@ export class MicLoop {
       return;
     }
     this.mode = "busy";
+    let followUp = false;
     try {
-      await this.options.post("/api/voice?wait=1", wav, "audio/wav");
+      const answer = await this.options.post("/api/voice?wait=1", wav, "audio/wav");
+      followUp = (answer as { followUp?: unknown } | null)?.followUp === true;
     } catch (error: any) {
       console.error("[voice] could not hand the utterance to the webserver:", error?.message ?? error);
     } finally {
       this.quietUntil = Date.now() + (this.options.cooldownMs ?? 1500);
       this.mode = "idle";
+    }
+    if (followUp && !this.stopped && (this.options.followUpMs ?? DEFAULT_FOLLOWUP_MS) > 0) {
+      console.log("[voice] conversation: listening for a reply");
+      if (this.listen("follow-up") && this.recorder) {
+        void this.chime(this.recorder);
+      }
     }
   }
 

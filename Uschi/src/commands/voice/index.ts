@@ -33,10 +33,12 @@ export default class Voice extends Command {
   async run(): Promise<void> {
     const base = `http://127.0.0.1:${process.env.PORT || 3000}`;
     const threshold = Number(process.env.USCHI_VAD_THRESHOLD);
+    const followUpMs = Number(process.env.USCHI_FOLLOWUP_MS);
     const loop = new MicLoop({
       device: captureDevice(),
       wakeword: wakewordFrom(process.env),
       vad: Number.isFinite(threshold) && threshold > 0 ? { threshold } : {},
+      ...(process.env.USCHI_FOLLOWUP_MS?.trim() && Number.isFinite(followUpMs) && followUpMs >= 0 && { followUpMs }),
       sensitivity: () => new VoiceSettings(VOICE_SETTINGS_FILE).sensitivity(),
       speaking: async () => {
         const response = await fetch(`${base}/api/voice`, { signal: AbortSignal.timeout(1000) });
@@ -53,6 +55,7 @@ export default class Voice extends Command {
         if (!response.ok) {
           throw new Error(`${route} answered ${response.status}`);
         }
+        return response.json().catch(() => null);
       },
     });
     process.on("SIGUSR1", () => {

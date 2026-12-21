@@ -14,6 +14,10 @@ struct MenuBarContentView: View {
     @ObservedObject var commute: CommuteModel
     @ObservedObject var voice: VoiceModel
     @FocusState private var searchFocused: Bool
+    /// The scroll area's height, dragged at the grip and kept across launches.
+    @AppStorage("menuBarScrollHeight") private var scrollHeight: Double = 300
+    /// The height when the current drag began.
+    @State private var dragStartHeight: Double?
     @State private var showSettings = false
 
     private let moduleColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
@@ -47,11 +51,12 @@ struct MenuBarContentView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 12)
             }
-            // a ScrollView in a menu bar window asks for almost no height:
-            // fixed; taller since #110 added the „Weg“ section (Jan's wish)
-            .frame(height: 300)
+            // a ScrollView in a menu bar window asks for almost no height,
+            // and a MenuBarExtra window cannot be resized: the grip below
+            // sets the height, the last one is remembered (UserDefaults)
+            .frame(height: scrollHeight)
 
-            Divider()
+            resizeGrip
 
             footer
                 .padding(.horizontal, 14)
@@ -341,6 +346,37 @@ struct MenuBarContentView: View {
                 cloudGrid(video.cloud)
             }
         }
+    }
+
+    // MARK: resize
+
+    static let scrollHeightRange: ClosedRange<Double> = 120...900
+
+    /// A divider with a handle: drag it up or down to change the window height.
+    private var resizeGrip: some View {
+        ZStack {
+            Divider()
+            Capsule()
+                .fill(.white.opacity(0.25))
+                .frame(width: 36, height: 4)
+        }
+        .frame(height: 10)
+        .contentShape(Rectangle())
+        .onHover { inside in
+            if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { drag in
+                    let start = dragStartHeight ?? scrollHeight
+                    dragStartHeight = start
+                    let wanted = start + drag.translation.height
+                    scrollHeight = min(max(wanted, Self.scrollHeightRange.lowerBound), Self.scrollHeightRange.upperBound)
+                }
+                .onEnded { _ in dragStartHeight = nil }
+        )
+        .help("Ziehen, um die Höhe zu ändern")
+        .accessibilityLabel("Höhe ändern")
     }
 
     // MARK: footer

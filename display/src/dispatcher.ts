@@ -119,6 +119,10 @@ export interface DispatcherOptions {
    */
   banner?: {
     show(message: any): void;
+    /** {type:"level"}: the live mic level for the banner's bar */
+    setLevel?(message: any): void;
+    /** a faster frame interval while the banner animates, null otherwise */
+    preferredFrameMs?(): number | null;
     draw(renderer: Renderer, area: { x: number; y: number; width: number; height: number }): void;
   };
 }
@@ -210,6 +214,10 @@ export class ModuleDispatcher {
       } catch (error) {
         console.error("[display] banner failed:", error);
       }
+      return;
+    }
+    if (message?.type === "level") {
+      this.options.banner?.setLevel?.(message);
       return;
     }
     if (message?.type === "ears") {
@@ -307,6 +315,11 @@ export class ModuleDispatcher {
     }
     if (this.activeFooter) {
       ms = Math.min(ms, this.activeFooter.preferredFrameMs());
+    }
+    // the voice banner's level bar (#2) moves even on 1 Hz modules
+    const bannerMs = this.options.banner?.preferredFrameMs?.() ?? null;
+    if (bannerMs !== null) {
+      ms = Math.min(ms, bannerMs);
     }
     // flicker-gate experiment knob: slow the whole frame loop down
     // (LED_FRAME_MS, 20-5000) without touching per-module rates

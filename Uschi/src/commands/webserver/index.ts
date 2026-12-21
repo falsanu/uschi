@@ -572,8 +572,8 @@ export default class Webserver extends Command {
     // Audio only over a USB card: the onboard audio stays off (ADR-0011).
     // Every route answers JSON and never throws - a failing Mistral call or
     // a missing card is reported, the webserver keeps running (#14).
-    const showBanner = (lines: BannerLine[], seconds = 12): boolean =>
-      this.serviceManager.activeService?.send({ type: "banner", lines, seconds }) ?? false;
+    const showBanner = (lines: BannerLine[], seconds = 12, meter = false): boolean =>
+      this.serviceManager.activeService?.send({ type: "banner", lines, seconds, meter }) ?? false;
     const voiceHost: ToolHost = {
       routes: () => Object.keys(SERVICES),
       startService: async (route) => {
@@ -756,14 +756,27 @@ export default class Webserver extends Command {
       }
     );
 
-    // the mic process's own notices ("Ich höre zu", "Kein Mikrofon")
+    // the mic process's own notices ("Ich höre zu", "Kein Mikrofon");
+    // "listening" carries a level bar and stays until the mic process
+    // clears it at the end of the recording (15 s only as a safety net)
     app.post("/api/voice/banner", (req: Request, res: Response) => {
       const text = String(req.body?.text ?? "");
       const kind = String(req.body?.kind ?? "");
       const shown =
         kind === "clear" || !text
           ? (this.serviceManager.activeService?.send({ type: "banner", lines: [], seconds: 0 }) ?? false)
-          : showBanner([{ text, color: kind === "error" ? ERROR_COLOR : TRANSCRIPT_COLOR }], kind === "error" ? 8 : 12);
+          : kind === "listening"
+            ? showBanner([{ text, color: TRANSCRIPT_COLOR }], 15, true)
+            : showBanner([{ text, color: kind === "error" ? ERROR_COLOR : TRANSCRIPT_COLOR }], kind === "error" ? 8 : 12);
+      res.json({ shown });
+    });
+
+    // the mic process while it records: the live level (0..1) for the bar
+    app.post("/api/voice/level", (req: Request, res: Response) => {
+      const level = Number(req.body?.level);
+      const shown = Number.isFinite(level)
+        ? (this.serviceManager.activeService?.send({ type: "level", level: Math.min(Math.max(level, 0), 1) }) ?? false)
+        : false;
       res.json({ shown });
     });
 

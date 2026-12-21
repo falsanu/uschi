@@ -48,8 +48,8 @@ struct MenuBarContentView: View {
                 .padding(.bottom, 12)
             }
             // a ScrollView in a menu bar window asks for almost no height:
-            // fixed so two rows of buttons show and the third peeks in
-            .frame(height: 132)
+            // fixed; taller since #110 added the „Weg“ section (Jan's wish)
+            .frame(height: 300)
 
             Divider()
 

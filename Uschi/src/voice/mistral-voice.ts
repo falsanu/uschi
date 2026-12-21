@@ -14,6 +14,14 @@ const BASE_URL = "https://api.mistral.ai/v1";
 export const DEFAULT_TTS_MODEL = "voxtral-mini-tts-3-0";
 /** "Heidi", the only German preset voice (checked 2026-12-19 via GET /v2/audio/voices). */
 export const DEFAULT_TTS_VOICE = "voice_481";
+/**
+ * How Heidi sounds: an inline Voxtral emotion tag ("[emotion=happy]") in
+ * front of every sentence. Voxtral 3 voices have no emotion variants, the
+ * tags are the only knob (docs.mistral.ai, text-to-speech/emotion-tags,
+ * 2026-12-21). One tag per sentence because a single tag before a long
+ * input can end the audio early. MISTRAL_TTS_EMOTION overrides, "off" drops it.
+ */
+export const DEFAULT_TTS_EMOTION = "happy";
 export const DEFAULT_STT_MODEL = "voxtral-mini-latest";
 export const DEFAULT_CHAT_MODEL = "mistral-small-latest";
 
@@ -111,10 +119,32 @@ export function countTokens(file: string, usage: any, now = new Date()): void {
   }
 }
 
+function emotionFromEnv(value: string | undefined): string {
+  const v = (value ?? "").trim().toLowerCase();
+  if (v === "") {
+    return DEFAULT_TTS_EMOTION;
+  }
+  return v === "off" || v === "none" ? "" : v;
+}
+
+/**
+ * Puts "[emotion=<emotion>]" in front of every sentence. Text that already
+ * carries its own emotion tag, or an empty emotion, stays as it is.
+ */
+export function withEmotion(text: string, emotion: string): string {
+  if (!emotion || text.includes("[emotion=")) {
+    return text;
+  }
+  const tag = `[emotion=${emotion}]`;
+  return tag + text.trim().replace(/([.!?…])\s+(?=\S)/g, `$1 ${tag}`);
+}
+
 export interface MistralVoiceOptions {
   apiKey: string;
   ttsModel: string;
   ttsVoice: string;
+  /** Voxtral emotion tag value, "" for none */
+  ttsEmotion: string;
   sttModel: string;
   chatModel: string;
   transport: VoiceTransport;
@@ -131,6 +161,7 @@ export class MistralVoice {
       apiKey: options.apiKey ?? env.MISTRAL_API_KEY ?? "",
       ttsModel: options.ttsModel ?? (env.MISTRAL_TTS_MODEL || DEFAULT_TTS_MODEL),
       ttsVoice: options.ttsVoice ?? (env.MISTRAL_TTS_VOICE || DEFAULT_TTS_VOICE),
+      ttsEmotion: options.ttsEmotion ?? emotionFromEnv(env.MISTRAL_TTS_EMOTION),
       sttModel: options.sttModel ?? (env.MISTRAL_STT_MODEL || DEFAULT_STT_MODEL),
       chatModel: options.chatModel ?? (env.MISTRAL_MODEL || DEFAULT_CHAT_MODEL),
       transport: options.transport ?? fetchTransport,
@@ -155,7 +186,7 @@ export class MistralVoice {
       {
         model: this.options.ttsModel,
         voice_id: this.options.ttsVoice,
-        input: text,
+        input: withEmotion(text, this.options.ttsEmotion),
         response_format: "wav",
       },
       this.auth()

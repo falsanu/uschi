@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MemoryRenderer } from "@uschi/renderer";
 import {
+  CommuteDestination,
   CommuteJourney,
   CommuteLeg,
   CommuteModule,
@@ -14,7 +15,12 @@ import {
   parseJourneys,
   selectJourneys,
   shortStopName,
+  targetParams,
 } from "../src/modules/commute";
+import { CommuteTarget, findPerson, readCommute } from "../src/commute-file";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 
 const font = { stringWidth: (t: string) => t.length * 5, height: () => 8 };
 const fonts = { titleFont: font, textFont: font, smallFont: font };
@@ -188,13 +194,20 @@ describe("commuteConfigFromEnv", () => {
 describe("CommuteModule", () => {
   const started: CommuteModule[] = [];
   afterEach(() => {
+    destination = { label: "Jan", target: spittelmarkt };
     while (started.length) {
       started.pop()?.stop();
     }
   });
 
-  async function startModule(fetcher: (d: Date) => Promise<CommuteJourney[]>, now = at("07:30")) {
-    const module = new CommuteModule({ from: "52.5,13.4" }, fonts, fetcher, () => now);
+  const spittelmarkt: CommuteTarget = { type: "stop", id: SPITTELMARKT, name: "U Spittelmarkt (Berlin)" };
+  let destination: CommuteDestination | null = { label: "Jan", target: spittelmarkt };
+
+  async function startModule(
+    fetcher: (d: Date, t: CommuteTarget) => Promise<CommuteJourney[]>,
+    now = at("07:30")
+  ) {
+    const module = new CommuteModule({ from: "52.5,13.4" }, fonts, () => destination, fetcher, () => now);
     await module.start();
     started.push(module);
     return module;
@@ -207,6 +220,33 @@ describe("CommuteModule", () => {
       return [];
     });
     expect(asked).toEqual([at("07:32")]);
+  });
+
+  it("asks for the destination's target and re-reads it on every update", async () => {
+    const asked: CommuteTarget[] = [];
+    const module = await startModule(async (_d, t) => {
+      asked.push(t);
+      return [viaAlex("07:40")];
+    });
+    const alex: CommuteTarget = { type: "stop", id: "900100003", name: "S+U Alexanderplatz" };
+    destination = { label: "Helena", target: alex };
+    await module.update();
+    expect(asked).toEqual([spittelmarkt, alex]);
+  });
+
+  it("shows whose ride it is top right", async () => {
+    const module = await startModule(async () => [viaAlex("07:40")]);
+    const renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, area);
+    expect(renderer.textOps.map((op) => op.text)).toContain("Jan");
+  });
+
+  it("says so when the person has no destination", async () => {
+    destination = null;
+    const module = await startModule(async () => [viaAlex("07:40")]);
+    const renderer = new MemoryRenderer(192, 128);
+    module.draw(renderer, area);
+    expect(renderer.textOps.map((op) => op.text)).toEqual(["Kein Ziel eingetragen"]);
   });
 
   it("draws „Los in X min“, the arrival, the line names and two alternatives", async () => {
@@ -252,6 +292,54 @@ describe("CommuteModule", () => {
     const module = await startModule(async () => []);
     const renderer = new MemoryRenderer(192, 128);
     module.draw(renderer, area);
-    expect(renderer.textOps.map((op) => op.text)).toEqual(["Keine Verbindung gefunden"]);
+    expect(renderer.textOps.map((op) => op.text)).toEqual(["Keine Verbindung gefunden", "Jan"]);
+  });
+});
+
+describe("targetParams", () => {
+  it("asks for a stop by id, an address or POI by coordinates", () => {
+    expect(targetParams({ type: "stop", id: "900100013", name: "U Spittelmarkt" })).toEqual({ to: "900100013" });
+    expect(targetParams({ type: "address", name: "Torstr. 1", latitude: 52.5, longitude: 13.4 })).toEqual({
+      "to.address": "Torstr. 1",
+      "to.latitude": 52.5,
+      "to.longitude": 13.4,
+    });
+    expect(targetParams({ type: "poi", id: "9001", name: "Schule", latitude: 52.5, longitude: 13.4 })).toEqual({
+      "to.id": "9001",
+      "to.name": "Schule",
+      "to.latitude": 52.5,
+      "to.longitude": 13.4,
+    });
+  });
+});
+
+describe("commute file", () => {
+  const write = (data: unknown) => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "commute-")), "commute.json");
+    fs.writeFileSync(file, typeof data === "string" ? data : JSON.stringify(data));
+    return file;
+  };
+
+  it("is empty when missing or broken", () => {
+    expect(readCommute("/nonexistent/commute.json")).toEqual({ people: {} });
+    expect(readCommute(write("{nope"))).toEqual({ people: {} });
+  });
+
+  it("keeps valid people and the on-demand target, drops broken entries", () => {
+    const file = write({
+      people: {
+        Jan: { target: { type: "stop", id: "900100013", name: "U Spittelmarkt" }, school: true },
+        Helena: { target: { type: "address", name: "ohne Koordinaten" } },
+        Karina: { target: { type: "poi", id: "1", name: "Halle", latitude: 52.5, longitude: 13.4 } },
+      },
+      onDemand: { type: "stop", id: "900100003", name: "Alexanderplatz" },
+    });
+    const data = readCommute(file);
+    expect(Object.keys(data.people)).toEqual(["Jan", "Karina"]);
+    expect(data.people.Jan.school).toBe(true);
+    expect(data.people.Karina.school).toBe(false);
+    expect(data.onDemand?.name).toBe("Alexanderplatz");
+    expect(findPerson(file, "jan")?.name).toBe("Jan");
+    expect(findPerson(file, "helena")).toBeNull();
   });
 });

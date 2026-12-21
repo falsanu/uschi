@@ -11,6 +11,7 @@ import express, { Express, Request, Response } from "express";
 import cors from "cors";
 import { TasksStore, CHORE_KIDS } from "./tasks-store.js";
 import { HudsStore, HudInput, ValidationError, isValidHudId } from "./huds-store.js";
+import { CommuteStore, CommuteValidationError, locationToTarget } from "./commute-store.js";
 import { readSystemStatus } from "./status.js";
 import { Server } from "socket.io";
 import { playbackDevice, captureDevice } from "../../voice/audio-device.js";
@@ -92,15 +93,24 @@ export default class Webserver extends Command {
     const hudsStore = new HudsStore(
       path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "huds.json")
     );
+    // commute destinations (#110): data/commute.json, deploy-excluded;
+    // the web UI and the apps write it, the display child reads it
+    const commuteStore = new CommuteStore(
+      path.resolve(import.meta.dirname, "..", "..", "..", "..", "data", "commute.json")
+    );
+    /** commute/<person> for everyone with a destination. */
+    const commuteRoutes = (): string[] =>
+      Object.keys(commuteStore.personRoutes()).map((slug) => `commute/${slug}`);
     /** Every route the startup display may be: static routes + hud/<id>. */
     const knownRoutes = (): string[] => {
       try {
         return [
           ...Object.keys(SERVICES),
           ...hudsStore.list().map((hud) => `hud/${hud.id}`),
+          ...commuteRoutes(),
         ];
       } catch {
-        return Object.keys(SERVICES); // unreadable file: only static routes
+        return [...Object.keys(SERVICES), ...commuteRoutes()]; // unreadable huds file
       }
     };
 
@@ -136,7 +146,7 @@ export default class Webserver extends Command {
     // them gets the app shell, the router picks the page. An explicit list
     // keeps unknown API paths a plain 404. Keep in step with
     // frontend/src/Router.tsx.
-    const frontendPages = ["/video", "/tasks", "/huds", "/malen", "/uhr", "/gifs", "/sprechen"];
+    const frontendPages = ["/video", "/weg", "/tasks", "/huds", "/malen", "/uhr", "/gifs", "/sprechen"];
     app.get(frontendPages, (req: Request, res: Response) => {
       res.sendFile(path.resolve(frontendDist, "index.html"));
     });
@@ -148,7 +158,9 @@ export default class Webserver extends Command {
       // express 5 types params as string | string[]
       const requested = req.params.id
         ? `hud/${Array.isArray(req.params.id) ? req.params.id[0] : req.params.id}`
-        : Array.isArray(req.params.service)
+        : req.params.person
+          ? `commute/${Array.isArray(req.params.person) ? req.params.person[0] : req.params.person}`
+          : Array.isArray(req.params.service)
           ? req.params.service[0]
           : req.params.service;
       console.log("Should start service", requested);
@@ -160,6 +172,21 @@ export default class Webserver extends Command {
       }
 
       const serviceEntry = SERVICES[requested];
+      if (requested.startsWith("commute/")) {
+        // a family member's commute view (#110): exists while the person
+        // has a destination; the display child resolves it on its own
+        if (!commuteRoutes().includes(requested)) {
+          res.status(404).json({ error: `kein Ziel für ${requested.slice("commute/".length)}` });
+          return;
+        }
+        const ok = await this.serviceManager.runService("DisplayService", requested);
+        if (!ok) {
+          res.status(500).json({ error: `failed to start service: ${requested}` });
+          return;
+        }
+        res.json({ service: requested });
+        return;
+      }
       if (!serviceEntry && requested.startsWith("hud/") && isValidHudId(requested.slice(4))) {
         // a custom HUD route (#58): data/huds.json decides whether it
         // exists - the display child resolves the module on its own
@@ -204,6 +231,86 @@ export default class Webserver extends Command {
     };
     app.get("/startservice/:service", startService);
     app.get("/startservice/hud/:id", startService);
+    app.get("/startservice/commute/:person", startService);
+
+    // ---- commute (#110): destinations per family member + on demand ----
+    const commuteState = () => {
+      const data = commuteStore.read();
+      return {
+        persons: tasksStore.read().persons,
+        people: data.people,
+        onDemand: data.onDemand ?? null,
+        recent: data.recent,
+      };
+    };
+    const commuteError = (res: Response, error: unknown): any => {
+      if (error instanceof CommuteValidationError) {
+        return res.status(400).json({ error: error.message });
+      }
+      console.error("[commute] store failed:", error);
+      return res.status(500).json({ error: "Ziele konnten nicht gespeichert werden" });
+    };
+
+    app.get("/api/commute", (req: Request, res: Response) => {
+      res.json(commuteState());
+    });
+
+    // the BVG location search (stops, addresses, places), proxied so the
+    // apps need no second host and get ready-to-store targets
+    app.get("/api/commute/search", async (req: Request, res: Response): Promise<any> => {
+      const query = String(req.query.q ?? "").trim();
+      if (query.length < 2) {
+        return res.json({ results: [] });
+      }
+      try {
+        const url = new URL("https://v6.bvg.transport.rest/locations");
+        url.searchParams.set("query", query);
+        url.searchParams.set("results", "8");
+        url.searchParams.set("linesOfStops", "false");
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const locations = (await response.json()) as unknown[];
+        res.json({ results: locations.map(locationToTarget).filter(Boolean) });
+      } catch (error: any) {
+        console.error("[commute] search failed:", error?.message ?? error);
+        res.status(502).json({ error: "BVG-Suche nicht erreichbar" });
+      }
+    });
+
+    app.put("/api/commute/people/:name", (req: Request, res: Response): any => {
+      const name = Array.isArray(req.params.name) ? req.params.name[0] : req.params.name;
+      if (!tasksStore.read().persons.includes(name)) {
+        return res.status(404).json({ error: `unbekannte Person: ${name}` });
+      }
+      try {
+        commuteStore.setPerson(name, req.body?.target ?? null, req.body?.school);
+        res.json(commuteState());
+      } catch (error) {
+        return commuteError(res, error);
+      }
+    });
+
+    // choosing an on-demand destination shows it at once and keeps it
+    // until someone picks something else (#110 Q6, no timer)
+    app.post("/api/commute/go", async (req: Request, res: Response): Promise<any> => {
+      try {
+        commuteStore.setOnDemand(req.body?.target);
+      } catch (error) {
+        return commuteError(res, error);
+      }
+      // a running commute module only re-reads its destination on the
+      // next minute: flip briefly so the new one shows at once
+      if (this.serviceManager.activeModule === "commute") {
+        await this.serviceManager.runService("DisplayService", "status");
+      }
+      const ok = await this.serviceManager.runService("DisplayService", "commute");
+      if (!ok) {
+        return res.status(500).json({ error: "failed to start service: commute" });
+      }
+      res.json(commuteState());
+    });
 
     // Video links (#75): the last 5 played links live in data/ (shared by
     // web, iOS and the menu bar app); deploy-excluded like the other stores
@@ -576,11 +683,14 @@ export default class Webserver extends Command {
     const showBanner = (lines: BannerLine[], seconds = 12, meter = false): boolean =>
       this.serviceManager.activeService?.send({ type: "banner", lines, seconds, meter }) ?? false;
     const voiceHost: ToolHost = {
-      routes: () => Object.keys(SERVICES),
+      routes: () => [...Object.keys(SERVICES), ...commuteRoutes()],
       startService: async (route) => {
         if (route === "off") {
           this.serviceManager.stopAll();
           return true;
+        }
+        if (route.startsWith("commute/")) {
+          return commuteRoutes().includes(route) && this.serviceManager.runService("DisplayService", route);
         }
         const entry = SERVICES[route];
         if (!entry) {

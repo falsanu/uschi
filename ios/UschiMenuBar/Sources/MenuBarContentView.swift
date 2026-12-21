@@ -11,6 +11,7 @@ struct MenuBarContentView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var autostart: AutostartController
     @ObservedObject var video: VideoModel
+    @ObservedObject var commute: CommuteModel
     @ObservedObject var voice: VoiceModel
     @FocusState private var searchFocused: Bool
     @State private var showSettings = false
@@ -39,6 +40,7 @@ struct MenuBarContentView: View {
                         searchResults
                     } else {
                         modules
+                        commuteSection
                         videoSection
                     }
                 }
@@ -230,6 +232,63 @@ struct MenuBarContentView: View {
                 ) {
                     Task { await video.play(item) }
                 }
+            }
+        }
+    }
+
+    // MARK: commute
+
+    /// #110: search a destination, Uschi shows the ride from home at once
+    /// (it stays until something else is chosen); the family members'
+    /// views as buttons. Destinations per person are set in web and iOS.
+    private var commuteSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            GroupDivider(title: "Weg")
+            HStack(spacing: 6) {
+                TextField("Wohin? Haltestelle, Adresse, Ort", text: $commute.query)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .onSubmit {
+                        if let first = commute.results.first { Task { await commute.go(first) } }
+                    }
+                if commute.searching || commute.busy {
+                    ProgressView().controlSize(.small)
+                }
+                if !commute.recent.isEmpty {
+                    Menu {
+                        ForEach(commute.recent, id: \.identity) { target in
+                            Button(target.shortName) { Task { await commute.go(target) } }
+                        }
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Zuletzt")
+                }
+            }
+            ForEach(commute.results, id: \.identity) { target in
+                Button {
+                    Task { await commute.go(target) }
+                } label: {
+                    Label(target.shortName, systemImage: target.icon)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.borderless)
+                .disabled(commute.busy)
+            }
+            let withTarget = commute.persons.filter { commute.person($0) != nil }
+            if !withTarget.isEmpty {
+                LazyVGrid(columns: moduleColumns, spacing: 6) {
+                    ForEach(withTarget, id: \.self) { name in
+                        Button(name) { Task { await commute.show(name) } }
+                            .help("Weg von \(name): \(commute.person(name)?.target.shortName ?? "")")
+                    }
+                }
+            }
+            if let error = commute.errorText {
+                errorLine(error)
             }
         }
     }

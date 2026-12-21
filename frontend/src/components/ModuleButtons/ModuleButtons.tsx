@@ -6,7 +6,6 @@ import {
   IconBrandSpotify,
   IconBrush,
   IconBus,
-  IconRoute,
   IconCalendarTime,
   IconCamera,
   IconChartBar,
@@ -26,6 +25,7 @@ import {
   IconPhoto,
   IconPower,
   IconPrinter,
+  IconRoute,
   IconSchool,
   IconWash,
 } from '@tabler/icons-react';

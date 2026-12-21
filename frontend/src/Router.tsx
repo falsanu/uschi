@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { AppLayout } from './components/AppLayout/AppLayout';
 import { PageError } from './components/AppLayout/PageError';
+import { CommutePage } from './pages/Commute.page';
 import { DrawPage } from './pages/Draw.page';
 import { GifsPage } from './pages/Gifs.page';
 import { HomePage } from './pages/Home.page';
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/', element: <HomePage /> },
           { path: '/video', element: <VideoPage /> },
+          { path: '/weg', element: <CommutePage /> },
           { path: '/tasks', element: <TasksPage /> },
           { path: '/huds', element: <HudsPage /> },
           { path: '/malen', element: <DrawPage /> },

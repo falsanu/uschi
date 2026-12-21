@@ -183,6 +183,28 @@ export function HudsPanel() {
   // the delete button asks twice: the first click arms it ("Wirklich?"),
   // the second deletes; any selection change disarms it again
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // #110: every family member with a destination is a module too
+  const [commuteEntries, setCommuteEntries] = useState<Array<{ module: string; label: string }>>(
+    []
+  );
+  useEffect(() => {
+    client
+      .get('/api/commute')
+      .then((res) =>
+        setCommuteEntries(
+          Object.keys(res.data.people ?? {}).map((name) => ({
+            module: `commute/${name.trim().toLowerCase()}`,
+            label: `Weg: ${name}`,
+          }))
+        )
+      )
+      .catch(() => {});
+  }, []);
+  const catalog = [...CATALOG, ...commuteEntries];
+  const catalogLabel = new Map([
+    ...CATALOG_LABEL,
+    ...commuteEntries.map(({ module, label }) => [module, label] as const),
+  ]);
 
   /** Mutates the draft while editing; a no-op outside the edit mode. */
   const updateDraft = (updater: (current: Draft) => Draft) => {
@@ -412,7 +434,7 @@ export function HudsPanel() {
               label="Module (Reihenfolge unten)"
               value={draft.slots.map((slot) => slot.module)}
               onChange={(values) => {
-                for (const { module } of CATALOG) {
+                for (const { module } of catalog) {
                   const nowChecked = values.includes(module);
                   const wasChecked = draft.slots.some((slot) => slot.module === module);
                   if (nowChecked !== wasChecked) {
@@ -422,7 +444,7 @@ export function HudsPanel() {
               }}
             >
               <Group mt="xs" gap="xs">
-                {CATALOG.map(({ module, label }) => (
+                {catalog.map(({ module, label }) => (
                   <Checkbox key={module} value={module} label={label} />
                 ))}
               </Group>
@@ -433,7 +455,7 @@ export function HudsPanel() {
                 {draft.slots.map((slot, index) => (
                   <Group key={slot.module} gap="xs" wrap="nowrap">
                     <Text size="sm" style={{ flex: 1 }}>
-                      {index + 1}. {CATALOG_LABEL.get(slot.module) ?? slot.module}
+                      {index + 1}. {catalogLabel.get(slot.module) ?? slot.module}
                     </Text>
                     <NumberInput
                       value={slot.seconds}

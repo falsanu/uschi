@@ -11,7 +11,8 @@ import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
 import { SoccerTableModule, SoccerScorersModule } from "./modules/soccerstandings.js";
 import { BvgModule } from "./modules/bvg.js";
-import { CommuteModule, commuteConfigFromEnv } from "./modules/commute.js";
+import { CommuteModule, CommuteDestination, commuteConfigFromEnv, SPITTELMARKT } from "./modules/commute.js";
+import { findPerson, personSlug, readCommute } from "./commute-file.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
 import { WebcamModule, MoonrakerWebcamClient } from "./modules/webcam.js";
 import { UnifiModule, UnifiProxyClient } from "./modules/unifi.js";
@@ -296,15 +297,44 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       cacheFile: dataDir("kidsnews.json"),
     });
 
-  // commute (#110): home -> U Spittelmarkt via the BVG journey search;
-  // registered only with COMMUTE_FROM set (the home coordinates)
+  // commute (#110): home -> a destination via the BVG journey search;
+  // registered only with COMMUTE_FROM set (the home coordinates). The
+  // destinations live in data/commute.json (web UI / apps): one per
+  // family member (commute/<person>) plus the on-demand one of the free
+  // `commute` route, which shows COMMUTE_TO until something is chosen.
   const commuteConfig = commuteConfigFromEnv(process.env);
-  const commute = (config: NonNullable<typeof commuteConfig>) =>
-    new CommuteModule(config, {
-      titleFont: fonts.titleFont, // spleen-8x16: „Los in 7 min“
-      textFont: fonts.textFont, // 5x8: line names, alternatives
-      smallFont: fonts.smallFont, // 4x6: times and stops under the timeline
-    });
+  const commuteFile = () => runtimeDataFile("commute.json");
+  const commute = (destination: () => CommuteDestination | null) =>
+    new CommuteModule(
+      commuteConfig!,
+      {
+        titleFont: fonts.titleFont, // spleen-8x16: „Los in 7 min“
+        textFont: fonts.textFont, // 5x8: line names, alternatives
+        smallFont: fonts.smallFont, // 4x6: times and stops under the timeline
+      },
+      destination
+    );
+  const freeDestination = (): CommuteDestination => {
+    const onDemand = readCommute(commuteFile()).onDemand;
+    if (onDemand) {
+      return { label: onDemand.name, target: onDemand };
+    }
+    const to = commuteConfig?.to ?? SPITTELMARKT;
+    const name = to === SPITTELMARKT ? "Spittelmarkt" : "Ziel";
+    return { label: name, target: { type: "stop", id: to, name } };
+  };
+  const personDestination = (slug: string) => (): CommuteDestination | null => {
+    const found = findPerson(commuteFile(), slug);
+    return found ? { label: found.name, target: found.person.target } : null;
+  };
+  /** commute/<person> routes: known only while the person has a destination. */
+  const resolveCommute = (name: string): (() => Module) | undefined => {
+    if (!commuteConfig || !name.startsWith("commute/")) {
+      return undefined;
+    }
+    const slug = name.slice("commute/".length);
+    return findPerson(commuteFile(), slug) ? () => commute(personDestination(slug)) : undefined;
+  };
 
   const registry: Record<string, () => Module> = {
     // the school display: lesson plans, alternating with the calendar
@@ -328,9 +358,15 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       if (process.env.BVG_STATIONS) {
           children.push(new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont));
       }
-      // #110: the ride to Spittelmarkt rides along in the school rotation
+      // #110: the family members marked „im School-HUD“ ride along,
+      // one slot each (read when the rotation starts)
       if (commuteConfig) {
-        children.push(commute(commuteConfig));
+        const { people } = readCommute(commuteFile());
+        for (const [name, person] of Object.entries(people)) {
+          if (person.school) {
+            children.push(commute(personDestination(personSlug(name))));
+          }
+        }
       }
       return new RotationModule("school", children);
     },
@@ -375,7 +411,7 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       scorers("bl2"),
     ]);
   if (commuteConfig) {
-    registry["commute"] = () => commute(commuteConfig);
+    registry["commute"] = () => commute(freeDestination);
   }
   if (process.env.BVG_STATIONS) {
     registry["bvg"] = () =>
@@ -584,6 +620,9 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   const childCache = new Map<string, Module>();
   const hudsFile = () => runtimeDataFile("huds.json");
   const resolveDynamic = (name: string): (() => Module) | undefined => {
+    if (name.startsWith("commute/")) {
+      return resolveCommute(name);
+    }
     if (!name.startsWith("hud/")) {
       return undefined;
     }
@@ -597,7 +636,8 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
           if (NOT_ROTATABLE.has(moduleName) || moduleName.startsWith("hud/")) {
             return null;
           }
-          const factory = registry[moduleName];
+          // a family member's commute view is a dynamic route (#110)
+          const factory = registry[moduleName] ?? resolveCommute(moduleName);
           if (!factory) {
             return null;
           }

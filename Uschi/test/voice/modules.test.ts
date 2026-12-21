@@ -35,3 +35,14 @@ describe("module infos", () => {
     expect(describeModules(["fluidd", "gui"])).toMatch(/^- fluidd: Status des 3D-Druckers.*druckstatus.*\)$/);
   });
 });
+
+describe("commute views by voice (#110)", () => {
+  const known = ["commute", "commute/helena", "commute/jan"];
+  it("finds a family member's view", () => {
+    expect(routeFor("Weg von Helena", known)).toBe("commute/helena");
+    expect(routeFor("Helenas Weg", known)).toBe("commute/helena");
+    expect(routeFor("Jan Weg", known)).toBe("commute/jan");
+    expect(routeFor("Arbeitsweg", known)).toBe("commute");
+    expect(routeFor("Weg von Mathilda", known)).toBeNull();
+  });
+});

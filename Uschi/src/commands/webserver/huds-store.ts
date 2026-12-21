@@ -206,6 +206,12 @@ export class HudsStore {
   }
 }
 
+/** `commute/<person>` (#110): whether the person still has a destination
+ * is the display's business - a HUD slot without one is skipped there. */
+export function isCommuteRoute(module: unknown): boolean {
+  return typeof module === "string" && /^commute\/[\p{L}\d-]+$/u.test(module);
+}
+
 /** Normalizes and validates the API payload; throws ValidationError with a 400-ready message. */
 function validate(input: HudInput): HudInput {
   if (!input || typeof input !== "object") {
@@ -220,7 +226,8 @@ function validate(input: HudInput): HudInput {
   }
   const modules: HudModuleEntry[] = [];
   for (const slot of input.modules) {
-    if (!HUD_MODULES.includes(slot?.module)) {
+    // a family member's commute view (#110) is a dynamic module name
+    if (!HUD_MODULES.includes(slot?.module) && !isCommuteRoute(slot?.module)) {
       throw new ValidationError(`unknown module: ${slot?.module}`);
     }
     const seconds = typeof slot.seconds === "number" ? Math.round(slot.seconds) : NaN;

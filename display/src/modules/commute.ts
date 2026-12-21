@@ -1,6 +1,7 @@
 import axios from "axios";
 import { Module, Renderer, DrawArea, FontInstance } from "@uschi/renderer";
 import { replaceUmlaute } from "@uschi/shared";
+import { CommuteTarget } from "../commute-file.js";
 
 /** One section of a journey: a ride on a line, or a walk. */
 export type CommuteLeg = {
@@ -20,16 +21,24 @@ export type CommuteLeg = {
 
 export type CommuteJourney = { legs: CommuteLeg[] };
 
-export type CommuteFetcher = (departure: Date) => Promise<CommuteJourney[]>;
+export type CommuteFetcher = (departure: Date, target: CommuteTarget) => Promise<CommuteJourney[]>;
 
 export type CommuteConfig = {
   /** Home as "lat,lon" (COMMUTE_FROM). */
   from: string;
-  /** Destination stop id (COMMUTE_TO), default U Spittelmarkt. */
+  /** Default destination stop id of the free route (COMMUTE_TO), U Spittelmarkt. */
   to?: string;
-  /** Minutes to get out of the door (COMMUTE_BUFFER_MIN), default 2. */
+  /** Minutes to get out of the door (COMMUTE_BUFFER_MIN), default 2, one for all. */
   bufferMin?: number;
 };
+
+/** Where the view goes and what it is called top right (person or place). */
+export type CommuteDestination = { label: string; target: CommuteTarget };
+
+/** Same destination? Compared by what the search is asked for. */
+function targetKey(target: CommuteTarget): string {
+  return `${target.type}:${target.id ?? ""}:${target.latitude ?? ""},${target.longitude ?? ""}`;
+}
 
 export type CommuteFonts = {
   titleFont: FontInstance; // spleen-8x16: „Los in 7 min“
@@ -186,15 +195,36 @@ export function parseJourneys(data: any): CommuteJourney[] {
   }));
 }
 
-function defaultFetcher(from: string, to: string): CommuteFetcher {
+/** The `to` query parameters of the HAFAS journey search for a target. */
+export function targetParams(target: CommuteTarget): Record<string, string | number> {
+  switch (target.type) {
+    case "stop":
+      return { to: target.id as string };
+    case "poi":
+      return {
+        "to.id": target.id ?? "",
+        "to.name": target.name,
+        "to.latitude": target.latitude as number,
+        "to.longitude": target.longitude as number,
+      };
+    default:
+      return {
+        "to.address": target.name,
+        "to.latitude": target.latitude as number,
+        "to.longitude": target.longitude as number,
+      };
+  }
+}
+
+function defaultFetcher(from: string): CommuteFetcher {
   const [latitude, longitude] = from.split(",").map((part) => part.trim());
-  return async (departure: Date) => {
+  return async (departure: Date, target: CommuteTarget) => {
     const response = await axios.get("https://v6.bvg.transport.rest/journeys", {
       params: {
         "from.latitude": latitude,
         "from.longitude": longitude,
         "from.address": "Zuhause",
-        to,
+        ...targetParams(target),
         departure: departure.toISOString(),
         results: 4,
         stopovers: false,
@@ -207,9 +237,11 @@ function defaultFetcher(from: string, to: string): CommuteFetcher {
 }
 
 /**
- * Commute (#110): the ride from home to U Spittelmarkt. Top: „Los in
- * X min“ (from the door, walk included, minus the buffer) and the
- * arrival; middle: the best journey as a timeline, one bar per ride in
+ * Commute (#110): the ride from home to a destination - a family
+ * member's (`commute/<person>`) or the free one chosen on demand
+ * (`commute`, U Spittelmarkt until something is chosen). Top: „Los in
+ * X min“ (from the door, walk included, minus the buffer), top right
+ * the person or place and the arrival; middle: the best journey as a timeline, one bar per ride in
  * its line color, walks as a grey dotted line, departure and stop under
  * each ride; bottom: two alternatives. Real-time times, delays in
  * yellow „+N“, a cancelled journey red and struck through at the end.
@@ -219,6 +251,8 @@ export class CommuteModule implements Module {
   readonly name = "commute";
   private journeys: CommuteJourney[] = [];
   private loaded = false;
+  private label = "";
+  private currentKey: string | null = null;
   private updater: NodeJS.Timeout | null = null;
   private readonly bufferMin: number;
   private readonly fetcher: CommuteFetcher;
@@ -227,11 +261,13 @@ export class CommuteModule implements Module {
   constructor(
     config: CommuteConfig,
     private readonly fonts: CommuteFonts,
+    /** Re-read on every update: a destination changed in the web UI applies without respawn. */
+    private readonly destination: () => CommuteDestination | null,
     fetcher?: CommuteFetcher,
     clock: () => Date = () => new Date()
   ) {
     this.bufferMin = config.bufferMin ?? DEFAULT_BUFFER_MIN;
-    this.fetcher = fetcher ?? defaultFetcher(config.from, config.to ?? SPITTELMARKT);
+    this.fetcher = fetcher ?? defaultFetcher(config.from);
     this.clock = clock;
   }
 
@@ -254,9 +290,25 @@ export class CommuteModule implements Module {
   /** One guarded update: a failure keeps the last journeys. */
   async update(): Promise<void> {
     const now = this.clock();
+    const destination = this.destination();
+    if (!destination) {
+      this.journeys = [];
+      this.label = "";
+      this.currentKey = null;
+      this.loaded = true;
+      return;
+    }
+    this.label = destination.label;
+    const key = targetKey(destination.target);
+    if (key !== this.currentKey) {
+      // a new destination never shows the old one's journeys
+      this.journeys = [];
+      this.loaded = false;
+      this.currentKey = key;
+    }
     try {
       // ask from the earliest door time I can still make
-      this.journeys = await this.fetcher(new Date(now.getTime() + this.bufferMin * 60000));
+      this.journeys = await this.fetcher(new Date(now.getTime() + this.bufferMin * 60000), destination.target);
       this.loaded = true;
     } catch (error: any) {
       console.error("[Commute] update failed:", error?.message ?? error);
@@ -274,7 +326,16 @@ export class CommuteModule implements Module {
     const { titleFont, textFont } = this.fonts;
     if (!journeys.length) {
       renderer.font(textFont).fgColor(GREY);
-      renderer.drawText(this.loaded ? "Keine Verbindung gefunden" : "Lade Verbindungen ...", area.x + 2, area.y + 2);
+      const hint = !this.currentKey
+        ? "Kein Ziel eingetragen"
+        : this.loaded
+          ? "Keine Verbindung gefunden"
+          : "Lade Verbindungen ...";
+      renderer.drawText(hint, area.x + 2, area.y + 2);
+      if (this.label) {
+        renderer.fgColor(WHITE);
+        renderer.drawText(fitText(this.label, textFont, area.width - 4), area.x + 2, area.y + 12);
+      }
       return;
     }
     const [best, ...alternatives] = journeys;
@@ -282,10 +343,19 @@ export class CommuteModule implements Module {
     // „Los in X min“, colored by urgency, arrival on the right
     const leave = leaveInMinutes(best, now, this.bufferMin);
     renderer.font(titleFont).fgColor(isCancelled(best) ? RED : leave <= 1 ? RED : leave <= 4 ? YELLOW : GREEN);
-    renderer.drawText(leave <= 0 ? "Jetzt los!" : `Los in ${leave} min`, area.x + 1, area.y);
-    const arrival = `an ${formatTime(journeyArrival(best))}`;
+    const title = leave <= 0 ? "Jetzt los!" : `Los in ${leave} min`;
+    renderer.drawText(title, area.x + 1, area.y);
+    // top right, two lines: whose ride (or which place), then the arrival
+    const right = area.x + area.width - 1;
+    const labelWidth = right - (area.x + 1 + titleFont.stringWidth(title) + 6);
+    const label = fitText(shortStopName(this.label), textFont, labelWidth);
     renderer.font(textFont).fgColor(WHITE);
-    renderer.drawText(arrival, area.x + area.width - textFont.stringWidth(arrival) - 1, area.y + 5);
+    if (label) {
+      renderer.drawText(label, right - textFont.stringWidth(label), area.y);
+    }
+    const arrival = `an ${formatTime(journeyArrival(best))}`;
+    renderer.fgColor(GREY);
+    renderer.drawText(arrival, right - textFont.stringWidth(arrival), area.y + 9);
 
     this.drawTimeline(renderer, best, { x: area.x + 1, y: area.y + 19, width: area.width - 2, height: 24 });
 

@@ -304,7 +304,7 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   // `commute` route, which shows COMMUTE_TO until something is chosen.
   const commuteConfig = commuteConfigFromEnv(process.env);
   const commuteFile = () => runtimeDataFile("commute.json");
-  const commute = (destination: () => CommuteDestination | null) =>
+  const commute = (destination: () => CommuteDestination | null, activeWhen?: () => boolean) =>
     new CommuteModule(
       commuteConfig!,
       {
@@ -312,8 +312,26 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
         textFont: fonts.textFont, // 5x8: line names, alternatives
         smallFont: fonts.smallFont, // 4x6: times and stops under the timeline
       },
-      destination
+      destination,
+      undefined,
+      undefined,
+      activeWhen
     );
+  /** The tasks roster plus anyone already in commute.json (school slots). */
+  const commutePersons = (): string[] => {
+    let roster: string[] = [];
+    try {
+      const persons = JSON.parse(fs.readFileSync(runtimeDataFile("tasks.json"), "utf8"))?.persons;
+      roster = Array.isArray(persons) ? persons.map(String) : [];
+    } catch {
+      roster = [];
+    }
+    if (!roster.length) {
+      roster = ["Helena", "Mathilda", "Karina", "Jan"]; // the tasks store's default roster
+    }
+    const names = [...roster, ...Object.keys(readCommute(commuteFile()).people)];
+    return names.filter((name, i) => names.findIndex((n) => personSlug(n) === personSlug(name)) === i);
+  };
   const freeDestination = (): CommuteDestination => {
     const onDemand = readCommute(commuteFile()).onDemand;
     if (onDemand) {
@@ -358,14 +376,15 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       if (process.env.BVG_STATIONS) {
           children.push(new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont));
       }
-      // #110: the family members marked „im School-HUD“ ride along,
-      // one slot each (read when the rotation starts)
+      // #110: one slot per family member; a slot only shows while the
+      // person has a destination with „im School-HUD“ - checked live,
+      // the rotation instance lives as long as the display child
       if (commuteConfig) {
-        const { people } = readCommute(commuteFile());
-        for (const [name, person] of Object.entries(people)) {
-          if (person.school) {
-            children.push(commute(personDestination(personSlug(name))));
-          }
+        for (const name of commutePersons()) {
+          const slug = personSlug(name);
+          children.push(
+            commute(personDestination(slug), () => findPerson(commuteFile(), slug)?.person.school === true)
+          );
         }
       }
       return new RotationModule("school", children);

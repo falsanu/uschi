@@ -275,6 +275,31 @@ describe("CommuteModule", () => {
     expect(renderer.textOps.map((op) => op.text)).toContain("Jetzt los!");
   });
 
+  it("follows the school flag: no polling while hidden, a fetch as soon as it shows", async () => {
+    let school = false;
+    let calls = 0;
+    const module = new CommuteModule(
+      { from: "52.5,13.4" },
+      fonts,
+      () => destination,
+      async () => {
+        calls++;
+        return [viaAlex("07:40")];
+      },
+      () => at("07:30"),
+      () => school
+    );
+    await module.start();
+    started.push(module);
+    expect(module.active()).toBe(false);
+    expect(calls).toBe(0);
+    school = true;
+    expect(module.active()).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls).toBe(1);
+    expect(module.shown()).toHaveLength(1);
+  });
+
   it("keeps the last journeys when an update fails", async () => {
     let fail = false;
     const module = await startModule(async () => {

@@ -253,6 +253,8 @@ export class CommuteModule implements Module {
   private loaded = false;
   private label = "";
   private currentKey: string | null = null;
+  /** an update was skipped while the slot was hidden */
+  private skipped = false;
   private updater: NodeJS.Timeout | null = null;
   private readonly bufferMin: number;
   private readonly fetcher: CommuteFetcher;
@@ -264,7 +266,9 @@ export class CommuteModule implements Module {
     /** Re-read on every update: a destination changed in the web UI applies without respawn. */
     private readonly destination: () => CommuteDestination | null,
     fetcher?: CommuteFetcher,
-    clock: () => Date = () => new Date()
+    clock: () => Date = () => new Date(),
+    /** Rotation slot gate (ADR-0006), re-checked each time: the hudschool slots follow the „im School-HUD“ flag without respawn. */
+    private readonly activeWhen?: () => boolean
   ) {
     this.bufferMin = config.bufferMin ?? DEFAULT_BUFFER_MIN;
     this.fetcher = fetcher ?? defaultFetcher(config.from);
@@ -287,8 +291,23 @@ export class CommuteModule implements Module {
     }
   }
 
+  /** Whether the rotation shows this slot; always for a route of its own. */
+  active(): boolean {
+    const on = this.activeWhen ? this.activeWhen() : true;
+    if (on && this.skipped) {
+      // just switched on: fetch now instead of at the next minute
+      this.skipped = false;
+      void this.update();
+    }
+    return on;
+  }
+
   /** One guarded update: a failure keeps the last journeys. */
   async update(): Promise<void> {
+    if (this.activeWhen && !this.activeWhen()) {
+      this.skipped = true;
+      return; // a hidden school slot does not poll the BVG
+    }
     const now = this.clock();
     const destination = this.destination();
     if (!destination) {

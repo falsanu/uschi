@@ -12,16 +12,20 @@ import * as path from "path";
 const BASE_URL = "https://api.mistral.ai/v1";
 /** Voxtral TTS 3; MISTRAL_TTS_MODEL overrides. */
 export const DEFAULT_TTS_MODEL = "voxtral-mini-tts-3-0";
-/** "Heidi", the only German preset voice (checked 2026-12-19 via GET /v2/audio/voices). */
-export const DEFAULT_TTS_VOICE = "voice_481";
 /**
- * How Heidi sounds: an inline Voxtral emotion tag ("[emotion=happy]") in
- * front of every sentence. Voxtral 3 voices have no emotion variants, the
- * tags are the only knob (docs.mistral.ai, text-to-speech/emotion-tags,
- * 2026-12-21). One tag per sentence because a single tag before a long
- * input can end the audio early. MISTRAL_TTS_EMOTION overrides, "off" drops it.
+ * "Marie", French Voxtral 2 preset in its excited variant: speaks German
+ * well and sounds cheerful (Jan's pick from the samples, 2026-12-21).
+ * "Heidi" (voice_481) is the only German preset but has no cheerful variant.
  */
-export const DEFAULT_TTS_EMOTION = "happy";
+export const DEFAULT_TTS_VOICE = "fr_marie_excited";
+/**
+ * Optional inline Voxtral emotion tag ("[emotion=happy]") in front of every
+ * sentence, for voices without emotion variants such as Heidi
+ * (docs.mistral.ai, text-to-speech/emotion-tags, 2026-12-21). One tag per
+ * sentence because a single tag before a long input can end the audio
+ * early. Off by default: the default voice is already cheerful.
+ */
+export const DEFAULT_TTS_EMOTION = "";
 export const DEFAULT_STT_MODEL = "voxtral-mini-latest";
 export const DEFAULT_CHAT_MODEL = "mistral-small-latest";
 

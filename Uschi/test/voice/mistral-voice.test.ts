@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { MistralVoice, DEFAULT_TTS_MODEL, DEFAULT_TTS_VOICE, DEFAULT_TTS_EMOTION, countTokens, withEmotion } from "../../src/voice/mistral-voice";
+import { MistralVoice, DEFAULT_TTS_MODEL, DEFAULT_TTS_VOICE, countTokens, withEmotion } from "../../src/voice/mistral-voice";
 
 function recorder(reply: any) {
   const calls: Array<{ url: string; body: any; headers: Record<string, string> }> = [];
@@ -25,7 +25,7 @@ describe("MistralVoice", () => {
     expect(t.calls[0].body).toEqual({
       model: DEFAULT_TTS_MODEL,
       voice_id: DEFAULT_TTS_VOICE,
-      input: `[emotion=${DEFAULT_TTS_EMOTION}]Hallo`,
+      input: "Hallo",
       response_format: "wav",
     });
     expect(t.calls[0].headers.Authorization).toBe("Bearer k");

@@ -126,6 +126,13 @@ export class VoiceService {
       { text: result.reply, color: result.via === "error" ? ERROR_COLOR : ANSWER_COLOR },
     ]);
     const said = await this.say(result.reply, options);
-    return { transcript, ...result, spoken: said.spoken, error: said.error };
+    return {
+      transcript,
+      ...result,
+      // only an answer that was heard invites a reply without the wake word
+      followUp: result.followUp && said.spoken,
+      spoken: said.spoken,
+      error: said.error,
+    };
   }
 }

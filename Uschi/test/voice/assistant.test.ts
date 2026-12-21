@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { VoiceAssistant, ToolHost, chattinessFrom, systemPrompt, resolvePerson } from "../../src/voice/assistant";
+import { VoiceAssistant, ToolHost, chattinessFrom, systemPrompt, resolvePerson, farewell } from "../../src/voice/assistant";
 import type { ChatMessage } from "../../src/voice/mistral-voice";
 
 function fakeHost(overrides: Partial<ToolHost> = {}) {
@@ -129,5 +129,83 @@ describe("persona", () => {
     expect(resolvePerson("jans", ["Jan", "Helena"])).toBe("Jan");
     expect(resolvePerson("HELENA", ["Jan", "Helena"])).toBe("Helena");
     expect(resolvePerson("Oma", ["Jan"])).toBeNull();
+  });
+});
+
+describe("conversation", () => {
+  it("sends earlier questions and answers along with a follow-up", async () => {
+    const { host } = fakeHost();
+    const mistral = scriptedMistral([
+      { role: "assistant", content: "3 mal 4 ist 12." },
+      { role: "assistant", content: "Das Doppelte ist 24." },
+    ]);
+    const assistant = new VoiceAssistant(mistral, host, "knapp");
+    const first = await assistant.handle("Was ist 3 mal 4?");
+    expect(first.followUp).toBe(true);
+    await assistant.handle("Und das Doppelte?");
+    expect(mistral.seen[1].slice(1)).toEqual([
+      { role: "user", content: "Was ist 3 mal 4?" },
+      { role: "assistant", content: "3 mal 4 ist 12." },
+      { role: "user", content: "Und das Doppelte?" },
+    ]);
+  });
+
+  it("forgets the conversation after two quiet minutes", async () => {
+    const { host } = fakeHost();
+    let now = 0;
+    const mistral = scriptedMistral([
+      { role: "assistant", content: "Eins." },
+      { role: "assistant", content: "Zwei." },
+    ]);
+    const assistant = new VoiceAssistant(mistral, host, "knapp", { now: () => now });
+    await assistant.handle("Erste Frage");
+    now = 120_001;
+    await assistant.handle("Zweite Frage");
+    expect(mistral.seen[1].map((m) => m.role)).toEqual(["system", "user"]);
+  });
+
+  it("keeps at most maxTurns turns", async () => {
+    const { host } = fakeHost();
+    const mistral = scriptedMistral([1, 2, 3].map((n) => ({ role: "assistant" as const, content: `A${n}` })));
+    const assistant = new VoiceAssistant(mistral, host, "knapp", { maxTurns: 2 });
+    for (const q of ["F1", "F2", "F3"]) await assistant.handle(q);
+    expect(assistant.remembered().map((m) => m.content)).toEqual(["F2", "A2", "F3", "A3"]);
+  });
+
+  it("a goodbye ends the conversation without an LLM call", async () => {
+    const { host } = fakeHost();
+    const mistral = scriptedMistral([{ role: "assistant", content: "Hallo!" }]);
+    const assistant = new VoiceAssistant(mistral, host, "knapp");
+    await assistant.handle("Hallo Uschi");
+    const result = await assistant.handle("Danke, Uschi!");
+    expect(result).toMatchObject({ reply: "Gern geschehen!", followUp: false });
+    expect(mistral.chat).toHaveBeenCalledTimes(1);
+    expect(assistant.remembered()).toEqual([]);
+  });
+
+  it("errors end the conversation window", async () => {
+    const { host } = fakeHost();
+    const mistral = { configured: () => true, chat: vi.fn(async () => { throw new Error("offline"); }) };
+    const result = await new VoiceAssistant(mistral, host, "knapp").handle("Wie spät ist es?");
+    expect(result).toMatchObject({ via: "error", followUp: false });
+  });
+});
+
+describe("farewell", () => {
+  it.each([
+    ["Danke", "Gern geschehen!"],
+    ["Danke schön, Uschi.", "Gern geschehen!"],
+    ["Vielen Dank!", "Gern geschehen!"],
+    ["Nein danke", "Gern geschehen!"],
+    ["Tschüss Uschi", "Bis später!"],
+    ["Stopp.", "Bis später!"],
+    ["Das war's", "Bis später!"],
+    ["Nein", "Bis später!"],
+  ])("%s -> %s", (said, reply) => {
+    expect(farewell(said)).toBe(reply);
+  });
+
+  it.each(["Danke, und wie wird das Wetter?", "Stopp die Musik", "Hallo", "Uschi", ""])("%s is no goodbye", (said) => {
+    expect(farewell(said)).toBeNull();
   });
 });

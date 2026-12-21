@@ -39,6 +39,10 @@ export const MODULES: Record<string, ModuleInfo> = {
     shows: "Abfahrten von Bus und Bahn an den Haltestellen in der Nähe",
     words: ["bvg", "bahn", "bus", "u bahn", "s bahn", "tram", "abfahrten", "abfahrt", "fahrplan", "haltestelle"],
   },
+  commute: {
+    shows: "Arbeitsweg mit Bus und Bahn von zu Hause zum Spittelmarkt: wann ich los muss, Umstiege, Verspätungen",
+    words: ["arbeitsweg", "spittelmarkt", "weg zur arbeit", "zur arbeit", "pendeln", "commute"],
+  },
   fluidd: {
     shows: "Status des 3D-Druckers: Fortschritt, Restzeit und Temperaturen des laufenden Drucks",
     words: [

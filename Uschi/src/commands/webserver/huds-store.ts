@@ -53,6 +53,8 @@ export const HUD_MODULES = [
   "weatherweek",
   "calendar",
   "bvg",
+  // #110: the ride to Spittelmarkt
+  "commute",
   "fluidd",
   "spotify",
   "washing",

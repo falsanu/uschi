@@ -52,6 +52,7 @@ const SERVICES: Record<string, string> = {
   gui: "DisplayService:hud",
   soccer: "DisplayService:soccer",
   bvg: "DisplayService:bvg",
+  commute: "DisplayService:commute",
   fluidd: "DisplayService:fluidd",
   webcam: "DisplayService:webcam",
   spotify: "DisplayService:spotify",

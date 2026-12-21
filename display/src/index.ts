@@ -11,6 +11,7 @@ import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
 import { SoccerTableModule, SoccerScorersModule } from "./modules/soccerstandings.js";
 import { BvgModule } from "./modules/bvg.js";
+import { CommuteModule, commuteConfigFromEnv } from "./modules/commute.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
 import { WebcamModule, MoonrakerWebcamClient } from "./modules/webcam.js";
 import { UnifiModule, UnifiProxyClient } from "./modules/unifi.js";
@@ -295,6 +296,16 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       cacheFile: dataDir("kidsnews.json"),
     });
 
+  // commute (#110): home -> U Spittelmarkt via the BVG journey search;
+  // registered only with COMMUTE_FROM set (the home coordinates)
+  const commuteConfig = commuteConfigFromEnv(process.env);
+  const commute = (config: NonNullable<typeof commuteConfig>) =>
+    new CommuteModule(config, {
+      titleFont: fonts.titleFont, // spleen-8x16: „Los in 7 min“
+      textFont: fonts.textFont, // 5x8: line names, alternatives
+      smallFont: fonts.smallFont, // 4x6: times and stops under the timeline
+    });
+
   const registry: Record<string, () => Module> = {
     // the school display: lesson plans, alternating with the calendar
     // when CALENDAR_URL is configured (same rotation pattern as soccer)
@@ -316,6 +327,10 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       }
       if (process.env.BVG_STATIONS) {
           children.push(new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont));
+      }
+      // #110: the ride to Spittelmarkt rides along in the school rotation
+      if (commuteConfig) {
+        children.push(commute(commuteConfig));
       }
       return new RotationModule("school", children);
     },
@@ -359,6 +374,9 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       { module: table("bl2"), seconds: TABLE_SECONDS },
       scorers("bl2"),
     ]);
+  if (commuteConfig) {
+    registry["commute"] = () => commute(commuteConfig);
+  }
   if (process.env.BVG_STATIONS) {
     registry["bvg"] = () =>
       new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont);

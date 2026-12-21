@@ -26,6 +26,7 @@ frontend route (or `START_SERVICE`, see [Setup](doc/setup.md)):
 | School: kids' lesson plans | `hudschool` | – |
 | Calendar | in `hud` / `hudschool` rotation | `CALENDAR_URL` |
 | BVG transit departures | `bvg`, in `hud` | `BVG_STATIONS` |
+| Commute (#110): the ride from home to U Spittelmarkt - „Los in X min" (from the door, walk included, minus a buffer; green/yellow/red by urgency), the best journey as a timeline (one bar per ride in its BVG line color with the line name, walks grey dotted, departure + boarding stop under each ride, arrival top right), two alternatives below; real-time times, delays yellow „+N", cancelled journeys red, struck through and sorted last; polled every minute | `commute`, in `hudschool` | `COMMUTE_FROM` (home as `lat,lon`), optional `COMMUTE_TO` (default U Spittelmarkt), `COMMUTE_BUFFER_MIN` (default 2) |
 | 3D print status (Snapmaker U1 via Fluidd/Moonraker) | `fluidd`, in `hud` | `FLUIDD_URL`, optional `MOONRAKER_API_KEY` |
 | 3D printer camera live (snapshot every ~3 s, crop-to-fill, full panel; wakes the camera, „Kamera aus" when stale) | `webcam` | `FLUIDD_URL` (URL discovered via Moonraker), optional `WEBCAM_URL` override |
 | UniFi network status („Netzwerk OK" + clients vs. alarm; always-on footer line) | `unifi`, in `hud` | `UNIFI_HOST`, `UNIFI_API_KEY` |

@@ -27,6 +27,7 @@ let serviceGroups: [ServiceGroup] = [
         ServiceEntry(route: "hudschool", label: "School", icon: "graduationcap"),
         ServiceEntry(route: "untis", label: "Stundenplan", icon: "calendar.badge.clock"),
         ServiceEntry(route: "bvg", label: "BVG", icon: "bus.doubledecker"),
+        ServiceEntry(route: "commute", label: "Arbeitsweg", icon: "point.topleft.down.to.point.bottomright.curvepath"),
         ServiceEntry(route: "weatherweek", label: "Wetterwoche", icon: "cloud.sun"),
         ServiceEntry(route: "watchfaces", label: "Uhr", icon: "clock"),
     ]),

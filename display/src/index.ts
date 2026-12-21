@@ -11,6 +11,8 @@ import { CalendarModule } from "./modules/calendar.js";
 import { SoccerModule } from "./modules/soccer.js";
 import { SoccerTableModule, SoccerScorersModule } from "./modules/soccerstandings.js";
 import { BvgModule } from "./modules/bvg.js";
+import { CommuteModule, CommuteDestination, commuteConfigFromEnv, SPITTELMARKT } from "./modules/commute.js";
+import { findPerson, personSlug, readCommute } from "./commute-file.js";
 import { FluiddModule, MoonrakerClient } from "./modules/fluidd.js";
 import { WebcamModule, MoonrakerWebcamClient } from "./modules/webcam.js";
 import { UnifiModule, UnifiProxyClient } from "./modules/unifi.js";
@@ -295,6 +297,63 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       cacheFile: dataDir("kidsnews.json"),
     });
 
+  // commute (#110): home -> a destination via the BVG journey search;
+  // registered only with COMMUTE_FROM set (the home coordinates). The
+  // destinations live in data/commute.json (web UI / apps): one per
+  // family member (commute/<person>) plus the on-demand one of the free
+  // `commute` route, which shows COMMUTE_TO until something is chosen.
+  const commuteConfig = commuteConfigFromEnv(process.env);
+  const commuteFile = () => runtimeDataFile("commute.json");
+  const commute = (destination: () => CommuteDestination | null, activeWhen?: () => boolean) =>
+    new CommuteModule(
+      commuteConfig!,
+      {
+        titleFont: fonts.titleFont, // spleen-8x16: „Los in 7 min“
+        textFont: fonts.textFont, // 5x8: line names, alternatives
+        smallFont: fonts.smallFont, // 4x6: times and stops under the timeline
+      },
+      destination,
+      undefined,
+      undefined,
+      activeWhen
+    );
+  /** The tasks roster plus anyone already in commute.json (school slots). */
+  const commutePersons = (): string[] => {
+    let roster: string[] = [];
+    try {
+      const persons = JSON.parse(fs.readFileSync(runtimeDataFile("tasks.json"), "utf8"))?.persons;
+      roster = Array.isArray(persons) ? persons.map(String) : [];
+    } catch {
+      roster = [];
+    }
+    if (!roster.length) {
+      roster = ["Helena", "Mathilda", "Karina", "Jan"]; // the tasks store's default roster
+    }
+    const names = [...roster, ...Object.keys(readCommute(commuteFile()).people)];
+    return names.filter((name, i) => names.findIndex((n) => personSlug(n) === personSlug(name)) === i);
+  };
+  const freeDestination = (): CommuteDestination => {
+    const onDemand = readCommute(commuteFile()).onDemand;
+    if (onDemand) {
+      return { label: onDemand.name, target: onDemand };
+    }
+    const to = commuteConfig?.to ?? SPITTELMARKT;
+    const name = to === SPITTELMARKT ? "Spittelmarkt" : "Ziel";
+    return { label: name, target: { type: "stop", id: to, name } };
+  };
+  const personDestination = (slug: string) => (): CommuteDestination | null => {
+    const found = findPerson(commuteFile(), slug);
+    return found ? { label: found.name, target: found.person.target } : null;
+  };
+  /** commute/<person> routes: known only while the person has a destination. */
+  const resolveCommute = (name: string): (() => Module) | undefined => {
+    if (!commuteConfig || !name.startsWith("commute/")) {
+      return undefined;
+    }
+    const slug = name.slice("commute/".length);
+    return findPerson(commuteFile(), slug) ? () => commute(personDestination(slug)) : undefined;
+  };
+
   const registry: Record<string, () => Module> = {
     // the school display: lesson plans, alternating with the calendar
     // when CALENDAR_URL is configured (same rotation pattern as soccer)
@@ -316,6 +375,17 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       }
       if (process.env.BVG_STATIONS) {
           children.push(new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont));
+      }
+      // #110: one slot per family member; a slot only shows while the
+      // person has a destination with „im School-HUD“ - checked live,
+      // the rotation instance lives as long as the display child
+      if (commuteConfig) {
+        for (const name of commutePersons()) {
+          const slug = personSlug(name);
+          children.push(
+            commute(personDestination(slug), () => findPerson(commuteFile(), slug)?.person.school === true)
+          );
+        }
       }
       return new RotationModule("school", children);
     },
@@ -359,6 +429,9 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
       { module: table("bl2"), seconds: TABLE_SECONDS },
       scorers("bl2"),
     ]);
+  if (commuteConfig) {
+    registry["commute"] = () => commute(freeDestination);
+  }
   if (process.env.BVG_STATIONS) {
     registry["bvg"] = () =>
       new BvgModule((process.env.BVG_STATIONS as string).split(" "), fonts.textFont);
@@ -566,6 +639,9 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
   const childCache = new Map<string, Module>();
   const hudsFile = () => runtimeDataFile("huds.json");
   const resolveDynamic = (name: string): (() => Module) | undefined => {
+    if (name.startsWith("commute/")) {
+      return resolveCommute(name);
+    }
     if (!name.startsWith("hud/")) {
       return undefined;
     }
@@ -579,7 +655,8 @@ function buildRegistry(): { modules: Record<string, () => Module>; resolveDynami
           if (NOT_ROTATABLE.has(moduleName) || moduleName.startsWith("hud/")) {
             return null;
           }
-          const factory = registry[moduleName];
+          // a family member's commute view is a dynamic route (#110)
+          const factory = registry[moduleName] ?? resolveCommute(moduleName);
           if (!factory) {
             return null;
           }

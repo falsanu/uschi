@@ -25,6 +25,7 @@ import {
   IconPhoto,
   IconPower,
   IconPrinter,
+  IconRoute,
   IconSchool,
   IconWash,
 } from '@tabler/icons-react';
@@ -47,6 +48,7 @@ export const SERVICE_GROUPS: Array<{ label: string; buttons: ServiceButton[] }> 
       { service: 'hudschool', label: 'School', icon: IconSchool },
       { service: 'untis', label: 'Stundenplan', icon: IconCalendarTime },
       { service: 'bvg', label: 'BVG', icon: IconBus },
+      { service: 'commute', label: 'Arbeitsweg', icon: IconRoute },
       { service: 'weatherweek', label: 'Wetterwoche', icon: IconCloud },
       { service: 'watchfaces', label: 'Uhr', icon: IconClock },
     ],

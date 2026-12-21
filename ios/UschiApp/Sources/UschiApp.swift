@@ -47,6 +47,8 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
     case tasks
     case draw
     case gifs
+    // #110: behind More on the iPhone, the first four stay as they are
+    case commute
     case settings
 
     var id: String { rawValue }
@@ -59,6 +61,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .draw: return "Zeichnen"
         case .gifs: return "GIF-Suche"
         case .video: return "Video"
+        case .commute: return "Weg"
         case .todos: return "ToDos"
         case .tasks: return "Tasks"
         case .settings: return "Einstellungen"
@@ -73,6 +76,7 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         case .draw: return "scribble.variable"
         case .gifs: return "sparkle.magnifyingglass"
         case .video: return "play.rectangle"
+        case .commute: return "point.topleft.down.to.point.bottomright.curvepath"
         case .todos: return "checklist"
         case .tasks: return "calendar"
         case .settings: return "gearshape"
@@ -95,6 +99,7 @@ struct RootView: View {
     // shared by the Todos and Tasks screens: one roster, one load
     @StateObject private var tasksModel: TasksViewModel
     @StateObject private var videoModel: VideoModel
+    @StateObject private var commuteModel: CommuteModel
     @StateObject private var voiceModel: VoiceModel
     @Environment(\.scenePhase) private var scenePhase
     // the "Ein" flow of the unreachable states (#48), shared by all screens
@@ -104,6 +109,7 @@ struct RootView: View {
         self.client = client
         _tasksModel = StateObject(wrappedValue: TasksViewModel(client: client))
         _videoModel = StateObject(wrappedValue: VideoModel(client: client))
+        _commuteModel = StateObject(wrappedValue: CommuteModel(client: client))
         _voiceModel = StateObject(wrappedValue: VoiceModel(client: client))
         _powerModel = StateObject(wrappedValue: PowerOnModel(
             powerSwitch: makePowerSwitch(),
@@ -167,6 +173,7 @@ struct RootView: View {
         case .draw: DrawScreenView()
         case .gifs: GifsScreenView()
         case .video: VideoScreenView(model: videoModel)
+        case .commute: CommuteScreenView(model: commuteModel)
         case .todos: TodosScreenView(model: tasksModel)
         case .tasks: TasksScreenView(model: tasksModel)
         case .settings: SettingsScreenView()

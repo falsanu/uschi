@@ -7,6 +7,7 @@ import {
   IconListCheck,
   IconMicrophone,
   IconMovie,
+  IconRoute,
 } from '@tabler/icons-react';
 
 // the pages of the frontend, in navigation order. The webserver serves
@@ -14,6 +15,7 @@ import {
 export const NAV_ITEMS = [
   { to: '/', label: 'Start', icon: IconHome },
   { to: '/video', label: 'Videos', icon: IconMovie },
+  { to: '/weg', label: 'Weg', icon: IconRoute },
   { to: '/tasks', label: 'Tasks', icon: IconListCheck },
   { to: '/huds', label: 'HUDs', icon: IconLayoutDashboard },
   { to: '/malen', label: 'Malen & Text', icon: IconBrush },

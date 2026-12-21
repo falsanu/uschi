@@ -39,6 +39,10 @@ export const MODULES: Record<string, ModuleInfo> = {
     shows: "Abfahrten von Bus und Bahn an den Haltestellen in der Nähe",
     words: ["bvg", "bahn", "bus", "u bahn", "s bahn", "tram", "abfahrten", "abfahrt", "fahrplan", "haltestelle"],
   },
+  commute: {
+    shows: "Arbeitsweg mit Bus und Bahn von zu Hause zum Spittelmarkt: wann ich los muss, Umstiege, Verspätungen",
+    words: ["arbeitsweg", "spittelmarkt", "weg zur arbeit", "zur arbeit", "pendeln", "commute"],
+  },
   fluidd: {
     shows: "Status des 3D-Druckers: Fortschritt, Restzeit und Temperaturen des laufenden Drucks",
     words: [
@@ -109,8 +113,21 @@ for (const [route, info] of Object.entries(MODULES)) {
 /** The startable route for a spoken name or a route name, else null. */
 export function routeFor(name: string, knownRoutes: string[]): string | null {
   const raw = name.trim().toLowerCase();
-  const route = knownRoutes.includes(raw) ? raw : BY_WORD.get(normalizeUtterance(name));
-  return route && knownRoutes.includes(route) ? route : null;
+  const candidates = knownRoutes.includes(raw)
+    ? [raw]
+    : [BY_WORD.get(normalizeUtterance(name)), ...commuteRoutesFor(name)];
+  return candidates.find((route): route is string => !!route && knownRoutes.includes(route)) ?? null;
+}
+
+/** „Weg von Helena“, „Helenas Weg“, „Helena Weg“ -> commute/helena (#110). */
+const COMMUTE_OF = /^(?:arbeitsweg|schulweg|weg|fahrt) (?:von|für) (\S+)$/;
+const COMMUTE_OWN = /^(\S+?) (?:arbeitsweg|schulweg|weg|fahrt)$/;
+
+function commuteRoutesFor(name: string): string[] {
+  const utterance = normalizeUtterance(name);
+  const person = (utterance.match(COMMUTE_OF) ?? utterance.match(COMMUTE_OWN))?.[1];
+  // „Helenas Weg“: try the name without the genitive s first
+  return person ? [`commute/${person.replace(/s$/, "")}`, `commute/${person}`] : [];
 }
 
 /** One line per module for the LLM; aliases without an entry stay out. */

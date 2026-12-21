@@ -11,8 +11,13 @@ struct MenuBarContentView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var autostart: AutostartController
     @ObservedObject var video: VideoModel
+    @ObservedObject var commute: CommuteModel
     @ObservedObject var voice: VoiceModel
     @FocusState private var searchFocused: Bool
+    /// The scroll area's height, dragged at the grip and kept across launches.
+    @AppStorage("menuBarScrollHeight") private var scrollHeight: Double = 300
+    /// The height when the current drag began.
+    @State private var dragStartHeight: Double?
     @State private var showSettings = false
 
     private let moduleColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
@@ -39,17 +44,19 @@ struct MenuBarContentView: View {
                         searchResults
                     } else {
                         modules
+                        commuteSection
                         videoSection
                     }
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 12)
             }
-            // a ScrollView in a menu bar window asks for almost no height:
-            // fixed so two rows of buttons show and the third peeks in
-            .frame(height: 132)
+            // a ScrollView in a menu bar window asks for almost no height,
+            // and a MenuBarExtra window cannot be resized: the grip below
+            // sets the height, the last one is remembered (UserDefaults)
+            .frame(height: scrollHeight)
 
-            Divider()
+            resizeGrip
 
             footer
                 .padding(.horizontal, 14)
@@ -234,6 +241,63 @@ struct MenuBarContentView: View {
         }
     }
 
+    // MARK: commute
+
+    /// #110: search a destination, Uschi shows the ride from home at once
+    /// (it stays until something else is chosen); the family members'
+    /// views as buttons. Destinations per person are set in web and iOS.
+    private var commuteSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            GroupDivider(title: "Weg")
+            HStack(spacing: 6) {
+                TextField("Wohin? Haltestelle, Adresse, Ort", text: $commute.query)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .onSubmit {
+                        if let first = commute.results.first { Task { await commute.go(first) } }
+                    }
+                if commute.searching || commute.busy {
+                    ProgressView().controlSize(.small)
+                }
+                if !commute.recent.isEmpty {
+                    Menu {
+                        ForEach(commute.recent, id: \.identity) { target in
+                            Button(target.shortName) { Task { await commute.go(target) } }
+                        }
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Zuletzt")
+                }
+            }
+            ForEach(commute.results, id: \.identity) { target in
+                Button {
+                    Task { await commute.go(target) }
+                } label: {
+                    Label(target.shortName, systemImage: target.icon)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.borderless)
+                .disabled(commute.busy)
+            }
+            let withTarget = commute.persons.filter { commute.person($0) != nil }
+            if !withTarget.isEmpty {
+                LazyVGrid(columns: moduleColumns, spacing: 6) {
+                    ForEach(withTarget, id: \.self) { name in
+                        Button(name) { Task { await commute.show(name) } }
+                            .help("Weg von \(name): \(commute.person(name)?.target.shortName ?? "")")
+                    }
+                }
+            }
+            if let error = commute.errorText {
+                errorLine(error)
+            }
+        }
+    }
+
     // MARK: video
 
     private var videoSection: some View {
@@ -282,6 +346,37 @@ struct MenuBarContentView: View {
                 cloudGrid(video.cloud)
             }
         }
+    }
+
+    // MARK: resize
+
+    static let scrollHeightRange: ClosedRange<Double> = 120...900
+
+    /// A divider with a handle: drag it up or down to change the window height.
+    private var resizeGrip: some View {
+        ZStack {
+            Divider()
+            Capsule()
+                .fill(.white.opacity(0.25))
+                .frame(width: 36, height: 4)
+        }
+        .frame(height: 10)
+        .contentShape(Rectangle())
+        .onHover { inside in
+            if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { drag in
+                    let start = dragStartHeight ?? scrollHeight
+                    dragStartHeight = start
+                    let wanted = start + drag.translation.height
+                    scrollHeight = min(max(wanted, Self.scrollHeightRange.lowerBound), Self.scrollHeightRange.upperBound)
+                }
+                .onEnded { _ in dragStartHeight = nil }
+        )
+        .help("Ziehen, um die Höhe zu ändern")
+        .accessibilityLabel("Höhe ändern")
     }
 
     // MARK: footer

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { MistralVoice, DEFAULT_TTS_MODEL, DEFAULT_TTS_VOICE, countTokens } from "../../src/voice/mistral-voice";
+import { MistralVoice, DEFAULT_TTS_MODEL, DEFAULT_TTS_VOICE, countTokens, withEmotion } from "../../src/voice/mistral-voice";
 
 function recorder(reply: any) {
   const calls: Array<{ url: string; body: any; headers: Record<string, string> }> = [];
@@ -39,6 +39,23 @@ describe("MistralVoice", () => {
     );
     await voice.speak("Hi");
     expect(t.calls[0].body).toMatchObject({ model: "voxtral-x", voice_id: "gb_jane_neutral" });
+  });
+
+  it("tags every sentence with the emotion from MISTRAL_TTS_EMOTION, off drops it", async () => {
+    const t = recorder({ audio_data: "AA==" });
+    await new MistralVoice({ transport: t.transport, tokenFile: null }, { MISTRAL_API_KEY: "k", MISTRAL_TTS_EMOTION: "Excited" }).speak(
+      "Erledigt! Noch was?"
+    );
+    expect(t.calls[0].body.input).toBe("[emotion=excited]Erledigt! [emotion=excited]Noch was?");
+    await new MistralVoice({ transport: t.transport, tokenFile: null }, { MISTRAL_API_KEY: "k", MISTRAL_TTS_EMOTION: "off" }).speak(
+      "Erledigt."
+    );
+    expect(t.calls[1].body.input).toBe("Erledigt.");
+  });
+
+  it("leaves text with its own emotion tag alone", () => {
+    expect(withEmotion("[emotion=sad]Leider nicht.", "happy")).toBe("[emotion=sad]Leider nicht.");
+    expect(withEmotion("Es ist 3.5 Grad warm.", "happy")).toBe("[emotion=happy]Es ist 3.5 Grad warm.");
   });
 
   it("throws on a reply without audio", async () => {

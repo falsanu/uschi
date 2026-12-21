@@ -56,6 +56,21 @@ const EARS_REPORT_MS = 10_000;
 const CHIME_TAIL_MS = 200;
 const CHIME_MAX_MS = 1500;
 
+/** how often the live level goes to the banner's bar while recording */
+const LEVEL_REPORT_MS = 100;
+
+/**
+ * Maps a chunk's RMS to the bar (0..1) on a log scale: a quarter of the
+ * speech threshold is empty, the threshold itself half, four times it full.
+ */
+export function meterLevel(level: number, threshold: number): number {
+  if (level <= 0 || threshold <= 0) {
+    return 0;
+  }
+  const value = 0.5 + Math.log(level / threshold) / Math.log(16);
+  return Math.min(Math.max(value, 0), 1);
+}
+
 type Mode = "idle" | "recording" | "busy";
 
 export class MicLoop {
@@ -76,6 +91,9 @@ export class MicLoop {
   private lagging = false;
   private earsReported = false;
   private earsTimer: NodeJS.Timeout | null = null;
+  /** loudest chunk since the last level report, and when that was */
+  private meterPeak = 0;
+  private meterAt = 0;
 
   constructor(private options: MicLoopOptions) {
     this.spawner =
@@ -114,6 +132,8 @@ export class MicLoop {
     this.mode = "recording";
     this.recorder = new UtteranceRecorder(this.options.vad);
     this.levels = [];
+    this.meterPeak = 0;
+    this.meterAt = 0;
     void this.banner("Ich höre zu …", "listening");
     if (!this.capture) {
       this.startCapture();
@@ -129,6 +149,8 @@ export class MicLoop {
       const state = this.recorder.feed(chunk);
       if (state !== "listening") {
         void this.finish(state);
+      } else {
+        this.reportLevel(chunk);
       }
       return;
     }
@@ -208,9 +230,11 @@ export class MicLoop {
     if (!this.options.wakeword) {
       this.stopCapture(); // on-demand mode: free the mic again
     }
+    // the recording is over: "Ich höre zu" and its bar go away at once,
+    // the transcript banner follows when STT has answered
+    void this.banner("", "clear");
     if (state === "no-speech" || !wav) {
       console.log("[voice] nobody spoke, back to idle");
-      void this.banner("", "clear");
       this.mode = "idle";
       return;
     }
@@ -314,7 +338,22 @@ export class MicLoop {
     });
   }
 
-  private earsOpen(): boolean {
+  /** The bar under "Ich höre zu": the loudest chunk, at most every LEVEL_REPORT_MS. */
+  private reportLevel(chunk: Buffer): void {
+    this.meterPeak = Math.max(this.meterPeak, rms(chunk));
+    const now = Date.now();
+    if (now - this.meterAt < LEVEL_REPORT_MS) {
+      return;
+    }
+    const threshold = this.options.vad?.threshold ?? DEFAULT_VAD.threshold;
+    const level = meterLevel(this.meterPeak, threshold);
+    this.meterPeak = 0;
+    this.meterAt = now;
+    // cosmetic: a lost level is replaced by the next one
+    this.options.post("/api/voice/level", { level }).catch(() => {});
+  }
+
+    private earsOpen(): boolean {
     return this.wakeReady && this.hearing && !this.lagging;
   }
 

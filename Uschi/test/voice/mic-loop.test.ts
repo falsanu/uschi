@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { EventEmitter } from "events";
 import { PassThrough } from "stream";
-import { MicLoop } from "../../src/voice/mic-loop";
+import { MicLoop, meterLevel } from "../../src/voice/mic-loop";
 
 function fakeProcess() {
   const proc: any = new EventEmitter();
@@ -261,5 +261,40 @@ describe("MicLoop", () => {
     loop.start();
     expect(loop.listen()).toBe(false);
     expect(posts[0]).toMatchObject({ kind: "error" });
+  });
+
+  it("maps the mic level to the bar: threshold in the middle, log scale", () => {
+    expect(meterLevel(0, 500)).toBe(0);
+    expect(meterLevel(125, 500)).toBeCloseTo(0);
+    expect(meterLevel(500, 500)).toBeCloseTo(0.5);
+    expect(meterLevel(2000, 500)).toBeCloseTo(1);
+    expect(meterLevel(30000, 500)).toBe(1);
+  });
+
+  it("sends the live level while recording and clears the banner when it ends", async () => {
+    const posts: Array<{ path: string; body: any }> = [];
+    const loop = new MicLoop({
+      device: "plughw:CARD=Device,DEV=0",
+      wakeword: null,
+      post: async (path, body) => void posts.push({ path, body }),
+      spawn: fakeProcess,
+    });
+    loop.listen();
+    loop.onChunk(chunk(3000));
+    const levels = posts.filter((p) => p.path === "/api/voice/level");
+    expect(levels).toHaveLength(1);
+    expect(levels[0].body.level).toBe(1);
+    loop.onChunk(chunk(3000)); // within 100 ms: throttled
+    expect(posts.filter((p) => p.path === "/api/voice/level")).toHaveLength(1);
+
+    for (let i = 0; i < 3; i++) loop.onChunk(chunk(3000));
+    for (let i = 0; i < 15; i++) loop.onChunk(chunk(0));
+    await new Promise((r) => setTimeout(r, 10));
+    const banners = posts.filter((p) => p.path === "/api/voice/banner").map((p) => p.body.kind);
+    expect(banners).toEqual(["listening", "clear"]);
+    // the clear comes before the utterance is handed over (STT takes a while)
+    const clearAt = posts.findIndex((p) => p.body?.kind === "clear");
+    const voiceAt = posts.findIndex((p) => p.path.startsWith("/api/voice?"));
+    expect(clearAt).toBeLessThan(voiceAt);
   });
 });
